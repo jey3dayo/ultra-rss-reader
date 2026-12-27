@@ -35,11 +35,13 @@ function createParams(overrides: Partial<SubmitFeedEditsParams> = {}): SubmitFee
     queryClient: createTestQueryClient(),
     reportError: vi.fn(),
     feedUrl: null,
+    tagChanges: null,
     createFolderErrorMessage: (error) => `Create folder failed: ${error.message}`,
     renameErrorMessage: (error) => `Rename failed: ${error.message}`,
     updateUrlErrorMessage: (error) => `Update URL failed: ${error.message}`,
     updateFeedFolder: vi.fn(async () => true),
     updateDisplaySettings: vi.fn(async () => true),
+    updateFeedTags: vi.fn(async () => true),
     ...overrides,
   };
 }
@@ -244,6 +246,60 @@ describe("submitFeedEdits", () => {
     });
     expect(invalidateQueriesSpy).not.toHaveBeenCalledWith({
       queryKey: queryKeys.feeds.root,
+    });
+  });
+
+  it("applies tag changes as a save step", async () => {
+    const updateFeedTags = vi.fn(async () => true);
+    setupTauriMocks(recorder.handler);
+
+    await expect(
+      submitFeedEdits(
+        createParams({
+          tagChanges: { add: ["p"], remove: ["d"] },
+          updateFeedTags,
+        }),
+      ),
+    ).resolves.toEqual({ success: true, partialOutcomes: null });
+
+    expect(updateFeedTags).toHaveBeenCalledWith({ add: ["p"], remove: ["d"] });
+  });
+
+  it("skips the tag step when the tag diff is empty", async () => {
+    const updateFeedTags = vi.fn(async () => true);
+    setupTauriMocks(recorder.handler);
+
+    await expect(
+      submitFeedEdits(
+        createParams({
+          tagChanges: { add: [], remove: [] },
+          updateFeedTags,
+        }),
+      ),
+    ).resolves.toEqual({ success: true, partialOutcomes: null });
+
+    expect(updateFeedTags).not.toHaveBeenCalled();
+  });
+
+  it("reports the tags step outcome when a tag update fails after another step succeeds", async () => {
+    const updateFeedTags = vi.fn(async () => false);
+    recorder = createTauriMockCallRecorder((cmd) => (cmd === "rename_feed" ? null : undefined));
+    setupTauriMocks(recorder.handler);
+
+    await expect(
+      submitFeedEdits(
+        createParams({
+          title: "Renamed",
+          tagChanges: { add: ["p"], remove: [] },
+          updateFeedTags,
+        }),
+      ),
+    ).resolves.toEqual({
+      success: false,
+      partialOutcomes: [
+        { step: "rename", succeeded: true },
+        { step: "tags", succeeded: false },
+      ],
     });
   });
 

@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { type ReactNode, type RefObject, useId, useState } from "react";
+import { type ReactNode, type RefObject, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { MOTION_CONTENT_SWAP_CLASS_NAME } from "@/constants/motion";
 import {
@@ -19,7 +19,7 @@ import {
 } from "@/design-system";
 import { useFeedTags } from "@/hooks/use-feed-tags";
 import type { FeedDialogSelectOption } from "./feed-dialog-form.types";
-import type { FeedEditDialogUrlField } from "./feed-edit-dialog.types";
+import type { FeedEditDialogUrlField, FeedEditTagSelectionDraft } from "./feed-edit-dialog.types";
 import { FolderSelectView, type FolderSelectViewProps } from "./folder-select-view";
 
 type FeedEditDialogViewLabels = {
@@ -39,7 +39,9 @@ type FeedEditTagRowProps = {
   feedId: string;
   disabled: boolean;
   pending: boolean;
-  setLabel: (tagId: string, assigned: boolean) => Promise<void>;
+  /** Dialog-local draft selection; null/undefined shows the saved assignments. */
+  tagSelection?: FeedEditTagSelectionDraft | null;
+  onSelectedTagIdsChange: (selection: FeedEditTagSelectionDraft | null) => void;
 };
 
 type FeedEditDialogViewProps = {
@@ -114,15 +116,25 @@ function getFeedEditLabelHint(
   if (pending) return t("feed_tags.saving_selection");
   if (query.isError) return query.data === undefined ? null : t("feed_tags.cached");
   if (query.isPending) return null;
-  return t(query.data?.length ? "feed_tags.immediate_save" : "feed_tags.manage_settings");
+  return query.data?.length ? null : t("feed_tags.manage_settings");
 }
 
-function useFeedEditTagSelection({ accountId, feedId, disabled, pending, setLabel }: FeedEditTagRowProps) {
+function useFeedEditTagSelection({
+  accountId,
+  feedId,
+  disabled,
+  pending,
+  tagSelection,
+  onSelectedTagIdsChange,
+}: FeedEditTagRowProps) {
   const { t } = useTranslation("reader");
-  const [failed, setFailed] = useState(false);
   const query = useFeedTags(accountId);
   const tags = query.data ?? [];
-  const assigned = tags.filter(({ feed_ids }) => feed_ids.includes(feedId));
+  const assignedIds = tags.filter(({ feed_ids }) => feed_ids.includes(feedId)).map(({ id }) => id);
+  const rawBaselineIds = tagSelection?.baseline ?? assignedIds;
+  const baselineIds = query.data ? rawBaselineIds.filter((id) => tags.some((tag) => tag.id === id)) : rawBaselineIds;
+  const selectedSet = new Set(tagSelection?.selected ?? assignedIds);
+  const assigned = tags.filter(({ id }) => selectedSet.has(id));
   const selected = assigned.map(({ id }) => id);
   const status = t(
     query.isError
@@ -141,15 +153,13 @@ function useFeedEditTagSelection({ accountId, feedId, disabled, pending, setLabe
 
   const change = (value: string[]) => {
     if (disabled || pending || query.isError) return;
-    const previous = new Set(selected);
+    const baseline = new Set(baselineIds);
     const next = new Set(value);
-    const changed = tags.find(({ id }) => previous.has(id) !== next.has(id));
-    if (!changed) return;
-    setFailed(false);
-    void setLabel(changed.id, next.has(changed.id)).catch(() => setFailed(true));
+    const matchesSaved = baseline.size === next.size && [...baseline].every((id) => next.has(id));
+    onSelectedTagIdsChange(matchesSaved ? null : { baseline: baselineIds, selected: value });
   };
 
-  return { assigned, change, failed, hint, retry, selected, status, tags, unavailable };
+  return { assigned, change, hint, retry, selected, status, tags, unavailable };
 }
 
 function FeedEditTagRow(props: FeedEditTagRowProps) {
@@ -157,7 +167,7 @@ function FeedEditTagRow(props: FeedEditTagRowProps) {
   const labelId = useId();
   const hintId = useId();
   const valueId = useId();
-  const { assigned, change, failed, hint, retry, selected, status, tags, unavailable } = useFeedEditTagSelection(props);
+  const { assigned, change, hint, retry, selected, status, tags, unavailable } = useFeedEditTagSelection(props);
   const { disabled, pending } = props;
 
   return (
@@ -211,11 +221,6 @@ function FeedEditTagRow(props: FeedEditTagRowProps) {
           >
             {t("feed_tags.retry")}
           </Button>
-        ) : null}
-        {failed ? (
-          <p role="alert" className="mt-1 text-xs text-state-danger-foreground">
-            {t("feed_tags.assignment_failed")}
-          </p>
         ) : null}
       </div>
     </LabeledControlRow>

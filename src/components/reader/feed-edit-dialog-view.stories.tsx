@@ -160,7 +160,7 @@ export const WithSubscriptionTags: Story = {
       feedId: "story-feed",
       disabled: false,
       pending: false,
-      setLabel: fn(async () => {}),
+      onSelectedTagIdsChange: fn(),
     },
   },
   decorators: [

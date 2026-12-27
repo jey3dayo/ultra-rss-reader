@@ -17,6 +17,17 @@ type FeedEditFolderSelectionParams = FeedDialogFolderSelectionParams & {
   availableFolderIds?: readonly string[];
 };
 
+/** Dialog-local tag selection held until Save, with the saved assignments it was edited from. */
+export type FeedEditTagSelectionDraft = {
+  baseline: readonly string[];
+  selected: readonly string[];
+};
+
+export type FeedEditTagChanges = {
+  add: readonly string[];
+  remove: readonly string[];
+};
+
 export type SubmitFeedEditsParams = {
   feed: FeedDto;
   title: string;
@@ -24,6 +35,8 @@ export type SubmitFeedEditsParams = {
   feedUrl: string | null;
   displayPreset: FeedEditDisplayPreset;
   folderSelection: FeedEditFolderSelectionParams;
+  /** Tag link diff derived from the dialog draft; null when the selection is unchanged. */
+  tagChanges: FeedEditTagChanges | null;
   queryClient: QueryClient;
   reportError: (message: string) => void;
   createFolderErrorMessage: (error: FeedEditErrorLike) => string;
@@ -35,6 +48,7 @@ export type SubmitFeedEditsParams = {
     readerMode: TriStateDisplayMode,
     webPreviewMode: TriStateDisplayMode,
   ) => Promise<boolean>;
+  updateFeedTags: (changes: FeedEditTagChanges) => Promise<boolean>;
 };
 
 export type FeedEditDialogControllerParams = {
@@ -60,7 +74,7 @@ export type FeedEditDialogProps = {
   onOpenChange: (open: boolean) => void;
 };
 
-export type FeedEditSaveStep = "rename" | "url" | "folder" | "display";
+export type FeedEditSaveStep = "rename" | "url" | "folder" | "display" | "tags";
 
 export type FeedEditStepOutcome = {
   step: FeedEditSaveStep;
@@ -86,6 +100,8 @@ export type FeedEditDialogController = {
   setTitle: (value: string) => void;
   setFeedUrl: (value: string) => void;
   setDisplayPreset: (value: FeedEditDisplayPreset) => void;
+  tagSelection: FeedEditTagSelectionDraft | null;
+  setTagSelection: (selection: FeedEditTagSelectionDraft | null) => void;
   handleSubmit: () => Promise<void>;
   folderSelectProps: FeedDialogControllerFolderSelectProps;
 };

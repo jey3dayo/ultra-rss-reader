@@ -3,6 +3,7 @@ import { useEffect, useReducer, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
 import { buildFolderOptions, useFolderSelection } from "@/components/reader/hooks/feed-dialogs/use-folder-selection";
+import { useChangeFeedTags } from "@/hooks/use-feed-tags";
 import { useFolders } from "@/hooks/use-folders";
 import { useUpdateFeedDisplaySettings } from "@/hooks/use-update-feed-display-mode";
 import { useUpdateFeedFolder } from "@/hooks/use-update-feed-folder";
@@ -15,6 +16,8 @@ import type {
   FeedEditDialogControllerParams,
   FeedEditDisplayPreset,
   FeedEditSaveSummary,
+  FeedEditTagChanges,
+  FeedEditTagSelectionDraft,
   FeedEditTitleError,
 } from "../../feed-edit-dialog.types";
 import { type FeedEditorState, submitFeedEdits, validateFeedEditTitle } from "../../feed-edit-submit";
@@ -25,6 +28,7 @@ type FeedEditDialogState = FeedEditorState<{
   titleError: FeedEditTitleError | null;
   saveErrorMessages: readonly string[];
   saveSummary: FeedEditSaveSummary | null;
+  tagSelection: FeedEditTagSelectionDraft | null;
 }>;
 
 type FeedEditDialogAction =
@@ -33,6 +37,7 @@ type FeedEditDialogAction =
   | { type: "set-title"; value: string }
   | { type: "set-feed-url"; value: string }
   | { type: "set-display-preset"; value: FeedEditDisplayPreset }
+  | { type: "set-tag-selection"; selection: FeedEditTagSelectionDraft | null }
   | { type: "reject-title"; error: FeedEditTitleError }
   | { type: "start-save" }
   | { type: "finish-save" }
@@ -50,6 +55,19 @@ function createInitialFeedEditDialogState(feed: FeedDto): FeedEditDialogState {
     titleError: null,
     saveErrorMessages: [],
     saveSummary: null,
+    tagSelection: null,
+  };
+}
+
+function buildFeedEditTagChanges(selection: FeedEditTagSelectionDraft | null): FeedEditTagChanges | null {
+  if (!selection) {
+    return null;
+  }
+  const baseline = new Set(selection.baseline);
+  const selected = new Set(selection.selected);
+  return {
+    add: selection.selected.filter((id) => !baseline.has(id)),
+    remove: selection.baseline.filter((id) => !selected.has(id)),
   };
 }
 
@@ -65,6 +83,8 @@ function feedEditDialogReducer(state: FeedEditDialogState, action: FeedEditDialo
       return { ...state, feedUrl: action.value, saveErrorMessages: [], saveSummary: null };
     case "set-display-preset":
       return { ...state, displayPreset: action.value, saveErrorMessages: [], saveSummary: null };
+    case "set-tag-selection":
+      return { ...state, tagSelection: action.selection, saveErrorMessages: [], saveSummary: null };
     case "reject-title":
       return { ...state, titleError: action.error, saveErrorMessages: [], saveSummary: null };
     case "start-save":
@@ -94,7 +114,17 @@ export function useFeedEditDialogController({
 }: FeedEditDialogControllerParams): FeedEditDialogController {
   const { t } = useTranslation("reader");
   const [state, dispatch] = useReducer(feedEditDialogReducer, feed, createInitialFeedEditDialogState);
-  const { title, feedUrl, displayPreset, loading, feedSnapshot, titleError, saveErrorMessages, saveSummary } = state;
+  const {
+    title,
+    feedUrl,
+    displayPreset,
+    loading,
+    feedSnapshot,
+    titleError,
+    saveErrorMessages,
+    saveSummary,
+    tagSelection,
+  } = state;
   const inputRef = useRef<HTMLInputElement>(null);
   const {
     selectedFolderId,
@@ -111,6 +141,7 @@ export function useFeedEditDialogController({
   const updateFeedDisplaySettings = useUpdateFeedDisplaySettings();
   const { data: folders } = useFolders(feedSnapshot.account_id);
   const updateFeedFolderMutation = useUpdateFeedFolder({ notifyOnError: false });
+  const changeTagsMutation = useChangeFeedTags();
 
   // Only an open transition or a different feed re-initializes the form; a refetch that hands back the
   // same feed id must not discard what the user is typing, but the saved-state baseline still follows it.
@@ -165,6 +196,7 @@ export function useFeedEditDialogController({
           feedUrl: feedUrlEditable ? feedUrl : null,
           displayPreset,
           folderSelection,
+          tagChanges: buildFeedEditTagChanges(tagSelection),
           queryClient: qc,
           reportError: reportSaveError,
           createFolderErrorMessage: (error) =>
@@ -194,6 +226,30 @@ export function useFeedEditDialogController({
                   }),
                 ),
             }),
+          updateFeedTags: async ({ add, remove }) => {
+            try {
+              if (add.length > 0) {
+                await changeTagsMutation.mutateAsync({
+                  accountId: feedSnapshot.account_id,
+                  kind: "add",
+                  tagIds: add,
+                  feedIds: [feedSnapshot.id],
+                });
+              }
+              if (remove.length > 0) {
+                await changeTagsMutation.mutateAsync({
+                  accountId: feedSnapshot.account_id,
+                  kind: "remove",
+                  tagIds: remove,
+                  feedIds: [feedSnapshot.id],
+                });
+              }
+              return true;
+            } catch {
+              reportSaveError(t("feed_tags.assignment_failed"));
+              return false;
+            }
+          },
         });
 
         if (result.partialOutcomes) {
@@ -231,6 +287,8 @@ export function useFeedEditDialogController({
     setTitle: (value) => dispatch({ type: "set-title", value }),
     setFeedUrl: (value) => dispatch({ type: "set-feed-url", value }),
     setDisplayPreset: (value) => dispatch({ type: "set-display-preset", value }),
+    tagSelection,
+    setTagSelection: (selection) => dispatch({ type: "set-tag-selection", selection }),
     handleSubmit,
     folderSelectProps: {
       folderSelectValue,

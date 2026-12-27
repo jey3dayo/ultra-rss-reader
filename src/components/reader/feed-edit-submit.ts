@@ -6,6 +6,7 @@ import { invalidateFeedEditQueries } from "@/lib/query/query-invalidation";
 import type {
   FeedEditDisplayPreset,
   FeedEditStepOutcome,
+  FeedEditTagChanges,
   FeedEditTitleError,
   SubmitFeedEditsParams,
 } from "./feed-edit-dialog.types";
@@ -36,14 +37,22 @@ type FeedEditPlan = {
   url: { url: string } | null;
   folder: { folderId: string | null } | null;
   display: { preset: FeedEditDisplayPreset } | null;
+  tags: FeedEditTagChanges | null;
 };
 
 type FeedEditStepResults = Record<FeedEditStepOutcome["step"], boolean>;
 
-const FEED_EDIT_STEPS: readonly FeedEditStepOutcome["step"][] = ["rename", "url", "folder", "display"];
+const FEED_EDIT_STEPS: readonly FeedEditStepOutcome["step"][] = ["rename", "url", "folder", "display", "tags"];
 
 export function validateFeedEditTitle(title: string): FeedEditTitleError | null {
   return normalizeRenameInput(title) === "" ? "required" : null;
+}
+
+function normalizeTagChanges(changes: FeedEditTagChanges | null): FeedEditTagChanges | null {
+  if (!changes) {
+    return null;
+  }
+  return changes.add.length > 0 || changes.remove.length > 0 ? changes : null;
 }
 
 function buildFeedEditPlan(
@@ -52,6 +61,7 @@ function buildFeedEditPlan(
   feedUrl: string | null,
   displayPreset: FeedEditDisplayPreset,
   resolvedFolderId: string | null,
+  tagChanges: FeedEditTagChanges | null,
 ): FeedEditPlan {
   const trimmedTitle = normalizeRenameInput(title);
   const trimmedFeedUrl = feedUrl?.trim() ?? null;
@@ -61,6 +71,7 @@ function buildFeedEditPlan(
     url: trimmedFeedUrl !== null && trimmedFeedUrl !== feed.url ? { url: trimmedFeedUrl } : null,
     folder: resolvedFolderId !== feed.folder_id ? { folderId: resolvedFolderId } : null,
     display: displayPreset !== currentDisplayPreset ? { preset: displayPreset } : null,
+    tags: normalizeTagChanges(tagChanges),
   };
 }
 
@@ -114,6 +125,7 @@ export async function submitFeedEdits({
   feedUrl,
   displayPreset,
   folderSelection,
+  tagChanges,
   queryClient,
   reportError,
   createFolderErrorMessage,
@@ -121,6 +133,7 @@ export async function submitFeedEdits({
   updateUrlErrorMessage,
   updateFeedFolder,
   updateDisplaySettings,
+  updateFeedTags,
 }: SubmitFeedEditsParams): Promise<SubmitFeedEditsResult> {
   const folderResult = await createFolderIfNeededResult({
     accountId: feed.account_id,
@@ -135,13 +148,14 @@ export async function submitFeedEdits({
     return { success: false, partialOutcomes: null };
   }
 
-  const plan = buildFeedEditPlan(feed, title, feedUrl, displayPreset, Result.unwrap(folderResult));
+  const plan = buildFeedEditPlan(feed, title, feedUrl, displayPreset, Result.unwrap(folderResult), tagChanges);
   const results: FeedEditStepResults = {
     rename:
       plan.rename === null ? true : await runRenameStep(feed.id, plan.rename.title, renameErrorMessage, reportError),
     url: plan.url === null ? true : await runUrlStep(feed.id, plan.url.url, updateUrlErrorMessage, reportError),
     folder: plan.folder === null ? true : await updateFeedFolder({ feedId: feed.id, folderId: plan.folder.folderId }),
     display: plan.display === null ? true : await runDisplayStep(feed.id, plan.display.preset, updateDisplaySettings),
+    tags: plan.tags === null ? true : await updateFeedTags(plan.tags),
   };
 
   const outcomes = collectStepOutcomes(plan, results);
