@@ -44,4 +44,5 @@ pre-push:
         - "src-tauri/Cargo.lock"
       skip:
         - run: test "$(uname -s)" != Darwin
+        - run: node scripts/rust-test-stamp.ts check
       run: mise run test:rust

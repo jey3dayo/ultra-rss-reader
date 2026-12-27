@@ -8,8 +8,11 @@ run_windows = "mise run test:unit:ci && mise run test:rust"
 
 ["test:rust"]
 description = "Run Rust tests; Windows CI is scoped to integration_test for native keyring/path coverage while Linux runs the full Rust suite"
-run = "cargo nextest run --manifest-path src-tauri/Cargo.toml"
-run_windows = "cargo nextest run --manifest-path src-tauri/Cargo.toml --target-dir src-tauri/target/test-rust --test integration_test"
+run = """
+cargo nextest run --manifest-path src-tauri/Cargo.toml
+node scripts/rust-test-stamp.ts write
+"""
+run_windows = "cargo nextest run --manifest-path src-tauri/Cargo.toml --target-dir src-tauri/target/test-rust --test integration_test && node scripts/rust-test-stamp.ts write"
 
 ["test:local-mcp-preview"]
 description = "Exercise local MCP and type-check the direct release feature separately from the default build"
