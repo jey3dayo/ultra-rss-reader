@@ -2,6 +2,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { type CSSProperties, createContext, type ReactNode, use, useId } from "react";
 import { useScrollOverflowState } from "@/components/settings/hooks/use-scroll-overflow-state";
+import { FOCUSABLE_HEADING_CLASS_NAME } from "@/constants";
 import { ScrollArea } from "@/design-system";
 import { SETTINGS_CARD_CONTENT_INSET_CLASS, SETTINGS_DIVIDER_CLASS } from "./settings-surface";
 
@@ -106,7 +107,10 @@ function SettingsContentHeader({
           id={titleId}
           data-testid="settings-content-title"
           {...titleControlProps}
-          className="font-sans text-[21px] leading-tight font-semibold tracking-[-0.02em] text-[color:var(--settings-shell-content-title)]"
+          className={cn(
+            "font-sans text-[21px] leading-tight font-semibold tracking-[-0.02em] text-[color:var(--settings-shell-content-title)]",
+            titleControlId && FOCUSABLE_HEADING_CLASS_NAME,
+          )}
         >
           {title}
         </h2>
@@ -133,7 +137,10 @@ function SettingsContentHeader({
             id={titleId}
             data-testid="settings-content-title"
             {...titleControlProps}
-            className="font-sans text-[22px] font-medium tracking-[-0.03em] text-[color:var(--settings-shell-content-title)] sm:text-[24px]"
+            className={cn(
+              "font-sans text-[22px] font-medium tracking-[-0.03em] text-[color:var(--settings-shell-content-title)] sm:text-[24px]",
+              titleControlId && FOCUSABLE_HEADING_CLASS_NAME,
+            )}
           >
             {title}
           </h2>

@@ -216,9 +216,21 @@ describe("SyncSettings", () => {
     expect(items.find((item) => item.id === "setting:settings-profile")).toEqual(
       expect.objectContaining({ label: "設定プロファイル（JSON）" }),
     );
+    expect(items.find((item) => item.id === "setting:opml-transfer")).toEqual({
+      id: "setting:opml-transfer",
+      label: "購読リスト（OPML）",
+      keywords: expect.arrayContaining(["opml", "subscription list", "購読リスト"]),
+    });
     expect(items.find((item) => item.id === "setting:feed-tag-transfer")).toEqual(
-      expect.objectContaining({ label: "フィードタグ（JSON）" }),
+      expect.objectContaining({
+        label: "フィードタグ（JSON）",
+        keywords: expect.arrayContaining(["フィードタグ移行"]),
+      }),
     );
+    expect(getSettingsSearchActionTarget("setting:opml-transfer")).toEqual({
+      id: "opml-transfer",
+      category: "sync",
+    });
   });
 
   it("explains how to add a FreshRSS account when none exists", async () => {

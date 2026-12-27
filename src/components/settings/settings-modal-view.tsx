@@ -92,7 +92,16 @@ export function SettingsModalView({
   });
 
   useEffect(() => {
-    if (open && focusRequest && !focusRequest.initial) focusExistingControl(focusRequest);
+    if (!open || !focusRequest || focusRequest.initial) return;
+    let cancelled = false;
+    // The command palette returns focus to the previously focused control in a cleanup microtask;
+    // focus the requested setting after it so the search target keeps focus.
+    queueMicrotask(() => {
+      if (!cancelled) focusExistingControl(focusRequest);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [open, focusRequest]);
 
   const initialFocus = focusRequest?.initial

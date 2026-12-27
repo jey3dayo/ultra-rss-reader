@@ -84,10 +84,31 @@ const settingsSearchCatalog = {
       "移行",
     ],
   },
+  "opml-transfer": {
+    category: "sync",
+    labelKey: "data.opml_target",
+    synonyms: [
+      "opml",
+      "subscription list",
+      "opml export",
+      "opml import",
+      "購読リスト",
+      "購読リストの書き出し",
+      "購読リストの読み込み",
+    ],
+  },
   "feed-tag-transfer": {
     category: "sync",
     labelKey: "data.feed_tag_transfer_target",
-    synonyms: ["feed tag json", "export feed tags", "import feed tags", "フィードタグを移す", "JSON移行"],
+    synonyms: [
+      "feed tag json",
+      "feed tag transfer",
+      "export feed tags",
+      "import feed tags",
+      "フィードタグ移行",
+      "フィードタグを移す",
+      "JSON移行",
+    ],
   },
   "manage-labels": {
     category: "labels",

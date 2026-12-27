@@ -1,8 +1,10 @@
+import { cn } from "cn";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
+import { FOCUSABLE_HEADING_CLASS_NAME } from "@/constants";
 import { LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
@@ -12,9 +14,27 @@ import { LocalMcpAccessSetting } from "./account-detail/local-mcp-access-setting
 
 export function McpSettings() {
   const { t } = useTranslation("settings");
+  if (isMicrosoftStoreBuild()) {
+    return (
+      <SettingsContentLayout title={t("nav.mcp")} titleLayout="stacked-left">
+        <div className="min-w-0 space-y-1.5">
+          <h3
+            data-settings-control="mcp-account"
+            tabIndex={-1}
+            className={cn(
+              "font-sans text-(length:--font-size-sm) leading-[1.35] font-semibold text-foreground",
+              FOCUSABLE_HEADING_CLASS_NAME,
+            )}
+          >
+            {t("local_mcp.store_unsupported_heading")}
+          </h3>
+          <p className="text-sm leading-[1.5] text-foreground-soft">{t("local_mcp.store_unsupported_reason")}</p>
+        </div>
+      </SettingsContentLayout>
+    );
+  }
   return (
-    <SettingsContentLayout title={t("nav.mcp")} titleLayout="stacked-left">
-      {isMicrosoftStoreBuild() && <p className="text-sm text-foreground-soft">{t("local_mcp.unsupported")}</p>}
+    <SettingsContentLayout title={t("nav.mcp")} titleLayout="stacked-left" titleControlId="mcp-account">
       <McpAccountSettings />
     </SettingsContentLayout>
   );
@@ -22,19 +42,18 @@ export function McpSettings() {
 
 function McpAccountSettings() {
   const { t } = useTranslation("settings");
-  const { t: tc } = useTranslation("common");
   const accounts = useAccounts();
   if (!accounts.data) {
     return (
       <p role="status" className="text-sm text-foreground-soft">
-        {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
+        {accounts.isPending ? t("local_mcp.checking_accounts") : t("labels.accounts_failed")}
       </p>
     );
   }
 
   return (
     <McpAccountPicker
-      items={accounts.data.filter(({ kind }) => kind === "FreshRss" || (kind === "Local" && !isMicrosoftStoreBuild()))}
+      items={accounts.data.filter(({ kind }) => kind === "FreshRss" || kind === "Local")}
       refreshFailed={accounts.isRefetchError}
     />
   );
@@ -69,7 +88,6 @@ function McpAccountPicker({ items, refreshFailed }: { items: readonly AccountDto
         <LabeledSelectRow
           label={t("labels.account")}
           name="mcp-account"
-          settingsControlId="mcp-account"
           value={current?.id ?? ""}
           options={options}
           requireOptionPress
@@ -93,11 +111,5 @@ function McpForAccount({ account }: { account: AccountDto }) {
   const accountId = account.id;
   const freshRss = account.kind === "FreshRss";
   const canSync = freshRss && isValidRequiredHttpServerUrl(account.server_url ?? "");
-  return (
-    <>
-      {!isMicrosoftStoreBuild() && (
-        <LocalMcpAccessSetting accountId={accountId} canSync={canSync} freshRss={freshRss} />
-      )}
-    </>
-  );
+  return <LocalMcpAccessSetting accountId={accountId} canSync={canSync} freshRss={freshRss} />;
 }

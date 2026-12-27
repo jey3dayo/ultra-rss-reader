@@ -5,5 +5,7 @@ export const READER_CHROME_HEIGHT_PX = 48;
 
 export const PHRASE_AWARE_TEXT_CLASS_NAME = "[word-break:auto-phrase]";
 
+export const FOCUSABLE_HEADING_CLASS_NAME = "w-fit rounded-sm focus:outline-none focus:ring-2 focus:ring-focus-ring";
+
 export const MOBILE_LAYOUT_BREAKPOINT_PX = 640;
 export const COMPACT_LAYOUT_BREAKPOINT_PX = 1100;

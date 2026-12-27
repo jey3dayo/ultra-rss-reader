@@ -18,7 +18,7 @@ import { SettingsContentLayout } from "@/components/settings/shared/settings-con
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
-import { PHRASE_AWARE_TEXT_CLASS_NAME } from "@/constants";
+import { FOCUSABLE_HEADING_CLASS_NAME, PHRASE_AWARE_TEXT_CLASS_NAME } from "@/constants";
 import {
   ConfirmDialogView,
   LabeledControlRow,
@@ -41,6 +41,8 @@ type SettingsProfileController = ReturnType<typeof useSettingsProfileController>
 type CredentialStorageController = ReturnType<typeof useCredentialStorageSetting>;
 
 const ACTION_ROW_CLASS_NAME = "lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6 [&>div:last-child]:lg:justify-end";
+const TRANSFER_ROW_HEADING_CLASS_NAME =
+  "mb-1.5 font-sans text-(length:--font-size-sm) leading-[1.35] font-semibold text-foreground";
 
 function SettingsErrorAlert({ message }: { message?: string | null }) {
   if (!message) {
@@ -242,16 +244,16 @@ function BackupAndTransferSection({
       </LabeledControlRow>
       <SettingsErrorAlert message={controller.actionFailures?.backup} />
 
-      <div data-settings-control="settings-profile" tabIndex={-1} className="pt-3 focus:outline-none">
+      <div className="pt-3">
         <SettingsProfileRow profile={profile} />
       </div>
 
-      <div
-        data-settings-control="opml-transfer"
-        tabIndex={-1}
-        className="mt-3 border-t border-border pt-3 focus:outline-none"
-      >
-        <h3 className="mb-1.5 font-sans text-(length:--font-size-sm) leading-[1.35] font-semibold text-foreground">
+      <div className="mt-3 border-t border-border pt-3">
+        <h3
+          data-settings-control="opml-transfer"
+          tabIndex={-1}
+          className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, FOCUSABLE_HEADING_CLASS_NAME)}
+        >
           {t("data.opml_target")}
         </h3>
         <p className="mb-3 text-sm leading-[1.5] text-foreground-soft">{t("data.opml_row_description")}</p>
@@ -268,12 +270,12 @@ function BackupAndTransferSection({
         )}
       </div>
 
-      <div
-        data-settings-control="feed-tag-transfer"
-        tabIndex={-1}
-        className="mt-3 border-t border-border pt-3 focus:outline-none"
-      >
-        <h3 className="mb-1.5 font-sans text-(length:--font-size-sm) leading-[1.35] font-semibold text-foreground">
+      <div className="mt-3 border-t border-border pt-3">
+        <h3
+          data-settings-control="feed-tag-transfer"
+          tabIndex={-1}
+          className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, FOCUSABLE_HEADING_CLASS_NAME)}
+        >
           {t("data.feed_tag_transfer_target")}
         </h3>
         <p className="mb-3 text-sm leading-[1.5] text-foreground-soft">{t("feed_tag_file.note")}</p>
@@ -313,48 +315,53 @@ function SettingsProfileRow({ profile }: { profile: SettingsProfileController })
 
   return (
     <>
-      <LabeledControlRow
-        label={t("data.settings_profile")}
-        description={t("data.settings_profile_transfer_description")}
-        labelAccessory={
-          <SettingsInfoPopover
-            title={t("data.settings_profile")}
-            content={t("data.settings_profile_description")}
-            ariaLabel={t("data.settings_profile_info_aria_label")}
-          />
-        }
-        className={ACTION_ROW_CLASS_NAME}
-      >
-        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            className="sr-only"
-            aria-label={t("data.settings_profile_file_input")}
-            disabled={unavailable}
-            onChange={handleImportFileChange}
-          />
-          <SettingsLoadingActionButton
-            size="standalone"
-            disabled={unavailable}
-            loading={profile.exporting}
-            loadingLabel={t("data.settings_profile_exporting")}
-            onClick={() => void profile.handleExportSettingsProfile()}
-          >
-            {profile.exporting ? t("data.settings_profile_exporting") : t("data.settings_profile_export")}
-          </SettingsLoadingActionButton>
-          <SettingsLoadingActionButton
-            size="standalone"
-            disabled={unavailable}
-            loading={profile.importing}
-            loadingLabel={t("data.settings_profile_importing")}
-            onClick={handleImportClick}
-          >
-            {profile.importing ? t("data.settings_profile_importing") : t("data.settings_profile_import")}
-          </SettingsLoadingActionButton>
-        </div>
-      </LabeledControlRow>
+      <div className="mb-1.5 flex items-center gap-1.5">
+        <h3
+          data-settings-control="settings-profile"
+          tabIndex={-1}
+          className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, "mb-0", FOCUSABLE_HEADING_CLASS_NAME)}
+        >
+          {t("data.settings_profile")}
+        </h3>
+        <SettingsInfoPopover
+          title={t("data.settings_profile")}
+          content={t("data.settings_profile_description")}
+          ariaLabel={t("data.settings_profile_info_aria_label")}
+        />
+      </div>
+      <p className={cn(PHRASE_AWARE_TEXT_CLASS_NAME, "mb-3 text-sm leading-[1.5] text-foreground-soft")}>
+        {t("data.settings_profile_transfer_description")}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="sr-only"
+          tabIndex={-1}
+          aria-label={t("data.settings_profile_file_input")}
+          disabled={unavailable}
+          onChange={handleImportFileChange}
+        />
+        <SettingsLoadingActionButton
+          size="standalone"
+          disabled={unavailable}
+          loading={profile.exporting}
+          loadingLabel={t("data.settings_profile_exporting")}
+          onClick={() => void profile.handleExportSettingsProfile()}
+        >
+          {profile.exporting ? t("data.settings_profile_exporting") : t("data.settings_profile_export")}
+        </SettingsLoadingActionButton>
+        <SettingsLoadingActionButton
+          size="standalone"
+          disabled={unavailable}
+          loading={profile.importing}
+          loadingLabel={t("data.settings_profile_importing")}
+          onClick={handleImportClick}
+        >
+          {profile.importing ? t("data.settings_profile_importing") : t("data.settings_profile_import")}
+        </SettingsLoadingActionButton>
+      </div>
       <SettingsErrorAlert message={profile.actionFailures.exportProfile} />
       <SettingsErrorAlert message={profile.actionFailures.importProfile} />
     </>
