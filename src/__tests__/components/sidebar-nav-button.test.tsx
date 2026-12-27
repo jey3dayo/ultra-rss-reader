@@ -48,6 +48,7 @@ describe("SidebarNavButton", () => {
     expect(button).not.toHaveClass("shadow-[var(--sidebar-selection-shadow)]");
     expect(content).toHaveClass("flex-1");
     expect(content).toHaveClass("justify-start");
+    expect(content).toHaveClass("text-left");
   });
 
   it("keeps the selection fill distinct from hover when its pane is inactive", () => {

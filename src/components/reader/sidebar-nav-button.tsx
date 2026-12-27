@@ -194,7 +194,11 @@ export function SidebarNavButton({
         />
       ) : null}
       <span
-        className={cn("flex min-w-0 flex-1 items-center justify-start", tokens.navButtonContentGap, contentClassName)}
+        className={cn(
+          "flex min-w-0 flex-1 items-center justify-start text-left",
+          tokens.navButtonContentGap,
+          contentClassName,
+        )}
       >
         {children}
       </span>{" "}

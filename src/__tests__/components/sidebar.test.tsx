@@ -2977,8 +2977,8 @@ describe("Sidebar", () => {
     expect(feedsButton.closest('[data-slot="scroll-area"]')).toBe(scrollArea);
     expect(tagsButton.closest('[data-slot="scroll-area"]')).toBe(scrollArea);
     const labels = await screen.findByRole("region", { name: "Feed tags" });
-    expect(labels.nextElementSibling).toHaveRole("separator");
-    expect(labels.nextElementSibling?.nextElementSibling).toContainElement(feedsButton);
+    expect(labels.nextElementSibling).toContainElement(feedsButton);
+    expect(labels.parentElement?.querySelector("hr")).toBeNull();
     const feedsPanel = document.getElementById(feedsButton.getAttribute("aria-controls") ?? "");
     expect(feedsPanel).toContainElement(await screen.findByRole("button", { name: /Tech Blog/ }));
     expect(feedsPanel).not.toContainElement(tagsButton);
