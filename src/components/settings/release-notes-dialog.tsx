@@ -143,7 +143,12 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
             {githubError}
           </ReleaseHistory>
         ) : (
-          <ScrollArea key={request.version} keyboardScrollable contentClassName="space-y-5 px-4 py-4 sm:px-6 sm:py-5">
+          <ScrollArea
+            key={request.version}
+            keyboardScrollable
+            className="mx-1"
+            contentClassName="space-y-5 px-3 py-4 sm:px-5 sm:py-5"
+          >
             <ReleaseNoteContent />
             {githubError}
           </ScrollArea>

@@ -76,7 +76,12 @@ export function ReleaseHistory({ onSelect, children }: { onSelect: () => void; c
   const releases = [installed ?? { version: appVersion, body: undefined }, ...(others ?? [])];
   return (
     <div className="grid min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)_auto]">
-      <ScrollArea key={page} keyboardScrollable contentClassName="space-y-2 px-2.5 py-3 sm:px-4.5 sm:py-4">
+      <ScrollArea
+        key={page}
+        keyboardScrollable
+        className="mx-1"
+        contentClassName="space-y-2 px-1.5 py-3 sm:px-3.5 sm:py-4"
+      >
         <ul>
           {releases.map(({ version, body }) => (
             <HistoryRow
