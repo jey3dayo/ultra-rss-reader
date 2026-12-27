@@ -1065,6 +1065,71 @@ describe("ArticleList", () => {
     expect(screen.getByRole("listbox", { name: "Article list" })).toBeInTheDocument();
   });
 
+  it("selects the clicked article row immediately while web preview loads the next article", async () => {
+    setupTauriMocks((cmd, args) => {
+      switch (cmd) {
+        case "list_accounts":
+          return sampleAccounts;
+        case "list_feeds":
+          return sampleFeeds.filter((feed) => feed.account_id === args.accountId);
+        case "list_account_articles":
+          return sampleArticles.filter((article) =>
+            sampleFeeds.some((feed) => feed.id === article.feed_id && feed.account_id === args.accountId),
+          );
+        case "list_articles":
+          return sampleArticles.filter((article) => article.feed_id === args.feedId);
+        case "create_or_update_browser_webview":
+          return {
+            url: args.url,
+            can_go_back: false,
+            can_go_forward: false,
+            is_loading: true,
+            load_generation: 1,
+          };
+        case "set_browser_webview_bounds":
+        case "close_browser_webview":
+          return null;
+        default:
+          return undefined;
+      }
+    });
+    useUiStore.getState().selectAccount("acc-1");
+    useUiStore.getState().selectFeed("feed-1");
+    useUiStore.setState({
+      layoutMode: "wide",
+      focusedPane: "content",
+      sidebarOpen: true,
+      selectedArticleId: "art-1",
+      contentMode: "browser",
+      browserUrl: "https://example.com/1",
+      webPreviewSessionMode: "forced-on",
+      viewMode: "all",
+    });
+
+    render(
+      <>
+        <ArticleList />
+        <ArticleView />
+      </>,
+      { wrapper: createWrapper() },
+    );
+
+    const firstRow = await screen.findByRole("option", { name: /First Article/ });
+    const secondRow = await screen.findByRole("option", { name: /Second Article/ });
+    expect(firstRow).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByTestId("browser-loading-state")).toHaveTextContent("Loading First Article");
+
+    await userEvent.setup().click(secondRow);
+
+    expect(secondRow).toHaveAttribute("aria-selected", "true");
+    expect(firstRow).toHaveAttribute("aria-selected", "false");
+    expect(useUiStore.getState().selectedArticleId).toBe("art-2");
+    await waitFor(() => {
+      expect(useUiStore.getState().browserUrl).toBe("https://example.com/2");
+    });
+    expect(await screen.findByTestId("browser-loading-state")).toHaveTextContent("Loading Second Article");
+  });
+
   it("returns focus to the web preview toggle when closing web preview", async () => {
     useUiStore.getState().selectAccount("acc-1");
     useUiStore.getState().selectFeed("feed-1");

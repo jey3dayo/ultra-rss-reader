@@ -31,6 +31,7 @@ type UseBrowserWebviewSyncParams = {
   setBrowserState: Dispatch<SetStateAction<BrowserWebviewState | null>>;
   onMissingEmbeddedBrowserWebview: (error: AppError) => void;
   showSurfaceFailure: (error: AppError) => void;
+  onPageDisplayed?: () => void;
 };
 
 export type SyncBrowserWebview = (
@@ -80,6 +81,7 @@ type BrowserWebviewSyncContext = {
   captureLayoutDiagnostics: () => void;
   setBrowserState: Dispatch<SetStateAction<BrowserWebviewState | null>>;
   showSurfaceFailure: (error: AppError) => void;
+  onPageDisplayed?: () => void;
   startedRequestRef: MutableRefObject<number | null>;
   webviewCreatedRef: MutableRefObject<boolean>;
   pendingBoundsRef: MutableRefObject<BrowserWebviewBounds | null>;
@@ -109,6 +111,9 @@ function applyCreatedBrowserState(
   const previousState = ctx.browserStateRef.current;
   if (shouldApplySyncedBrowserState(previousState, requestedUrl, state)) {
     setBrowserStateWithRef(ctx.browserStateRef, ctx.setBrowserState, state);
+    if (!state.is_loading && state.url.length > 0) {
+      ctx.onPageDisplayed?.();
+    }
   }
 }
 
@@ -173,6 +178,7 @@ export function useBrowserWebviewSync({
   setBrowserState,
   onMissingEmbeddedBrowserWebview,
   showSurfaceFailure,
+  onPageDisplayed,
 }: UseBrowserWebviewSyncParams): UseBrowserWebviewSyncResult {
   const startedRequestRef = useRef<number | null>(null);
   const webviewCreatedRef = useRef(false);
@@ -270,6 +276,7 @@ export function useBrowserWebviewSync({
         captureLayoutDiagnostics,
         setBrowserState,
         showSurfaceFailure,
+        onPageDisplayed,
         startedRequestRef,
         webviewCreatedRef,
         pendingBoundsRef,
@@ -299,6 +306,7 @@ export function useBrowserWebviewSync({
       platformKind,
       setBrowserState,
       showSurfaceFailure,
+      onPageDisplayed,
       syncBrowserBounds,
     ],
   );

@@ -6,6 +6,7 @@ import { compile } from "tailwindcss";
 import { describe, expect, it, vi } from "vitest";
 import { CommandDialog } from "@/components/ui/command";
 import {
+  MOTION_BROWSER_LOADING_BAR_CLASS_NAME,
   MOTION_BUTTON_SURFACE_CLASS_NAME,
   MOTION_CLASS_NAMES,
   MOTION_CONTEXTUAL_SURFACE_CLASS_NAME,
@@ -404,6 +405,12 @@ describe("Design-themed UI primitives", () => {
     expect(reducedMotionCss).toContain(".motion-loading-dot");
     expect(reducedMotionCss).toContain("animation: motion-loading-pulse");
     expect(reducedMotionCss).toContain(".animate-indeterminate");
+    expect(reducedMotionCss).toContain(`.${MOTION_BROWSER_LOADING_BAR_CLASS_NAME} > .animate-indeterminate`);
+    expect(reducedMotionCss).toMatch(
+      new RegExp(
+        `\\.${MOTION_BROWSER_LOADING_BAR_CLASS_NAME} > \\.animate-indeterminate\\s*\\{[^}]*animation:\\s*none;[^}]*width:\\s*100%;`,
+      ),
+    );
     expect(reducedMotionCss).toContain(".motion-popup-surface");
     expect(reducedMotionCss).toMatch(
       /\.popup-dialog-top-anchored\.motion-popup-dialog\[data-open\][^{]*\{[^}]*translate\(-50%, 0\)/,

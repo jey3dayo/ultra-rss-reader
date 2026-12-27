@@ -7,6 +7,7 @@ import { BrowserOverlayChrome } from "./browser-overlay-chrome";
 import { BrowserOverlayStage } from "./browser-overlay-stage";
 import type {
   BrowserOverlayChromeController,
+  BrowserOverlayLoadingFeedback,
   BrowserOverlayStageController,
   BrowserViewGeometry,
   BrowserViewSurfacePresentation,
@@ -116,7 +117,9 @@ function createStageController(overrides?: Partial<BrowserOverlayStageController
     hostRef: createRef<HTMLDivElement>(),
     presentation: createPresentation(),
     geometry: createGeometry(),
-    isLoading: true,
+    showLoadingState: true,
+    loadingLabel: "Loading",
+    loadingAccessibleLabel: "Loading Web Preview",
     activeSurfaceIssue: null,
     showDiagnostics: false,
     handleRetry: fn(),
@@ -130,6 +133,7 @@ type BrowserOverlayStageStoryProps = {
   stageController?: BrowserOverlayStageController;
   presentation?: BrowserViewSurfacePresentation;
   closeWebPreviewLabel?: string;
+  loadingFeedback?: BrowserOverlayLoadingFeedback | null;
 };
 
 function BrowserOverlayStageStory({
@@ -137,6 +141,7 @@ function BrowserOverlayStageStory({
   stageController = createStageController(),
   presentation = createPresentation(),
   closeWebPreviewLabel = "Close WebView",
+  loadingFeedback = null,
 }: BrowserOverlayStageStoryProps) {
   return (
     <div className="relative h-full w-full overflow-hidden bg-[var(--browser-overlay-shell)] text-foreground">
@@ -161,6 +166,7 @@ function BrowserOverlayStageStory({
         controller={chromeController}
         presentation={presentation}
         closeWebPreviewLabel={closeWebPreviewLabel}
+        loadingFeedback={loadingFeedback}
       />
       <BrowserOverlayStage controller={stageController} />
     </div>
@@ -201,6 +207,19 @@ type Story = StoryObj<typeof meta>;
 
 export const Loading: Story = {};
 
+export const SwitchingLoading: Story = {
+  args: {
+    stageController: createStageController({
+      showLoadingState: false,
+      loadingLabel: "Loading Winter greenhouse",
+    }),
+    loadingFeedback: {
+      label: "Loading Winter greenhouse",
+      accessibleLabel: "Loading Web Preview",
+    },
+  },
+};
+
 export const Loaded: Story = {
   args: {
     chromeController: createChromeController({
@@ -213,7 +232,7 @@ export const Loaded: Story = {
       },
     }),
     stageController: createStageController({
-      isLoading: false,
+      showLoadingState: false,
     }),
   },
 };
@@ -231,7 +250,7 @@ export const RetryableIssue: Story = {
       },
     }),
     stageController: createStageController({
-      isLoading: false,
+      showLoadingState: false,
       activeSurfaceIssue: retryableSurfaceIssue,
       showDiagnostics: true,
     }),
@@ -244,7 +263,7 @@ export const RuntimeUnavailableIssue: Story = {
       browserState: null,
     }),
     stageController: createStageController({
-      isLoading: false,
+      showLoadingState: false,
       activeSurfaceIssue: runtimeUnavailableSurfaceIssue,
       showDiagnostics: false,
     }),

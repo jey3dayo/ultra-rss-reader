@@ -16,6 +16,7 @@ type BrowserViewProps = {
   scope?: BrowserViewScope;
   onCloseOverlay: () => void;
   onBrowserWebviewClosed?: () => void;
+  loadingTitle?: string;
   labels: {
     closeWebPreview: string;
   };
@@ -261,6 +262,11 @@ function BrowserOverlayShell({
         presentation={controller.presentation}
         closeWebPreviewLabel={labels.closeWebPreview}
         toolbarActions={toolbarActions}
+        loadingFeedback={
+          controller.showLoadingProgress
+            ? { label: controller.loadingLabel, accessibleLabel: controller.loadingAccessibleLabel }
+            : null
+        }
       />
       <BrowserOverlayStage controller={controller} />
       <BrowserThemeWipeOverlay />
@@ -272,6 +278,7 @@ export function BrowserView({
   scope = "content-pane",
   onCloseOverlay,
   onBrowserWebviewClosed,
+  loadingTitle,
   labels,
   toolbarActions,
 }: BrowserViewProps) {
@@ -280,7 +287,12 @@ export function BrowserView({
       ? document.querySelector<HTMLElement>("[data-browser-overlay-root]")
       : null;
   const resolvedScope = scope === "main-stage" && !portalTarget ? "content-pane" : scope;
-  const controller = useBrowserViewController({ scope: resolvedScope, onCloseOverlay, onBrowserWebviewClosed });
+  const controller = useBrowserViewController({
+    scope: resolvedScope,
+    onCloseOverlay,
+    onBrowserWebviewClosed,
+    loadingTitle,
+  });
 
   if (!controller.browserUrl) return null;
 

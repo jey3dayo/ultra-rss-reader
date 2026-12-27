@@ -3,9 +3,11 @@ import { ChevronLeft, ChevronRight, ExternalLink, RotateCw, X } from "lucide-rea
 import type { ReactNode } from "react";
 import { cloneElement, isValidElement, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconToolbarSurfaceButton, TooltipProvider } from "@/design-system";
+import { MOTION_BROWSER_LOADING_BAR_CLASS_NAME } from "@/constants/motion";
+import { IconToolbarSurfaceButton, IndeterminateProgress, TooltipProvider } from "@/design-system";
 import type {
   BrowserOverlayChromeController,
+  BrowserOverlayLoadingFeedback,
   BrowserOverlayToolbarAction,
   BrowserViewSurfacePresentation,
 } from "./browser-view.types";
@@ -20,6 +22,7 @@ type BrowserOverlayChromeProps =
       presentation: Pick<BrowserViewSurfacePresentation, "leadingActionSurface" | "actionButtonSurface">;
       closeWebPreviewLabel: string;
       toolbarActions?: BrowserOverlayToolbarAction[];
+      loadingFeedback?: BrowserOverlayLoadingFeedback | null;
     }
   | {
       closeLabel: string;
@@ -95,7 +98,11 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
   const feedbackTimerRef = useRef<number | null>(null);
   const leadingActionsRef = useRef<HTMLDivElement>(null);
   const trailingActionsRef = useRef<HTMLDivElement>(null);
-  useBrowserRailToastBoundsPublisher(leadingActionsRef, trailingActionsRef, !isCloseOnlyProps(props));
+  const railFreeSpan = useBrowserRailToastBoundsPublisher(
+    leadingActionsRef,
+    trailingActionsRef,
+    !isCloseOnlyProps(props),
+  );
 
   const clearAcceptedFeedbackTimer = useCallback(() => {
     if (feedbackTimerRef.current === null) {
@@ -120,7 +127,7 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
     return <BrowserOverlayCloseOnlyChrome {...props} />;
   }
 
-  const { controller, presentation, closeWebPreviewLabel, toolbarActions } = props;
+  const { controller, presentation, closeWebPreviewLabel, toolbarActions, loadingFeedback } = props;
 
   const startAcceptedFeedback = (actionKey: string) => {
     setActiveFeedbackAction(actionKey);
@@ -139,6 +146,29 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
 
   return (
     <TooltipProvider>
+      {loadingFeedback ? (
+        <div
+          data-testid="browser-webview-loading-status"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          aria-label={loadingFeedback.accessibleLabel}
+          style={{
+            top: `${controller.geometry.chromeRail.top}px`,
+            height: `${controller.geometry.chromeRail.height}px`,
+            ...(railFreeSpan
+              ? { left: `${railFreeSpan.left}px`, width: `${railFreeSpan.width}px` }
+              : { right: `${controller.geometry.chrome.action.right}px` }),
+          }}
+          className="pointer-events-none absolute z-[60] flex min-w-0 items-center justify-end overflow-hidden"
+        >
+          <span
+            className={cn("min-w-0 truncate text-xs text-foreground-soft", !railFreeSpan && "max-w-[min(18rem,40vw)]")}
+          >
+            {loadingFeedback.label}
+          </span>
+        </div>
+      ) : null}
       <div
         data-testid="browser-overlay-leading-action"
         style={{
@@ -247,6 +277,18 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
               ))}
         </div>
       </div>
+      {loadingFeedback ? (
+        <IndeterminateProgress
+          data-testid="browser-webview-loading-bar"
+          aria-hidden="true"
+          className={cn(MOTION_BROWSER_LOADING_BAR_CLASS_NAME, "pointer-events-none absolute z-[60]")}
+          style={{
+            left: `${controller.geometry.chromeRail.left}px`,
+            right: `${controller.geometry.chromeRail.right}px`,
+            top: `${controller.geometry.chromeRail.top + controller.geometry.chromeRail.height - 2}px`,
+          }}
+        />
+      ) : null}
     </TooltipProvider>
   );
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getBrowserRailToastBounds,
+  resolveBrowserRailFreeSpan,
   resolveBrowserRailToastBounds,
   setBrowserRailToastBounds,
   subscribeBrowserRailToastBounds,
@@ -25,6 +26,28 @@ describe("resolveBrowserRailToastBounds", () => {
     expect(resolveBrowserRailToastBounds(edges(0, 0), edges(1172, 96), 1280)).toBeNull();
     expect(resolveBrowserRailToastBounds(edges(672, 176), edges(0, 0), 1280)).toBeNull();
     expect(resolveBrowserRailToastBounds(edges(672, 176), edges(1172, 96), Number.NaN)).toBeNull();
+  });
+});
+
+describe("resolveBrowserRailFreeSpan", () => {
+  it("returns the free span between controls relative to the overlay", () => {
+    expect(resolveBrowserRailFreeSpan(edges(140, 176), edges(700, 96), edges(0, 900))).toEqual({
+      left: 324,
+      width: 368,
+    });
+  });
+
+  it("clamps the free span to zero when the controls overlap", () => {
+    expect(resolveBrowserRailFreeSpan(edges(140, 300), edges(360, 96), edges(0, 500))).toEqual({
+      left: 448,
+      width: 0,
+    });
+  });
+
+  it("returns null when any layout box is missing", () => {
+    expect(resolveBrowserRailFreeSpan(edges(0, 0), edges(700, 96), edges(0, 900))).toBeNull();
+    expect(resolveBrowserRailFreeSpan(edges(140, 176), edges(0, 0), edges(0, 900))).toBeNull();
+    expect(resolveBrowserRailFreeSpan(edges(140, 176), edges(700, 96), edges(0, 0))).toBeNull();
   });
 });
 

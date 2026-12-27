@@ -6,6 +6,7 @@ import browserOverlayStageMeta, {
   Loading,
   RetryableIssue,
   RuntimeUnavailableIssue,
+  SwitchingLoading,
 } from "@/components/reader/browser-overlay-stage.stories";
 
 describe("BrowserOverlayStage stories", () => {
@@ -14,8 +15,20 @@ describe("BrowserOverlayStage stories", () => {
 
     expect(screen.getByRole("button", { name: "Close WebView" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Previous page" })).toBeInTheDocument();
-    expect(screen.getByTestId("browser-loading-state")).toBeInTheDocument();
+    const loadingState = screen.getByTestId("browser-loading-state");
+    expect(loadingState).toHaveAttribute("aria-label", "Loading Web Preview");
+    expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
     expect(screen.queryByTestId("browser-surface-state")).not.toBeInTheDocument();
+  });
+
+  it("renders the switching loading story with toolbar progress and status", () => {
+    renderStory(browserOverlayStageMeta, SwitchingLoading);
+
+    const status = screen.getByTestId("browser-webview-loading-status");
+    expect(status).toHaveAttribute("aria-label", "Loading Web Preview");
+    expect(status).toHaveTextContent("Loading Winter greenhouse");
+    expect(screen.getByTestId("browser-webview-loading-bar")).toBeInTheDocument();
+    expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
   });
 
   it("renders the loaded story without loading or issue state", () => {

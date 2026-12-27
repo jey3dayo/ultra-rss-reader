@@ -202,6 +202,42 @@ describe("browser-webview-state", () => {
     ).toBe(true);
   });
 
+  it("ignores a late completion from an older request generation after the current page finished loading", () => {
+    expect(
+      shouldIgnoreBrowserWebviewStateChangedPayload(
+        browserState({
+          url: "https://example.com/third",
+          is_loading: false,
+          load_generation: 3,
+        }),
+        browserState({
+          url: "https://example.com/second",
+          is_loading: false,
+          load_generation: 2,
+        }),
+        "https://example.com/third",
+      ),
+    ).toBe(true);
+  });
+
+  it("accepts a newer navigation generation after the current page finished loading", () => {
+    expect(
+      shouldIgnoreBrowserWebviewStateChangedPayload(
+        browserState({
+          url: "https://example.com/third",
+          is_loading: false,
+          load_generation: 3,
+        }),
+        browserState({
+          url: "https://example.com/navigated",
+          is_loading: false,
+          load_generation: 4,
+        }),
+        "https://example.com/third",
+      ),
+    ).toBe(false);
+  });
+
   it("detects the missing embedded browser webview error", () => {
     expect(
       isMissingEmbeddedBrowserWebviewError({

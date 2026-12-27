@@ -1,6 +1,8 @@
 import { useCallback, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { useBrowserDebugGeometryEvents } from "@/components/reader/hooks/browser/use-browser-debug-geometry-events";
 import { useBrowserLayoutDiagnostics } from "@/components/reader/hooks/browser/use-browser-layout-diagnostics";
+import { useBrowserLoadingFeedback } from "@/components/reader/hooks/browser/use-browser-loading-feedback";
 import { useBrowserOverlayShortcuts } from "@/components/reader/hooks/browser/use-browser-overlay-shortcuts";
 import { useBrowserViewActions } from "@/components/reader/hooks/browser/use-browser-view-actions";
 import { useBrowserViewEventBridge } from "@/components/reader/hooks/browser/use-browser-view-event-bridge";
@@ -20,16 +22,20 @@ export type UseBrowserViewControllerParams = {
   scope: BrowserViewScope;
   onCloseOverlay: () => void;
   onBrowserWebviewClosed?: () => void;
+  loadingTitle?: string;
 };
 
 export function useBrowserViewController({
   scope,
   onCloseOverlay,
   onBrowserWebviewClosed,
+  loadingTitle,
 }: UseBrowserViewControllerParams): BrowserViewController {
+  const { t } = useTranslation("reader");
   const {
     showDiagnostics,
     browserUrl,
+    browserRequestId,
     browserState,
     showToast,
     platformKind,
@@ -43,6 +49,8 @@ export function useBrowserViewController({
     handleNativeDiagnostics,
     viewportWidth,
     isLoading,
+    hasDisplayedPage,
+    markPageDisplayed,
     handleCloseOverlay,
     handleBrowserWebviewClosed,
   } = useBrowserViewRuntime({ onCloseOverlay, onBrowserWebviewClosed });
@@ -73,6 +81,7 @@ export function useBrowserViewController({
     onCloseOverlay: handleCloseOverlay,
     onBrowserWebviewClosed: handleBrowserWebviewClosed,
     onDiagnostics: handleNativeDiagnostics,
+    onPageDisplayed: markPageDisplayed,
   });
 
   useBrowserDebugGeometryEvents({
@@ -89,6 +98,7 @@ export function useBrowserViewController({
     setBrowserState,
     onMissingEmbeddedBrowserWebview: handleLostEmbeddedBrowserWebview,
     showSurfaceFailure,
+    onPageDisplayed: markPageDisplayed,
   });
 
   useBrowserWebviewRequestState({
@@ -160,6 +170,19 @@ export function useBrowserViewController({
     [overlayTitlebar, scope, showDiagnostics, viewportWidth],
   );
 
+  const trimmedLoadingTitle = loadingTitle?.trim();
+  const loadingLabel = trimmedLoadingTitle
+    ? t("browser_loading_article", { title: trimmedLoadingTitle })
+    : t("browser_loading");
+  const loadingAccessibleLabel = t("browser_loading_accessible_label");
+  const showLoadingState = isLoading && !hasDisplayedPage;
+  const showLoadingProgress = useBrowserLoadingFeedback({
+    browserUrl,
+    browserRequestId,
+    isLoading,
+    hasDisplayedPage,
+  });
+
   return {
     browserUrl,
     browserState,
@@ -170,6 +193,10 @@ export function useBrowserViewController({
     nativeDiagnostics,
     activeSurfaceIssue,
     isLoading,
+    showLoadingState,
+    showLoadingProgress,
+    loadingLabel,
+    loadingAccessibleLabel,
     handleCloseOverlay,
     handleGoBack,
     handleGoForward,

@@ -38,6 +38,11 @@ export type BrowserOverlayToolbarAction = {
   icon: ReactNode;
 };
 
+export type BrowserOverlayLoadingFeedback = {
+  label: string;
+  accessibleLabel: string;
+};
+
 export type BrowserViewPresentation = BrowserViewSurfacePresentation & {
   geometry: BrowserViewGeometry;
 };
@@ -73,6 +78,10 @@ export type BrowserViewController = {
   nativeDiagnostics: BrowserWebviewDiagnosticsPayload | null;
   activeSurfaceIssue: BrowserSurfaceIssue | null;
   isLoading: boolean;
+  showLoadingState: boolean;
+  showLoadingProgress: boolean;
+  loadingLabel: string;
+  loadingAccessibleLabel: string;
   handleCloseOverlay: () => void;
   handleGoBack: () => Promise<void>;
   handleGoForward: () => Promise<void>;
@@ -104,7 +113,9 @@ export type BrowserOverlayStageController = Pick<
   | "hostRef"
   | "presentation"
   | "geometry"
-  | "isLoading"
+  | "showLoadingState"
+  | "loadingLabel"
+  | "loadingAccessibleLabel"
   | "activeSurfaceIssue"
   | "showDiagnostics"
   | "handleRetry"

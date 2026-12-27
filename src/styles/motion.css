@@ -1126,6 +1126,11 @@ html.vertical-wipe-transition::view-transition-new(root) {
     animation: motion-loading-pulse 1.5s var(--motion-ease-standard) infinite;
   }
 
+  .motion-browser-loading-bar > .animate-indeterminate {
+    animation: none;
+    width: 100%;
+  }
+
   /* Keep the same hold duration; only soften the fill into an opacity ramp. */
   .motion-hold-confirm-fill {
     clip-path: none;
