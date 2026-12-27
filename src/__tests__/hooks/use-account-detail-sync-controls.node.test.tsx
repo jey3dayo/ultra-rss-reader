@@ -414,7 +414,7 @@ describe("useAccountDetailSyncControls", () => {
 
     const warningToast = useUiStore.getState().toastMessage;
     expect(warningToast?.actions).toEqual([
-      { label: i18n.t("settings:nav.history_and_logs"), onClick: expect.any(Function) },
+      { label: i18n.t("sidebar:history_and_logs"), onClick: expect.any(Function) },
     ]);
     act(() => warningToast?.actions?.[0]?.onClick());
     expect(useUiStore.getState()).toMatchObject({
@@ -430,9 +430,7 @@ describe("useAccountDetailSyncControls", () => {
 
     const errorToast = useUiStore.getState().toastMessage;
     expect(errorToast).toMatchObject({ severity: "error" });
-    expect(errorToast?.actions).toEqual([
-      { label: i18n.t("settings:nav.history_and_logs"), onClick: expect.any(Function) },
-    ]);
+    expect(errorToast?.actions).toEqual([{ label: i18n.t("sidebar:history_and_logs"), onClick: expect.any(Function) }]);
     act(() => errorToast?.actions?.[0]?.onClick());
     expect(useUiStore.getState()).toMatchObject({
       settingsOpen: true,
@@ -497,7 +495,7 @@ describe("useAccountDetailSyncControls", () => {
     expect(result.current.syncSectionErrorMessage).toBe(toast?.message);
     expect(toast).toMatchObject({
       message: "'News' could not be updated.",
-      actions: [{ label: "View details" }, { label: i18n.t("settings:nav.history_and_logs") }],
+      actions: [{ label: "View details" }, { label: i18n.t("sidebar:history_and_logs") }],
       severity: "warning",
     });
     listAccountsMock.mockResolvedValue(Result.succeed([account]));

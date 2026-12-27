@@ -214,7 +214,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
       variant: "sync-recovery",
       actions: [
         { label: i18n.t("sidebar:account_settings"), onClick: expect.any(Function) },
-        { label: i18n.t("settings:nav.history_and_logs"), onClick: expect.any(Function) },
+        { label: i18n.t("sidebar:history_and_logs"), onClick: expect.any(Function) },
       ],
     });
   });
@@ -279,14 +279,14 @@ describe("resolveSidebarLastSyncedLabel", () => {
             context: { accountName: "Local" },
             actions: [
               { label: i18n.t("sidebar:account_settings"), onClick: expect.any(Function) },
-              { label: i18n.t("settings:nav.history_and_logs"), onClick: expect.any(Function) },
+              { label: i18n.t("sidebar:history_and_logs"), onClick: expect.any(Function) },
             ],
           }
         : {
             message: expect.any(String),
             severity,
             context: { accountName: "FreshRSS" },
-            actions: [{ label: i18n.t("settings:nav.history_and_logs"), onClick: expect.any(Function) }],
+            actions: [{ label: i18n.t("sidebar:history_and_logs"), onClick: expect.any(Function) }],
           },
     );
   });
@@ -321,7 +321,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
       persistent: true,
       variant: "sync-recovery",
       severity: "warning",
-      actions: [{ label: i18n.t("sidebar:account_settings") }, { label: i18n.t("settings:nav.history_and_logs") }],
+      actions: [{ label: i18n.t("sidebar:account_settings") }, { label: i18n.t("sidebar:history_and_logs") }],
     });
     expect(toast?.message).toContain(
       i18n.t("sidebar:sync_warning_detail.credential_access_required", { accountName: "Other account" }),
