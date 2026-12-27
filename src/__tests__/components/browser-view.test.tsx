@@ -18,7 +18,11 @@ import {
   BROWSER_WINDOW_LOAD_TIMEOUT_MS,
 } from "@/constants/browser";
 import { APP_EVENTS } from "@/constants/events";
-import { MOTION_BROWSER_OVERLAY_CLASS_NAME, MOTION_BROWSER_THEME_WIPE_OVERLAY_CLASS_NAME } from "@/constants/motion";
+import {
+  MOTION_BROWSER_LOADING_BAR_CLASS_NAME,
+  MOTION_BROWSER_OVERLAY_CLASS_NAME,
+  MOTION_BROWSER_THEME_WIPE_OVERLAY_CLASS_NAME,
+} from "@/constants/motion";
 import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -1484,13 +1488,29 @@ describe("BrowserView", () => {
       registeredHandlers.get(BROWSER_WINDOW_EVENTS.stateChanged)?.({
         payload: {
           url: third,
-          can_go_back: true,
+          can_go_back: false,
           can_go_forward: false,
           is_loading: false,
           load_generation: 3,
         },
       });
     });
+    expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+
+    await act(async () => {
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.stateChanged)?.({
+        payload: {
+          url: second,
+          can_go_back: true,
+          can_go_forward: true,
+          is_loading: false,
+          load_generation: 2,
+        },
+      });
+    });
+    expect(useUiStore.getState().browserNavigationState).toEqual({ canGoBack: false, canGoForward: false });
     expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
     expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
     expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
@@ -1647,11 +1667,14 @@ describe("BrowserView", () => {
     useUiStore.getState().selectArticle("art-1");
     useUiStore.getState().openBrowser(first);
 
-    render(<BrowserViewHarness loadingTitle="First article" />, { wrapper: createWrapper() });
+    const { rerender } = render(<BrowserViewHarness loadingTitle="First article" />, {
+      wrapper: createWrapper(),
+    });
     await waitFor(() => {
       expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
     });
 
+    rerender(<BrowserViewHarness loadingTitle="Second article" />);
     await act(async () => {
       useUiStore.getState().openBrowser(second);
     });
@@ -1661,8 +1684,10 @@ describe("BrowserView", () => {
 
     const status = screen.getByTestId("browser-webview-loading-status");
     expect(status).toHaveAttribute("aria-label", "Loading Web Preview");
-    expect(status).toHaveTextContent("Loading First article");
-    expect(screen.getByTestId("browser-webview-loading-bar")).toBeInTheDocument();
+    expect(status).toHaveTextContent("Loading Second article");
+    const bar = screen.getByTestId("browser-webview-loading-bar");
+    expect(bar).toHaveClass(MOTION_BROWSER_LOADING_BAR_CLASS_NAME);
+    expect(bar.firstElementChild).toHaveClass("animate-indeterminate");
   });
 
   it("keeps the fullscreen stage unchanged when debug hud is enabled", async () => {

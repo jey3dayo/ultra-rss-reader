@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, RotateCw, X } from "lucide-rea
 import type { ReactNode } from "react";
 import { cloneElement, isValidElement, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MOTION_BROWSER_LOADING_BAR_CLASS_NAME } from "@/constants/motion";
 import { IconToolbarSurfaceButton, IndeterminateProgress, TooltipProvider } from "@/design-system";
 import type {
   BrowserOverlayChromeController,
@@ -97,7 +98,11 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
   const feedbackTimerRef = useRef<number | null>(null);
   const leadingActionsRef = useRef<HTMLDivElement>(null);
   const trailingActionsRef = useRef<HTMLDivElement>(null);
-  useBrowserRailToastBoundsPublisher(leadingActionsRef, trailingActionsRef, !isCloseOnlyProps(props));
+  const railFreeSpan = useBrowserRailToastBoundsPublisher(
+    leadingActionsRef,
+    trailingActionsRef,
+    !isCloseOnlyProps(props),
+  );
 
   const clearAcceptedFeedbackTimer = useCallback(() => {
     if (feedbackTimerRef.current === null) {
@@ -141,6 +146,29 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
 
   return (
     <TooltipProvider>
+      {loadingFeedback ? (
+        <div
+          data-testid="browser-webview-loading-status"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          aria-label={loadingFeedback.accessibleLabel}
+          style={{
+            top: `${controller.geometry.chromeRail.top}px`,
+            height: `${controller.geometry.chromeRail.height}px`,
+            ...(railFreeSpan
+              ? { left: `${railFreeSpan.left}px`, width: `${railFreeSpan.width}px` }
+              : { right: `${controller.geometry.chrome.action.right}px` }),
+          }}
+          className="pointer-events-none absolute z-[60] flex min-w-0 items-center justify-end overflow-hidden"
+        >
+          <span
+            className={cn("min-w-0 truncate text-xs text-foreground-soft", !railFreeSpan && "max-w-[min(18rem,40vw)]")}
+          >
+            {loadingFeedback.label}
+          </span>
+        </div>
+      ) : null}
       <div
         data-testid="browser-overlay-leading-action"
         style={{
@@ -222,20 +250,6 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
           data-testid="browser-overlay-trailing-actions"
           className="pointer-events-auto flex items-center gap-0"
         >
-          {loadingFeedback ? (
-            <div
-              data-testid="browser-webview-loading-status"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-              aria-label={loadingFeedback.accessibleLabel}
-              className="pointer-events-none mr-3 flex min-w-0 items-center"
-            >
-              <span className="max-w-[min(18rem,40vw)] truncate text-xs text-foreground-soft">
-                {loadingFeedback.label}
-              </span>
-            </div>
-          ) : null}
           <BrowserOverlayIconAction
             actionKey="open-external-browser"
             compact={presentation.actionButtonSurface.compact}
@@ -267,7 +281,7 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
         <IndeterminateProgress
           data-testid="browser-webview-loading-bar"
           aria-hidden="true"
-          className="pointer-events-none absolute z-[60]"
+          className={cn(MOTION_BROWSER_LOADING_BAR_CLASS_NAME, "pointer-events-none absolute z-[60]")}
           style={{
             left: `${controller.geometry.chromeRail.left}px`,
             right: `${controller.geometry.chromeRail.right}px`,

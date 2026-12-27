@@ -88,10 +88,9 @@ export function useBrowserViewActions({
   const applyBrowserState = useCallback(
     (nextState: BrowserWebviewState) => {
       const currentState = browserStateRef.current;
-      // Commands like reload return the pre-navigation snapshot; a newer native loading event
-      // may already have arrived, so never regress that state with an older generation.
-      const isStaleSnapshot =
-        currentState?.is_loading === true && nextState.load_generation < currentState.load_generation;
+      // Commands like reload return the pre-navigation snapshot; a newer native state may
+      // already have arrived, so never regress that state with an older generation.
+      const isStaleSnapshot = currentState !== null && nextState.load_generation < currentState.load_generation;
       if (!isStaleSnapshot) {
         setBrowserStateWithRef(browserStateRef, setBrowserState, nextState);
       }

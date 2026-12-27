@@ -140,3 +140,28 @@ export const SwitchingLoading: Story = {
     },
   },
 };
+
+export const SwitchingLoadingNarrowLongTitle: Story = {
+  args: {
+    controller: createController({
+      geometry: resolveBrowserViewerGeometry({ scope: "main-stage", viewportWidth: 380, diagnosticsVisible: false }),
+    }),
+    loadingFeedback: {
+      label: "Loading A very long article title that must truncate inside the toolbar without covering controls",
+      accessibleLabel: "Loading Web Preview",
+    },
+  },
+  render: (args) => (
+    <div className="relative h-[160px] w-[380px] overflow-hidden rounded-xl border border-border/35 bg-surface-1">
+      <div
+        className="absolute inset-x-0 top-0 border-b"
+        style={{
+          height: READER_CHROME_HEIGHT_PX,
+          backgroundImage: "var(--browser-overlay-rail)",
+          borderColor: "var(--color-browser-overlay-rail-border)",
+        }}
+      />
+      <BrowserOverlayChromeStory {...args} />
+    </div>
+  ),
+};

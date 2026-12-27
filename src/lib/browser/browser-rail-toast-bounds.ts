@@ -39,6 +39,27 @@ export function setBrowserRailToastBounds(next: BrowserRailToastBounds | null): 
 
 type HorizontalEdges = { left: number; right: number; width: number };
 
+export type BrowserRailFreeSpan = {
+  left: number;
+  width: number;
+};
+
+export function resolveBrowserRailFreeSpan(
+  leading: HorizontalEdges,
+  trailing: HorizontalEdges,
+  overlay: HorizontalEdges,
+): BrowserRailFreeSpan | null {
+  if (leading.width <= 0 || trailing.width <= 0 || overlay.width <= 0) {
+    return null;
+  }
+  const left = Math.max(0, Math.ceil(leading.right - overlay.left + RAIL_TOAST_GAP_PX));
+  const right = Math.floor(trailing.left - overlay.left - RAIL_TOAST_GAP_PX);
+  return {
+    left,
+    width: Math.max(0, right - left),
+  };
+}
+
 /** Returns null when either control group has no layout box (jsdom, hidden rail), so callers keep the default placement. */
 export function resolveBrowserRailToastBounds(
   leading: HorizontalEdges,
