@@ -39,8 +39,8 @@ type FeedEditTagRowProps = {
   feedId: string;
   disabled: boolean;
   pending: boolean;
-  /** Dialog-local draft selection; undefined shows the saved assignments. */
-  selectedTagIds?: readonly string[];
+  /** Dialog-local draft selection; null/undefined shows the saved assignments. */
+  tagSelection?: FeedEditTagSelectionDraft | null;
   onSelectedTagIdsChange: (selection: FeedEditTagSelectionDraft | null) => void;
 };
 
@@ -124,14 +124,15 @@ function useFeedEditTagSelection({
   feedId,
   disabled,
   pending,
-  selectedTagIds,
+  tagSelection,
   onSelectedTagIdsChange,
 }: FeedEditTagRowProps) {
   const { t } = useTranslation("reader");
   const query = useFeedTags(accountId);
   const tags = query.data ?? [];
   const assignedIds = tags.filter(({ feed_ids }) => feed_ids.includes(feedId)).map(({ id }) => id);
-  const selectedSet = new Set(selectedTagIds ?? assignedIds);
+  const baselineIds = tagSelection?.baseline ?? assignedIds;
+  const selectedSet = new Set(tagSelection?.selected ?? assignedIds);
   const assigned = tags.filter(({ id }) => selectedSet.has(id));
   const selected = assigned.map(({ id }) => id);
   const status = t(
@@ -151,10 +152,10 @@ function useFeedEditTagSelection({
 
   const change = (value: string[]) => {
     if (disabled || pending || query.isError) return;
-    const baseline = new Set(assignedIds);
+    const baseline = new Set(baselineIds);
     const next = new Set(value);
     const matchesSaved = baseline.size === next.size && [...baseline].every((id) => next.has(id));
-    onSelectedTagIdsChange(matchesSaved ? null : { baseline: assignedIds, selected: value });
+    onSelectedTagIdsChange(matchesSaved ? null : { baseline: baselineIds, selected: value });
   };
 
   return { assigned, change, hint, retry, selected, status, tags, unavailable };

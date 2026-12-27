@@ -124,7 +124,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
           feedId: feed.id,
           disabled: isStale || operationActive,
           pending: controller.loading && controller.tagSelection !== null,
-          selectedTagIds: controller.tagSelection?.selected,
+          tagSelection: controller.tagSelection,
           onSelectedTagIdsChange: controller.setTagSelection,
         }}
         onRequestUnsubscribe={() => {
