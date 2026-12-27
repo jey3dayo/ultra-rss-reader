@@ -16,6 +16,7 @@ import type { SidebarTagItem } from "./use-sidebar-tag-items";
 type UseSidebarContextMenuRenderersParams = {
   feeds: FeedDto[] | undefined;
   folders: Array<{ id: string }> | undefined;
+  selectedAccountId: string | null;
   setExpandedFolders: (folderIds: Iterable<string>) => void;
   onManageTags: () => void;
   folderOrderMode?: FolderOrderMode;
@@ -59,6 +60,7 @@ function toTagContextMenuTag(tag: SidebarTagItem) {
 export function useSidebarContextMenuRenderers({
   feeds,
   folders,
+  selectedAccountId,
   setExpandedFolders,
   onManageTags,
   folderOrderMode = "name",
@@ -118,11 +120,14 @@ export function useSidebarContextMenuRenderers({
     () => (
       <SubscriptionsSectionContextMenu
         folderIds={(folders ?? []).map((folder) => folder.id)}
+        onOpenSubscriptionsIndex={() =>
+          useUiStore.getState().openSubscriptionsIndex(undefined, undefined, selectedAccountId)
+        }
         onExpandAllFolders={(folderIds) => setExpandedFolders(folderIds)}
         onCollapseAllFolders={() => setExpandedFolders([])}
       />
     ),
-    [folders, setExpandedFolders],
+    [folders, selectedAccountId, setExpandedFolders],
   );
 
   return {

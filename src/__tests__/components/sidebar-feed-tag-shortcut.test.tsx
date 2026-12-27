@@ -34,6 +34,7 @@ function SidebarFixture({ feeds, row, selectFeed, visible = true, showSelection 
   const { renderFeedContextMenu, feedTagShortcut } = useSidebarContextMenuRenderers({
     feeds,
     folders: [],
+    selectedAccountId: null,
     setExpandedFolders: vi.fn(),
     onManageTags: vi.fn(),
   });

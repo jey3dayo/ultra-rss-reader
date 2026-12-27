@@ -48,7 +48,7 @@ const densityMap: Record<SidebarDensity, SidebarDensityTokens> = {
   },
   spacious: {
     navButton: "min-h-11 py-1.5",
-    navButtonPaddingX: "px-2",
+    navButtonPaddingX: "pl-2 pr-1.5",
     navButtonContentGap: "gap-2",
     leadingControl: "size-11",
     treeRailOffset: "-0.75rem",

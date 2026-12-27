@@ -95,6 +95,7 @@ export function useSidebarControllerSections({
   } = useSidebarContextMenuRenderers({
     feeds,
     folders,
+    selectedAccountId,
     setExpandedFolders,
     onManageTags: handleOpenTagSettings,
   });

@@ -29,4 +29,11 @@ describe("getSidebarDensityTokens", () => {
     expect(compact.treeInset).toBe("ml-2 pl-3");
     expect(compact.tagListGap).toBe("space-y-0");
   });
+
+  it("keeps spacious nav row right padding aligned with the section header endpoint", () => {
+    const spacious = getSidebarDensityTokens("spacious");
+
+    expect(spacious.navButtonPaddingX).toBe("pl-2 pr-1.5");
+    expect(spacious.treeRootPadding).toBe("pl-4 pr-3");
+  });
 });

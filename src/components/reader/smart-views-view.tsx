@@ -65,7 +65,6 @@ export function SmartViewsView({
                 <SidebarNavButton
                   aria-pressed={view.isSelected}
                   selected={view.isSelected}
-                  selectedIndicatorMode="hidden"
                   {...{ [SIDEBAR_SMART_VIEW_KIND_ATTRIBUTE]: view.kind }}
                   {...(view.isSelected ? { [SIDEBAR_SELECTED_TARGET_ATTRIBUTE]: "true" } : {})}
                   density={sidebarDensity}
