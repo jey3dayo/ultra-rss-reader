@@ -20,6 +20,9 @@ const defaultClientArgs: readonly string[] = [];
 function setup({
   missing = false,
   localOnly = false,
+  freshRssOnly = false,
+  noAccounts = false,
+  accountsPending = false,
   serverUrl = "https://reader.example.test",
   saveFailed = false,
   selected = "remote",
@@ -33,6 +36,9 @@ function setup({
 }: {
   missing?: boolean;
   localOnly?: boolean;
+  freshRssOnly?: boolean;
+  noAccounts?: boolean;
+  accountsPending?: boolean;
   serverUrl?: string;
   saveFailed?: boolean;
   selected?: string;
@@ -44,15 +50,26 @@ function setup({
   copy?: () => unknown;
   clientArgs?: readonly string[];
 } = {}) {
-  const accounts = createSampleAccounts()
-    .slice(0, localOnly ? 1 : 2)
-    .map((account, i) => ({
-      ...account,
-      id: i ? "remote" : "local",
-      name: i ? "News" : "Local fixture",
-      kind: i || multiple ? "FreshRss" : "Local",
-      server_url: i || multiple ? serverUrl : null,
-    }));
+  const sampleAccounts = createSampleAccounts();
+  const accounts = noAccounts
+    ? []
+    : freshRssOnly
+      ? [
+          {
+            ...sampleAccounts[1],
+            id: "remote",
+            name: "News",
+            kind: "FreshRss" as const,
+            server_url: serverUrl,
+          },
+        ]
+      : sampleAccounts.slice(0, localOnly ? 1 : 2).map((account, i) => ({
+          ...account,
+          id: i ? "remote" : "local",
+          name: i ? "News" : "Local fixture",
+          kind: i || multiple ? "FreshRss" : "Local",
+          server_url: i || multiple ? serverUrl : null,
+        }));
   let readGranted = initialReadGranted;
   let organizationGranted = initialOrganizationGranted;
   let accountsFailed = false;
@@ -61,6 +78,7 @@ function setup({
   const recorder = createTauriMockCallRecorder((cmd, args) => {
     switch (cmd) {
       case "list_accounts":
+        if (accountsPending) return new Promise(() => {});
         if (accountsFailed) throw new Error("Accounts are temporarily unavailable");
         return remoteRemoved
           ? accounts
@@ -229,10 +247,16 @@ it("reports a clipboard rejection and allows retrying the same client configurat
 it("shows local MCP unavailable on Store installations without exposing agent request controls", async () => {
   vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
   const { calls } = setup();
-  expect(await screen.findByText(/unavailable in this build/)).toBeVisible();
-  expect(screen.queryByText(/JSON file intake/)).not.toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Local MCP is unavailable in this version" })).toHaveAttribute(
+    "data-settings-control",
+    "mcp-account",
+  );
+  expect(screen.getByText(/Microsoft Store version does not support local MCP/)).toBeVisible();
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Add a FreshRSS or Local account/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Copy connection settings" })).not.toBeInTheDocument();
-  expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access")).toBe(false);
+  expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access" || cmd === "list_accounts")).toBe(false);
 });
 
 it("retries an MCP status error on the MCP screen", async () => {
@@ -303,10 +327,49 @@ it("explains a missing companion while keeping the read permission visible", asy
 
 it("explains Store limitations even with only a local account", async () => {
   vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
-  setup({ localOnly: true });
-  expect(await screen.findByText(/Add a FreshRSS or Local account to use local MCP/)).toBeVisible();
-  expect(screen.getByText(/unavailable in this build/)).toBeVisible();
-  expect(screen.queryByRole("switch")).toBeNull();
+  const { calls } = setup({ localOnly: true });
+  expect(await screen.findByRole("heading", { name: "Local MCP is unavailable in this version" })).toBeVisible();
+  expect(screen.getByText(/Microsoft Store version does not support local MCP/)).toBeVisible();
+  expect(screen.queryByText(/Add a FreshRSS or Local account to use local MCP/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access" || cmd === "list_accounts")).toBe(false);
+});
+
+it("explains Store limitations without an account prompt when no FreshRSS account exists", async () => {
+  vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
+  const { calls } = setup({ noAccounts: true });
+  expect(await screen.findByRole("heading", { name: "Local MCP is unavailable in this version" })).toBeVisible();
+  expect(screen.getByText(/Microsoft Store version does not support local MCP/)).toBeVisible();
+  expect(screen.queryByText(/Add a FreshRSS or Local account to use local MCP/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access" || cmd === "list_accounts")).toBe(false);
+});
+
+it.each([
+  { label: "Local only", options: { localOnly: true } },
+  { label: "FreshRSS only", options: { freshRssOnly: true } },
+] as const)("keeps the MCP heading as the search target for $label", async ({ options }) => {
+  setup(options);
+  const heading = await screen.findByRole("heading", { name: "MCP" });
+  expect(heading).toHaveAttribute("data-settings-control", "mcp-account");
+  expect(heading).toHaveClass("focus:ring-2", "focus:ring-focus-ring");
+  expect(screen.queryByRole("combobox", { name: "Account" })).not.toBeInTheDocument();
+  expect(await screen.findByRole("switch", { name: "Allow MCP clients on this device to read" })).toBeVisible();
+});
+
+it("explains how to add an account when no MCP target exists and keeps the heading focusable", async () => {
+  setup({ noAccounts: true });
+  expect(await screen.findByText("Add a FreshRSS or Local account to use local MCP.")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "MCP" })).toHaveAttribute("data-settings-control", "mcp-account");
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+});
+
+it("shows the loading status while accounts are pending and keeps the heading focusable", async () => {
+  setup({ accountsPending: true });
+  expect(await screen.findByRole("status")).toHaveTextContent("Checking accounts…");
+  expect(screen.getByRole("heading", { name: "MCP" })).toHaveAttribute("data-settings-control", "mcp-account");
 });
 
 it("retries startup without losing the saved permission", async () => {

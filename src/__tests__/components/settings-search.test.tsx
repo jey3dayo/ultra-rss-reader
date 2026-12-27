@@ -59,6 +59,7 @@ describe("Settings search from the command palette", () => {
 
   afterEach(async () => {
     settingsLoad.pending = null;
+    vi.unstubAllGlobals();
     useUiStore.setState(useUiStore.getInitialState());
     usePreferencesStore.setState(usePreferencesStore.getInitialState());
     await i18n.changeLanguage("en");
@@ -93,10 +94,92 @@ describe("Settings search from the command palette", () => {
   });
 
   it.each([
-    { query: "icloud", label: "同期", control: "sync-folder" },
-    { query: "設定の書き出し", label: "設定プロファイル（JSON）", control: "settings-profile" },
-    { query: "JSON移行", label: "フィードタグ（JSON）", control: "feed-tag-transfer" },
-  ])("focuses the $control target from the sync search catalog without an unavailable warning", async (fixture) => {
+    { language: "ja", prefix: "", alreadyOpen: false },
+    { language: "ja", prefix: ">", alreadyOpen: false },
+    { language: "en", prefix: "", alreadyOpen: false },
+    { language: "en", prefix: ">", alreadyOpen: false },
+    { language: "ja", prefix: "", alreadyOpen: true },
+    { language: "en", prefix: ">", alreadyOpen: true },
+  ] as const)(
+    "lands on the MCP heading from search ($language, prefix: $prefix, alreadyOpen: $alreadyOpen)",
+    async ({ language, prefix, alreadyOpen }) => {
+      await i18n.changeLanguage(language);
+      const user = userEvent.setup();
+      const tSettings = i18n.getFixedT(language, "settings");
+      const account = {
+        ...createSampleAccounts()[0],
+        id: "local",
+        name: "Local fixture",
+        kind: "Local",
+        server_url: null,
+      };
+      setupTauriMocks((cmd) => {
+        if (cmd === "list_accounts") return [account];
+        if (cmd === "get_local_mcp_access") {
+          return {
+            status: "disabled",
+            read_granted: false,
+            organization_granted: false,
+            organization_status: "disabled",
+            legacy_inbox_only: false,
+            command: null,
+          };
+        }
+        return undefined;
+      });
+      const { queryClient, wrapper } = createQueryWrapper();
+      queryClient.setQueryData(queryKeys.accounts.root, [account]);
+      if (alreadyOpen) {
+        useUiStore.setState({ commandPaletteOpen: false });
+        useUiStore.getState().openSettings("general");
+        render(<SearchHarness />, { wrapper });
+        await screen.findByRole("dialog", { name: tSettings("preferences") });
+        act(() => useUiStore.getState().openCommandPalette());
+      } else {
+        render(<SearchHarness />, { wrapper });
+      }
+
+      const label = tSettings("nav.mcp");
+      const placeholder = i18n.getFixedT(language, "reader")("command_palette.placeholder");
+      await user.type(await screen.findByPlaceholderText(placeholder), `${prefix}${label}`);
+      await user.click(await screen.findByRole("option", { name: label }));
+
+      const settings = await screen.findByRole("dialog", { name: tSettings("preferences") });
+      const heading = within(settings).getByRole("heading", { name: label });
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(heading).toHaveAttribute("data-settings-control", "mcp-account");
+      expect(heading).toHaveClass("focus:ring-2", "focus:ring-focus-ring");
+      expect(await within(settings).findByText("Local fixture", { selector: "strong" })).toBeVisible();
+      expect(useUiStore.getState().settingsCategory).toBe("mcp");
+      expect(useUiStore.getState().toastMessage).toBeNull();
+    },
+  );
+
+  it.each(["ja", "en"] as const)("lands on the Store MCP reason from search (%s)", async (language) => {
+    await i18n.changeLanguage(language);
+    vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
+    const user = userEvent.setup();
+    const tSettings = i18n.getFixedT(language, "settings");
+    render(<SearchHarness />, { wrapper: createWrapper() });
+
+    const label = tSettings("nav.mcp");
+    const placeholder = i18n.getFixedT(language, "reader")("command_palette.placeholder");
+    await user.type(screen.getByPlaceholderText(placeholder), `>${label}`);
+    await user.click(await screen.findByRole("option", { name: label }));
+
+    const settings = await screen.findByRole("dialog", { name: tSettings("preferences") });
+    const heading = within(settings).getByRole("heading", {
+      name: tSettings("local_mcp.store_unsupported_heading"),
+    });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(heading).toHaveAttribute("data-settings-control", "mcp-account");
+    expect(within(settings).getByText(tSettings("local_mcp.store_unsupported_reason"))).toBeVisible();
+    expect(within(settings).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(useUiStore.getState().settingsCategory).toBe("mcp");
+    expect(useUiStore.getState().toastMessage).toBeNull();
+  });
+
+  it("focuses the sync folder heading from the sync search catalog without an unavailable warning", async () => {
     await i18n.changeLanguage("ja");
     const user = userEvent.setup();
     const account = {
@@ -118,14 +201,94 @@ describe("Settings search from the command palette", () => {
     queryClient.setQueryData(queryKeys.accounts.root, [account]);
     render(<SearchHarness />, { wrapper });
 
-    await user.type(screen.getByRole("combobox"), `>${fixture.query}`);
-    await user.click(await screen.findByRole("option", { name: fixture.label }));
+    await user.type(screen.getByRole("combobox"), ">icloud");
+    await user.click(await screen.findByRole("option", { name: "同期" }));
 
-    await screen.findByRole("dialog", { name: "環境設定" });
-    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-settings-control", fixture.control));
+    const settings = await screen.findByRole("dialog", { name: "環境設定" });
+    const heading = within(settings).getByRole("heading", { name: "フォルダ同期" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(heading).toHaveAttribute("data-settings-control", "sync-folder");
+    expect(heading).toHaveClass("focus:ring-2", "focus:ring-focus-ring");
     expect(useUiStore.getState().settingsCategory).toBe("sync");
     expect(useUiStore.getState().toastMessage).toBeNull();
   });
+
+  it.each([
+    { language: "ja", prefix: "" },
+    { language: "ja", prefix: ">" },
+    { language: "en", prefix: "" },
+    { language: "en", prefix: ">" },
+  ] as const)(
+    "lands on named migration headings with visible focus and tabs to their controls ($language, prefix: $prefix)",
+    async ({ language, prefix }) => {
+      await i18n.changeLanguage(language);
+      const user = userEvent.setup();
+      const tSettings = i18n.getFixedT(language, "settings");
+      const placeholder = i18n.getFixedT(language, "reader")("command_palette.placeholder");
+      const account = {
+        ...createSampleAccounts()[1],
+        id: "remote",
+        name: "FreshRSS fixture",
+        kind: "FreshRss",
+        server_url: "https://reader.example.test",
+      };
+      setupTauriMocks((cmd) => {
+        if (cmd === "list_accounts") return [account];
+        if (cmd === "get_database_info") {
+          return { db_size_bytes: 1024, wal_size_bytes: 0, shm_size_bytes: 0, total_size_bytes: 1024 };
+        }
+        if (cmd === "get_credential_storage") return { storage: "os_keychain", configurable: true };
+        return undefined;
+      });
+      const { queryClient, wrapper } = createQueryWrapper();
+      queryClient.setQueryData(queryKeys.accounts.root, [account]);
+      render(<SearchHarness />, { wrapper });
+      const fixtures = [
+        {
+          query: { ja: "設定プロファイル", en: "settings profile" },
+          label: tSettings("data.settings_profile"),
+          control: "settings-profile",
+          nextKeys: [
+            "data.settings_profile_info_aria_label",
+            "data.settings_profile_export",
+            "data.settings_profile_import",
+          ],
+        },
+        {
+          query: { ja: "OPML", en: "opml" },
+          label: tSettings("data.opml_target"),
+          control: "opml-transfer",
+          nextKeys: ["account.import_opml", "account.export_opml"],
+        },
+        {
+          query: { ja: "フィードタグ移行", en: "feed tag transfer" },
+          label: tSettings("data.feed_tag_transfer_target"),
+          control: "feed-tag-transfer",
+          nextKeys: ["feed_tag_file.select", "feed_tag_file.export"],
+        },
+      ] as const;
+
+      for (const fixture of fixtures) {
+        const query = fixture.query[language];
+        await user.type(await screen.findByPlaceholderText(placeholder), `${prefix}${query}`);
+        await user.click(await screen.findByRole("option", { name: fixture.label }));
+
+        const settings = await screen.findByRole("dialog", { name: tSettings("preferences") });
+        const heading = within(settings).getByRole("heading", { name: fixture.label });
+        await waitFor(() => expect(heading).toHaveFocus());
+        expect(heading.tagName).toBe("H3");
+        expect(heading).toHaveAttribute("data-settings-control", fixture.control);
+        expect(heading).toHaveClass("focus:ring-2", "focus:ring-focus-ring");
+        expect(useUiStore.getState().toastMessage).toBeNull();
+
+        for (const nextKey of fixture.nextKeys) {
+          await user.tab();
+          expect(document.activeElement).toHaveAccessibleName(tSettings(nextKey));
+        }
+        act(() => useUiStore.getState().openCommandPalette());
+      }
+    },
+  );
 
   it("navigates within an already open settings dialog and respects a pending-save lock", async () => {
     const user = userEvent.setup();
