@@ -40,6 +40,9 @@ describe("SmartViewsView", () => {
     expect(unreadButton).toHaveClass("text-[var(--semantic-tone-unread-sidebar-foreground)]");
     expect(unreadButton).not.toHaveClass("before:bg-primary/85");
     expect(unreadButton).not.toHaveClass("before:absolute");
+    const unreadIndicator = unreadButton.querySelector<HTMLElement>('[data-sidebar-selection-indicator="true"]');
+    expect(unreadIndicator).toHaveClass("left-0", "inset-y-1.5", "w-0.5", "rounded-full", "bg-primary/85");
+    expect(starredButton.querySelector('[data-sidebar-selection-indicator="true"]')).toBeNull();
     expect(screen.getByText("Unread")).toHaveClass("font-semibold");
     expect(unreadButton).not.toHaveAttribute("style");
     expect(starredButton).toHaveClass("hover:text-[var(--semantic-tone-starred-sidebar-foreground)]");

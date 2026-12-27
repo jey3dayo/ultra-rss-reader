@@ -9,6 +9,10 @@ function queryTrailingBadge(container: HTMLElement) {
   return container.querySelector(".motion-sidebar-badge");
 }
 
+function querySelectionIndicator(container: HTMLElement) {
+  return container.querySelector<HTMLElement>('[data-sidebar-selection-indicator="true"]');
+}
+
 function stubReducedMotion(matches: boolean) {
   const reducedMotionQuery = createModernMatchMedia(matches, "(prefers-reduced-motion: reduce)");
   Object.defineProperty(window, "matchMedia", {
@@ -30,23 +34,24 @@ describe("SidebarNavButton", () => {
     const { container } = render(<SidebarNavButton selected>Selected feed</SidebarNavButton>);
 
     const button = screen.getByRole("button", { name: "Selected feed" });
-    const content = container.querySelector("button > span");
+    const content = container.querySelector("button > span:not([data-sidebar-selection-indicator])");
+    const indicator = querySelectionIndicator(container);
 
     expect(button).toHaveClass("motion-contextual-surface");
     expect(button).toHaveClass("select-none");
     expect(button).not.toHaveClass("focus-visible:ring-2");
     expect(button).not.toHaveClass("focus-visible:outline-[var(--color-ring)]");
     expect(button).toHaveClass("bg-[image:var(--sidebar-selection-gradient)]");
-    expect(button).toHaveClass("before:bg-primary/85");
+    expect(indicator).toHaveClass("left-0", "inset-y-1.5", "w-0.5", "rounded-full", "bg-primary/85");
+    expect(indicator).not.toHaveClass("group-hover/feed-row:opacity-0");
+    expect(indicator).not.toHaveClass("group-focus-within/feed-row:opacity-0");
     expect(button).not.toHaveClass("shadow-[var(--sidebar-selection-shadow)]");
-    expect(button).not.toHaveClass("group-hover/feed-row:before:opacity-0");
-    expect(button).not.toHaveClass("group-focus-within/feed-row:before:opacity-0");
     expect(content).toHaveClass("flex-1");
     expect(content).toHaveClass("justify-start");
   });
 
   it("keeps the selection fill distinct from hover when its pane is inactive", () => {
-    render(
+    const { container } = render(
       <SidebarNavButton selected activePane={false}>
         Selected feed
       </SidebarNavButton>,
@@ -57,18 +62,19 @@ describe("SidebarNavButton", () => {
     expect(button).toHaveClass("bg-[image:var(--sidebar-selection-gradient)]");
     expect(button).not.toHaveClass("bg-[image:var(--sidebar-hover-gradient)]");
     expect(button).not.toHaveClass("shadow-[var(--sidebar-selection-shadow)]");
+    expect(querySelectionIndicator(container)).toHaveClass("bg-primary/85");
   });
 
   it("can use a neutral selected indicator for non-feed navigation", () => {
-    render(
+    const { container } = render(
       <SidebarNavButton selected selectedIndicatorTone="neutral">
         Selected account
       </SidebarNavButton>,
     );
 
-    const button = screen.getByRole("button", { name: "Selected account" });
-    expect(button).toHaveClass("before:bg-border-strong/70", "before:opacity-70");
-    expect(button).not.toHaveClass("before:bg-primary/85");
+    const indicator = querySelectionIndicator(container);
+    expect(indicator).toHaveClass("bg-border-strong/70", "opacity-70");
+    expect(indicator).not.toHaveClass("bg-primary/85");
   });
 
   it("can opt out of sidebar arrow navigation target registration", () => {
@@ -80,30 +86,27 @@ describe("SidebarNavButton", () => {
   });
 
   it("can hide the selected indicator while the row is hovered or focused", () => {
-    render(
+    const { container } = render(
       <SidebarNavButton selected selectedIndicatorMode="hide-on-row-hover">
         Selected feed
       </SidebarNavButton>,
     );
 
-    const button = screen.getByRole("button", { name: "Selected feed" });
+    const indicator = querySelectionIndicator(container);
 
-    expect(button).toHaveClass("before:bg-primary/85");
-    expect(button).toHaveClass("group-hover/feed-row:before:opacity-0");
-    expect(button).toHaveClass("group-focus-within/feed-row:before:opacity-0");
+    expect(indicator).toHaveClass("bg-primary/85");
+    expect(indicator).toHaveClass("group-hover/feed-row:opacity-0");
+    expect(indicator).toHaveClass("group-focus-within/feed-row:opacity-0");
   });
 
   it("can omit the built-in selected indicator when the row renders its own indicator", () => {
-    render(
+    const { container } = render(
       <SidebarNavButton selected selectedIndicatorMode="hidden">
         Selected feed
       </SidebarNavButton>,
     );
 
-    const button = screen.getByRole("button", { name: "Selected feed" });
-
-    expect(button).not.toHaveClass("before:bg-primary/85");
-    expect(button).not.toHaveClass("group-hover/feed-row:before:opacity-0");
+    expect(querySelectionIndicator(container)).toBeNull();
   });
 
   it("uses the softened hover surface for unselected rows", () => {

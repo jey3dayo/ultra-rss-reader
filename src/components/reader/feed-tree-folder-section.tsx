@@ -32,6 +32,7 @@ import { FeedTreeRowCollapse } from "./feed-tree-row-collapse";
 import { useFeedTreeRowLeaveFocus } from "./hooks/sidebar/use-feed-tree-row-leave-focus";
 import { getSidebarDensityTokens, type SidebarDensity } from "./sidebar-density";
 import { SidebarNavButton } from "./sidebar-nav-button";
+import { SidebarSelectionIndicator } from "./sidebar-selection-indicator";
 
 const folderParentRailClassName = "pl-0.5";
 const folderChildRailClassName = "ml-[1.125rem] pl-3";
@@ -177,13 +178,7 @@ function FolderDropOverlay({
 }
 
 function FolderSelectedIndicator({ folderId }: { folderId: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      data-folder-row-selected-indicator={folderId}
-      className="pointer-events-none absolute inset-y-1.5 left-0 z-[1] w-0.5 rounded-full bg-primary/85 transition-[opacity,transform,background-color] duration-200 ease-standard motion-reduce:transition-none"
-    />
-  );
+  return <SidebarSelectionIndicator data-folder-row-selected-indicator={folderId} className="z-[1]" />;
 }
 
 function createFolderRowButtonElement({

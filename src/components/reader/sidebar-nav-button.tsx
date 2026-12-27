@@ -1,4 +1,3 @@
-import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import type { ComponentPropsWithoutRef, ReactNode, Ref } from "react";
 import { useId } from "react";
@@ -8,6 +7,7 @@ import { useUiStore } from "@/stores/ui-store";
 import { useSidebarNavButtonTrailing } from "./hooks/sidebar/use-sidebar-nav-button-trailing";
 import type { SidebarDensity } from "./sidebar-density";
 import { getSidebarDensityTokens } from "./sidebar-density";
+import { SidebarSelectionIndicator } from "./sidebar-selection-indicator";
 
 type SidebarNavButtonProps = ComponentPropsWithoutRef<"button"> & {
   children?: ReactNode;
@@ -62,26 +62,9 @@ function SidebarNavButtonTrailingBadge({ trailing, isLeaving, className, title }
   );
 }
 
-const selectedIndicatorVariants = cva(
-  "before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:transition-opacity before:duration-150",
-  {
-    variants: {
-      tone: {
-        accent: "before:bg-primary/85",
-        neutral: "before:bg-border-strong/70 before:opacity-70",
-      },
-    },
-    defaultVariants: {
-      tone: "accent",
-    },
-  },
-);
-
 type SidebarNavButtonSelection = {
   selected: boolean;
   activePane: boolean;
-  selectedIndicatorMode: NonNullable<SidebarNavButtonProps["selectedIndicatorMode"]>;
-  selectedIndicatorTone: NonNullable<SidebarNavButtonProps["selectedIndicatorTone"]>;
 };
 
 type SidebarNavButtonTokens = ReturnType<typeof getSidebarDensityTokens>;
@@ -90,23 +73,6 @@ function selectedSurfaceClassName(activePane: boolean): string {
   return activePane
     ? "bg-[image:var(--sidebar-selection-gradient)] text-[var(--sidebar-selection-foreground)] focus-visible:bg-[image:var(--sidebar-selection-gradient)]"
     : "bg-[image:var(--sidebar-selection-gradient)] text-sidebar-foreground focus-visible:bg-[image:var(--sidebar-selection-gradient)]";
-}
-
-function selectedIndicatorClassName(selection: SidebarNavButtonSelection): string | undefined {
-  if (selection.selectedIndicatorMode === "hidden") {
-    return undefined;
-  }
-  return cn(
-    selectedIndicatorVariants({
-      tone: selection.activePane ? selection.selectedIndicatorTone : "neutral",
-    }),
-    selection.selectedIndicatorMode === "hide-on-row-hover" &&
-      "group-hover/feed-row:before:opacity-0 group-focus-within/feed-row:before:opacity-0",
-  );
-}
-
-function selectedNavButtonClassName(selection: SidebarNavButtonSelection): string {
-  return cn(selectedSurfaceClassName(selection.activePane), selectedIndicatorClassName(selection));
 }
 
 function navButtonClassName({
@@ -125,7 +91,7 @@ function navButtonClassName({
     tokens.navButtonPaddingX,
     size === "default" ? "min-h-11 py-2" : tokens.navButton,
     selection.selected
-      ? selectedNavButtonClassName(selection)
+      ? selectedSurfaceClassName(selection.activePane)
       : "text-sidebar-foreground hover:bg-[var(--sidebar-hover-surface)] hover:text-[var(--sidebar-selection-foreground)] focus-visible:bg-[image:var(--sidebar-focus-gradient)] focus-visible:text-[var(--sidebar-selection-foreground)]",
     className,
   );
@@ -192,12 +158,7 @@ export function SidebarNavButton({
   const tokens = getSidebarDensityTokens(density);
   const focusedPane = useUiStore((state) => state.focusedPane);
   const activePane = activePaneProp ?? focusedPane === "sidebar";
-  const selection: SidebarNavButtonSelection = {
-    selected,
-    activePane,
-    selectedIndicatorMode,
-    selectedIndicatorTone,
-  };
+  const selection: SidebarNavButtonSelection = { selected, activePane };
 
   const { trailing: resolvedTrailing, isLeaving: trailingIsLeaving } = useSidebarNavButtonTrailing({
     trailing,
@@ -223,6 +184,15 @@ export function SidebarNavButton({
       className={navButtonClassName({ selection, size, tokens, className })}
       {...props}
     >
+      {selected && selectedIndicatorMode !== "hidden" ? (
+        <SidebarSelectionIndicator
+          tone={selectedIndicatorTone}
+          className={cn(
+            selectedIndicatorMode === "hide-on-row-hover" &&
+              "group-hover/feed-row:opacity-0 group-focus-within/feed-row:opacity-0",
+          )}
+        />
+      ) : null}
       <span
         className={cn("flex min-w-0 flex-1 items-center justify-start", tokens.navButtonContentGap, contentClassName)}
       >

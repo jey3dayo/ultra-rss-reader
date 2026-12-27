@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import type { CSSProperties, ReactNode, Ref } from "react";
+import { SidebarSelectionIndicator } from "./sidebar-selection-indicator";
 
 type FeedTreeSelectableRowProps = {
   rowClassName?: string;
@@ -31,13 +32,9 @@ export function FeedTreeSelectableRow({
   return (
     <div ref={rowRef} className={cn("relative", rowClassName)} style={rowStyle} {...rowProps}>
       {selected ? (
-        <span
-          aria-hidden="true"
+        <SidebarSelectionIndicator
           {...selectedIndicatorProps}
-          className={cn(
-            "pointer-events-none absolute inset-y-1.5 left-[var(--feed-tree-rail-offset)] z-0 w-0.5 rounded-full bg-primary/85 transition-[opacity,transform,background-color] duration-200 ease-standard motion-reduce:transition-none",
-            selectedIndicatorClassName,
-          )}
+          className={cn("left-[var(--feed-tree-rail-offset)] z-0", selectedIndicatorClassName)}
         />
       ) : null}
       {leadingControl ? (

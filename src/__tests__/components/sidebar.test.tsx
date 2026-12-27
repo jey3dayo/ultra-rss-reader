@@ -2082,12 +2082,9 @@ describe("Sidebar", () => {
     expect(localAccount).toHaveAttribute(ACCOUNT_PANE_SELECTED_TARGET_ATTRIBUTE, "true");
     expect(localAccount).toHaveAttribute(ACCOUNT_PANE_NAVIGATION_TARGET_ATTRIBUTE, "true");
     expect(localAccount).not.toHaveAttribute("data-sidebar-navigation-target");
-    expect(localAccount).toHaveClass(
-      "before:left-0",
-      "before:w-0.5",
-      "before:bg-border-strong/70",
-      "before:opacity-70",
-    );
+    const accountIndicator = localAccount.querySelector<HTMLElement>('[data-sidebar-selection-indicator="true"]');
+    expect(accountIndicator).toHaveClass("bg-border-strong/70", "opacity-70");
+    expect(accountIndicator).not.toHaveClass("bg-primary/85");
     expect(localAccount.querySelector("svg")).toBeNull();
     expect(freshRssAccount).toHaveFocus();
     expect(freshRssAccount).not.toHaveAttribute("aria-current");
@@ -3048,8 +3045,31 @@ describe("Sidebar", () => {
 
     fireEvent.contextMenu(await screen.findByRole("button", { name: "Subscriptions" }));
 
-    expect(await screen.findByRole("menuitem", { name: "Expand all folders" })).toBeInTheDocument();
+    const openItem = await screen.findByRole("menuitem", { name: "Open subscriptions index" });
+    expect(openItem).toHaveAttribute("data-action-id", "subscriptions-open-index");
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Open subscriptions index",
+      "Expand all folders",
+      "Collapse all folders",
+    ]);
+    expect(screen.getByRole("menuitem", { name: "Expand all folders" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Collapse all folders" })).toBeInTheDocument();
+  });
+
+  it("opens the subscriptions index for the selected account from the subscriptions section context menu", async () => {
+    const user = userEvent.setup();
+    useUiStore.setState({
+      ...useUiStore.getInitialState(),
+      selectedAccountId: "acc-1",
+    });
+
+    render(<Sidebar />, { wrapper: createWrapper() });
+
+    fireEvent.contextMenu(await screen.findByRole("button", { name: "Subscriptions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Open subscriptions index" }));
+
+    expect(useUiStore.getState().subscriptionsWorkspace).toEqual({ kind: "index", accountId: "acc-1" });
+    expect(useUiStore.getState().focusedPane).toBe("content");
   });
 
   it("expands and collapses all folders from the subscriptions section context menu", async () => {

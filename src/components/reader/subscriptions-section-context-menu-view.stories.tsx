@@ -9,8 +9,10 @@ const meta = {
   component: SubscriptionsSectionContextMenuView,
   tags: ["autodocs"],
   args: {
+    openSubscriptionsIndexLabel: "Open subscriptions index",
     expandAllFoldersLabel: "Expand all folders",
     collapseAllFoldersLabel: "Collapse all folders",
+    onOpenSubscriptionsIndex: fn(),
     onExpandAllFolders: fn(),
     onCollapseAllFolders: fn(),
   },

@@ -48,6 +48,7 @@ export function SidebarSectionToggle({
     >
       <span className={sidebarSectionLabelClassName}>{label}</span>
       <span className={SIDEBAR_RIGHT_RAIL_CLASS_NAME}>
+        {/* Lucide's chevron path leaves ~3px of padding at size-3.5; the translate aligns the glyph's right edge with the count column. */}
         <ChevronDown
           className={cn(
             "motion-disclosure-icon size-3.5 translate-x-[3px] text-sidebar-foreground/54",
