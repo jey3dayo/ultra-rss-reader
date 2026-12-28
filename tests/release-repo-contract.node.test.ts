@@ -1131,11 +1131,11 @@ describe("release repository contract", { timeout: 30_000 }, () => {
     expect(ciWorkflow).toContain(`cancel-in-progress: ${githubExpressionOpen} github.event_name == 'pull_request' }}`);
   });
 
-  it("keeps jactionlint shellcheck disabled only with a paired shell gate", () => {
+  it("keeps arbitre shellcheck disabled only with a paired shell gate", () => {
     expect(miseToml).toContain('shellcheck = "latest"');
     expect(miseToml).toContain('"lint:actions-shell"');
-    expect(extractTaskBlock(miseToml, "lint:actions")).toContain("jactionlint --shellcheck=");
-    expect(extractTaskBlock(miseToml, "lint:actions-shell")).toContain('run = "jactionlint"');
+    expect(extractTaskBlock(miseToml, "lint:actions")).toContain("arbitre --shellcheck=");
+    expect(extractTaskBlock(miseToml, "lint:actions-shell")).toContain('run = "arbitre"');
   });
 
   it("documents the intentionally narrow Windows Rust test scope", () => {

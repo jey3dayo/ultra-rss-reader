@@ -82,7 +82,7 @@ mise run check        # fast format + lint + Knip + Rust + CI planner + node Vit
 mise run check:wsl    # WSL-backed static-analysis gate  (Windows delegates to WSL_REPO_DIR)
 mise run ci           # format:check + test:unit:ci + test:change-plan + lint + test:rust + build  (full CI gate)
 mise run format       # Biome + cargo fmt + taplo + markdownlint (--fix)
-mise run lint         # tsc --noEmit + Biome + Clippy (-D warnings) + markdownlint + yamllint + jactionlint + ShellCheck + workflow pins
+mise run lint         # tsc --noEmit + Biome + Clippy (-D warnings) + markdownlint + yamllint + arbitre + ShellCheck + workflow pins
 mise run test         # Vitest + cargo nextest
 mise run test:ci      # quiet unit-first CI test gate
 mise run test:unit:dom # jsdom Vitest for DOM/rendering changes
