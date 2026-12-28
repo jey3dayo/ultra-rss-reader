@@ -16,6 +16,14 @@ const labels = {
 };
 
 describe("TagsSettingsView", () => {
+  it("constrains the view to the settings detail column with a card-aligned header", () => {
+    render(<TagsSettingsView {...labels} tags={[]} onEdit={vi.fn()} onDelete={vi.fn()} />);
+
+    const scrollContent = screen.getByTestId("tags-settings-root").querySelector('[data-slot="scroll-area-content"]');
+    expect(scrollContent).toHaveClass("max-w-[640px]", "mx-auto");
+    expect(screen.getByTestId("settings-content-header").firstElementChild).toHaveClass("px-[calc(1.25rem+1px+1rem)]");
+  });
+
   it("explains subscription tagging without a legacy creation form", () => {
     render(<TagsSettingsView {...labels} tags={[]} onEdit={vi.fn()} onDelete={vi.fn()} />);
 

@@ -197,6 +197,68 @@ it("opens a zero-subscription tag detail and returns to the list", async () => {
   expect(await screen.findByTestId("tags-settings-row-art")).toBeVisible();
 });
 
+it("constrains the detail to the settings column and pairs back with add in one toolbar row", async () => {
+  const user = userEvent.setup();
+  setup();
+  await openDetail(user, "Work", 1);
+
+  const root = screen.getByTestId("feed-label-subscriptions-root");
+  const scrollContent = root.querySelector('[data-slot="scroll-area-content"]');
+  expect(scrollContent).toHaveClass("max-w-[640px]", "mx-auto");
+  expect(screen.getByTestId("settings-content-header").firstElementChild).toHaveClass("px-[calc(1.25rem+1px+1rem)]");
+
+  const back = screen.getByRole("button", { name: "Back" });
+  const addTrigger = screen.getByRole("button", { name: "Add subscriptions" });
+  const toolbar = back.parentElement;
+  if (!toolbar) throw new Error("Expected toolbar row");
+  expect(toolbar).toBe(addTrigger.parentElement);
+  expect(toolbar).toHaveClass("justify-between", "items-center");
+  expect(back.compareDocumentPosition(addTrigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const assignedHeading = screen.getByRole("heading", { name: "Assigned subscriptions" });
+  expect(toolbar.compareDocumentPosition(assignedHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("hides the toolbar add trigger while adding and restores focus to it on cancel and success", async () => {
+  const user = userEvent.setup();
+  setup();
+  await openDetail(user, "Work", 1);
+
+  const addTrigger = screen.getByRole("button", { name: "Add subscriptions" });
+  await user.click(addTrigger);
+  expect(screen.queryByRole("button", { name: "Add subscriptions" })).not.toBeInTheDocument();
+  expect(screen.getByRole("searchbox", { name: "Search subscriptions" })).toHaveFocus();
+
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  const restoredTrigger = await screen.findByRole("button", { name: "Add subscriptions" });
+  expect(restoredTrigger).toHaveFocus();
+
+  await user.click(restoredTrigger);
+  await user.click(screen.getByRole("checkbox", { name: "Beta" }));
+  await user.click(screen.getByRole("button", { name: "Add" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("searchbox", { name: "Search subscriptions" })).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole("button", { name: "Add subscriptions" })).toHaveFocus();
+});
+
+it("renders the assigned bulk action as a right-aligned card footer with the selection count", async () => {
+  const user = userEvent.setup();
+  setup();
+  await openDetail(user, "Other", 2);
+
+  const footer = screen.getByTestId("feed-label-assigned-footer");
+  expect(footer).toHaveClass("justify-end", "border-t");
+  const removeButton = within(footer).getByRole("button", { name: "Remove tag" });
+  expect(removeButton).toBeDisabled();
+  expect(within(footer).queryByRole("status")).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("checkbox", { name: "Beta" }));
+  const count = within(footer).getByRole("status");
+  expect(count).toHaveTextContent("1 selected");
+  expect(count.compareDocumentPosition(removeButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(removeButton).toBeEnabled();
+});
+
 it("adds searched subscriptions in bulk and removes only this tag while updating counts", async () => {
   const user = userEvent.setup();
   const { calls, labels, feeds } = setup();

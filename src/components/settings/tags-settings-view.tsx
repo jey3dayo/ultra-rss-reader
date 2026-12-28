@@ -14,9 +14,9 @@ import { SettingsContentLayout } from "@/components/settings/shared/settings-con
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import {
+  SETTINGS_DETAIL_MAX_WIDTH_CLASS,
   SETTINGS_DIVIDER_CLASS,
   SETTINGS_LIST_ROW_CLASS,
-  SETTINGS_SECTION_PADDING_CLASS,
 } from "@/components/settings/shared/settings-surface";
 import { FeedTagIcon, SurfaceCard } from "@/design-system";
 import { buildTagOrderAfterDrop, buildTagOrderAfterMove } from "@/lib/tag/tag-order";
@@ -190,6 +190,8 @@ export function TagsSettingsView({
       title={title}
       subtitle={feedTagsHint}
       titleLayout="stacked-left"
+      maxWidthClassName={SETTINGS_DETAIL_MAX_WIDTH_CLASS}
+      alignTitleToCardContent
       outerTestId="tags-settings-root"
     >
       <div role="status" aria-live="polite" className="sr-only">
@@ -208,7 +210,6 @@ export function TagsSettingsView({
             ) : undefined
           }
           surface="flat"
-          className={SETTINGS_SECTION_PADDING_CLASS}
         >
           {reorderFailure ? (
             <TagReorderFailureBanner
