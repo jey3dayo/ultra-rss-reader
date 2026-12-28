@@ -6,11 +6,7 @@ import { SettingsLoadingActionButton } from "@/components/settings/settings-load
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import {
-  SETTINGS_DIVIDER_CLASS,
-  SETTINGS_LIST_ROW_CLASS,
-  SETTINGS_SECTION_PADDING_CLASS,
-} from "@/components/settings/shared/settings-surface";
+import { SETTINGS_DIVIDER_CLASS, SETTINGS_LIST_ROW_CLASS } from "@/components/settings/shared/settings-surface";
 import { Checkbox, Input } from "@/design-system";
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
 
@@ -83,7 +79,6 @@ export function FeedLabelAssignedSection({
       heading={t("labels.assigned_heading")}
       headingAccessory={<span className="text-xs tabular-nums text-foreground-muted">{feeds.length}</span>}
       surface="flat"
-      className={SETTINGS_SECTION_PADDING_CLASS}
     >
       <div className="space-y-3">
         {feeds.length === 0 ? (
@@ -153,7 +148,6 @@ export function FeedLabelAddSection({
       heading={t("labels.add_trigger")}
       headingAccessory={<span className="text-xs tabular-nums text-foreground-muted">{availableCount}</span>}
       surface="flat"
-      className={SETTINGS_SECTION_PADDING_CLASS}
     >
       <div className="space-y-3">
         <Input

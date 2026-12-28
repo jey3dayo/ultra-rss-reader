@@ -17,7 +17,6 @@ import {
   SETTINGS_DETAIL_MAX_WIDTH_CLASS,
   SETTINGS_DIVIDER_CLASS,
   SETTINGS_LIST_ROW_CLASS,
-  SETTINGS_SECTION_PADDING_CLASS,
 } from "@/components/settings/shared/settings-surface";
 import { FeedTagIcon, SurfaceCard } from "@/design-system";
 import { buildTagOrderAfterDrop, buildTagOrderAfterMove } from "@/lib/tag/tag-order";
@@ -211,7 +210,6 @@ export function TagsSettingsView({
             ) : undefined
           }
           surface="flat"
-          className={SETTINGS_SECTION_PADDING_CLASS}
         >
           {reorderFailure ? (
             <TagReorderFailureBanner
