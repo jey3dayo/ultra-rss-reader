@@ -75,6 +75,7 @@ function resolveFallbackLabel(title: string): string {
 
 export function FeedFavicon({ title, url, siteUrl, iconUrl, grayscale = false, size = "sm" }: FeedFaviconProps) {
   const [attemptState, setAttemptState] = useState<FaviconAttemptState | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const resolvedHost = resolveExternalFaviconHost(siteUrl, url);
   const sizeClassName = faviconSizeClassNames[size];
   const fallbackLabel = resolveFallbackLabel(title);
@@ -88,32 +89,42 @@ export function FeedFavicon({ title, url, siteUrl, iconUrl, grayscale = false, s
   const candidateKey = `${trimmedIconUrl ?? ""}|${resolvedHost ?? ""}|${siteUrl}`;
   const failedCount = attemptState?.key === candidateKey ? attemptState.failedCount : 0;
   const currentSrc = candidates[failedCount] ?? null;
+  const isLoaded = currentSrc !== null && loadedSrc === currentSrc;
 
-  if (currentSrc === null) {
-    return (
+  return (
+    <span className="relative inline-flex shrink-0 items-center justify-center">
       <span
         aria-hidden="true"
         className={cn(
           "flex shrink-0 items-center justify-center rounded bg-surface-1/72 font-bold text-foreground-soft",
           sizeClassName.fallback,
+          isLoaded && "invisible",
         )}
       >
         {fallbackLabel}
       </span>
-    );
-  }
-
-  return (
-    <img
-      src={currentSrc}
-      alt=""
-      className={cn(sizeClassName.image, "shrink-0 rounded", grayscale && "grayscale")}
-      width={sizeClassName.pixels}
-      height={sizeClassName.pixels}
-      referrerPolicy="no-referrer"
-      onError={() => {
-        setAttemptState({ key: candidateKey, failedCount: failedCount + 1 });
-      }}
-    />
+      {currentSrc !== null ? (
+        <img
+          src={currentSrc}
+          alt=""
+          className={cn(
+            sizeClassName.image,
+            "absolute inset-0 shrink-0 rounded",
+            grayscale && "grayscale",
+            !isLoaded && "opacity-0",
+          )}
+          width={sizeClassName.pixels}
+          height={sizeClassName.pixels}
+          referrerPolicy="no-referrer"
+          onLoad={() => {
+            setLoadedSrc(currentSrc);
+          }}
+          onError={() => {
+            setLoadedSrc(null);
+            setAttemptState({ key: candidateKey, failedCount: failedCount + 1 });
+          }}
+        />
+      ) : null}
+    </span>
   );
 }
