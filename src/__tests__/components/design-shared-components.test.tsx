@@ -555,7 +555,8 @@ describe("Design-themed shared components", () => {
     expect(screen.queryByTestId("workspace-header-top-row-drag-region")).toBeNull();
     expect(screen.getByTestId("workspace-header-leading")).not.toHaveClass("pl-14", "sm:pl-13");
     expect(screen.getByTestId("workspace-header-subtitle-content")).not.toHaveClass("pointer-events-auto");
-    expect(screen.getByText("FreshRss")).not.toHaveClass("pointer-events-auto");
+    expect(screen.getByText("FreshRss")).not.toHaveClass("pointer-events-none");
+    expect(screen.getByText("FreshRss")).toHaveAttribute("title", "FreshRss");
 
     unmount();
     resetTauriRuntimeFlags();
@@ -574,7 +575,8 @@ describe("Design-themed shared components", () => {
     expect(screen.queryByTestId("workspace-header-top-row-drag-region")).toBeNull();
     expect(screen.getByTestId("workspace-header-leading")).not.toHaveClass("pl-14", "sm:pl-13");
     expect(screen.getByTestId("workspace-header-subtitle-content")).not.toHaveClass("pointer-events-auto");
-    expect(screen.getByText("FreshRss")).not.toHaveClass("pointer-events-auto");
+    expect(screen.getByText("FreshRss")).not.toHaveClass("pointer-events-none");
+    expect(screen.getByText("FreshRss")).toHaveAttribute("title", "FreshRss");
     expect(screen.getByTestId("workspace-header-body")).toHaveClass("flex-wrap");
   });
 });

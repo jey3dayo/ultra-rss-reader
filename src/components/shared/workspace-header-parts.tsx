@@ -425,12 +425,9 @@ export function WorkspaceHeaderSingleRow({
               className="min-w-0 max-w-none flex-1 truncate @max-[24rem]/workspace-header:overflow-visible @max-[24rem]/workspace-header:whitespace-normal @max-[24rem]/workspace-header:wrap-anywhere"
             >
               <span
-                className={cn(
-                  "pointer-events-none",
-                  // Hovering the clipped account name must reach its title tooltip without
-                  // turning the remaining flex space into a drag-blocking surface.
-                  useDesktopOverlay && layerPointerEventClassNames.interactive,
-                )}
+                // Keep only the text interactive on desktop overlay so the title tooltip
+                // works without turning the remaining flex space into a drag-blocking surface.
+                className={cn(useDesktopOverlay && layerPointerEventClassNames.interactive)}
                 dir="auto"
                 title={subtitle}
               >
