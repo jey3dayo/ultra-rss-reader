@@ -183,6 +183,7 @@ const sectionColumnKeys = ["primary", "secondary"] as const;
 
 export function SettingsPageView({ title, sections, sectionSurface = "flat" }: SettingsPageViewProps) {
   const usesSectionGrid = sections.length > 1;
+  const singleSectionAlign = sections[0]?.density === "compact" ? "dense" : "compact";
   const gridColumns = usesSectionGrid
     ? [sections.filter((_, index) => index % 2 === 0), sections.filter((_, index) => index % 2 === 1)]
     : [sections];
@@ -223,7 +224,7 @@ export function SettingsPageView({ title, sections, sectionSurface = "flat" }: S
       title={title}
       titleLayout="stacked-left"
       maxWidthClassName={usesSectionGrid ? undefined : SETTINGS_DETAIL_MAX_WIDTH_CLASS}
-      alignTitleToCardContent={usesSectionGrid ? undefined : "compact"}
+      alignTitleToCardContent={usesSectionGrid ? undefined : singleSectionAlign}
       outerTestId="settings-page-root"
     >
       <div

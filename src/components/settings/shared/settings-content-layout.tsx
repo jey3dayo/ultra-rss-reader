@@ -7,13 +7,23 @@ import { ScrollArea } from "@/design-system";
 import {
   SETTINGS_CARD_CONTENT_INSET_CLASS,
   SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS,
+  SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS,
   SETTINGS_DIVIDER_CLASS,
 } from "./settings-surface";
 
 const HIDDEN_SCROLLBAR_CLASS = "[&>[data-slot='scroll-area-scrollbar']]:hidden";
+// The header reserves the same symmetric gutter as the scroll viewport so both centered columns
+// keep a shared content edge when a classic scrollbar appears.
+const STABLE_BOTH_EDGES_SCROLLBAR_GUTTER_CLASS =
+  "[&>[data-slot='scroll-area-viewport']]:[scrollbar-gutter:stable_both-edges]";
+const HEADER_SCROLLBAR_GUTTER_CLASS = "overflow-hidden [scrollbar-gutter:stable_both-edges]";
 
 type SettingsTitleLayout = "sticky-centered" | "stacked-left";
-type SettingsTitleAlign = boolean | "compact";
+type SettingsTitleAlign = boolean | "compact" | "dense";
+
+function reservesScrollbarGutter(titleLayout: SettingsTitleLayout, maxWidthClassName?: string): boolean {
+  return titleLayout === "stacked-left" && maxWidthClassName !== undefined;
+}
 
 type SettingsContentLayoutProps = {
   title: string;
@@ -54,6 +64,7 @@ const stackedHeaderContentVariants = cva(
       alignToCardContent: {
         true: SETTINGS_CARD_CONTENT_INSET_CLASS,
         compact: SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS,
+        dense: SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS,
         false: "px-5 sm:px-6",
       },
     },
@@ -124,7 +135,11 @@ function SettingsContentHeader({
   return (
     <header
       data-testid="settings-content-header"
-      className={cn(STACKED_HEADER_CLASS, SETTINGS_DIVIDER_CLASS)}
+      className={cn(
+        STACKED_HEADER_CLASS,
+        SETTINGS_DIVIDER_CLASS,
+        reservesScrollbarGutter(titleLayout, maxWidthClassName) && HEADER_SCROLLBAR_GUTTER_CLASS,
+      )}
       style={{ backgroundColor: "var(--settings-shell-content-header)" }}
     >
       <div
@@ -211,7 +226,11 @@ export function SettingsContentLayout({
           data-testid="settings-content-scroll-area"
           viewportRef={contentOverflow.viewportRef}
           contentClassName={bodyContentClassName}
-          className={cn("h-full min-h-0", !contentHasOverflow && HIDDEN_SCROLLBAR_CLASS)}
+          className={cn(
+            "h-full min-h-0",
+            !contentHasOverflow && HIDDEN_SCROLLBAR_CLASS,
+            reservesScrollbarGutter(titleLayout, maxWidthClassName) && STABLE_BOTH_EDGES_SCROLLBAR_GUTTER_CLASS,
+          )}
         >
           <div data-testid={contentTestId}>{children}</div>
         </ScrollArea>

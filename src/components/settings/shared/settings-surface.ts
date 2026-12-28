@@ -24,3 +24,7 @@ export const SETTINGS_CARD_CONTENT_INSET_CLASS = "px-[calc(1.25rem+1px+1rem)] sm
 
 // Same offset for flat sections using compact padding (SETTINGS_SECTION_PADDING_CLASS, px-3 sm:px-4).
 export const SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS = "px-[calc(1.25rem+1px+0.75rem)] sm:px-[calc(1.5rem+1px+1rem)]";
+
+// Same offset for SettingsPageView dense sections (px-3 py-2 sm:px-3 sm:py-2).
+export const SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS =
+  "px-[calc(1.25rem+1px+0.75rem)] sm:px-[calc(1.5rem+1px+0.75rem)]";

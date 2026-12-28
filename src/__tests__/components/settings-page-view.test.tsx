@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { SettingsPageView } from "@/components/settings/settings-page-view";
 import {
   SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS,
+  SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS,
   SETTINGS_DETAIL_MAX_WIDTH_CLASS,
 } from "@/components/settings/shared/settings-surface";
 
@@ -72,6 +73,28 @@ describe("SettingsPageView", () => {
     expect(header.firstElementChild).toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
     expect(header.firstElementChild).toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
     expect(screen.queryByTestId("settings-section-grid")).not.toBeInTheDocument();
+  });
+
+  it("uses dense card alignment for a single compact-density section", () => {
+    render(
+      <SettingsPageView
+        title="Development"
+        sections={[
+          {
+            id: "developer-mode",
+            heading: "Developer mode",
+            density: "compact",
+            controls: [{ id: "dev-mode", type: "switch", label: "Developer mode", checked: false, onChange: vi.fn() }],
+          },
+        ]}
+      />,
+    );
+
+    const headerContent = screen.getByTestId("settings-content-header").firstElementChild;
+
+    expect(headerContent).toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
+    expect(headerContent).toHaveClass(SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS);
+    expect(headerContent).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
   });
 
   it("keeps multi-section pages full width with pane-edge header alignment", () => {

@@ -157,6 +157,23 @@ describe("SyncSettings", () => {
     expect(bodyGrid).not.toHaveClass("max-w-[820px]");
   });
 
+  it("uses compact padding for every flat sync section including local account sync", async () => {
+    setupSync({
+      accounts: [
+        { id: "remote", name: "FreshRSS fixture", kind: "FreshRss", serverUrl: "https://reader.example.test" },
+        { id: "local", name: "Local fixture", kind: "Local", serverUrl: null },
+      ],
+    });
+    await screen.findByRole("heading", { name: "ローカルアカウントの同期" });
+
+    const sections = [...screen.getByTestId("settings-content-scroll-area").querySelectorAll("section")];
+
+    expect(sections.length).toBeGreaterThanOrEqual(4);
+    for (const section of sections) {
+      expect(section).toHaveClass("px-3", "py-2.5", "sm:px-4", "sm:py-3");
+    }
+  });
+
   it("renders English Sync and data heading and subtitle when selected", async () => {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
