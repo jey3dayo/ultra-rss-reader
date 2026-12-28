@@ -15,6 +15,7 @@ pub mod mute_keyword_commands;
 pub mod opml_commands;
 pub mod platform_commands;
 pub mod preference_commands;
+pub mod raindrop_commands;
 pub mod settings_profile_commands;
 pub mod share_commands;
 pub mod sync_commands;
@@ -77,6 +78,10 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "close_browser_webview"
         | "copy_to_clipboard"
         | "add_to_reading_list"
+        | "has_raindrop_token"
+        | "set_raindrop_token"
+        | "remove_raindrop_token"
+        | "save_to_raindrop"
         | "get_platform_info"
         | "get_dev_runtime_options"
         | "reset_oversized_dev_credentials_store"

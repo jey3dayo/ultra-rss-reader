@@ -168,6 +168,16 @@
   "open_in_external_browser": "Open in external browser",
   "open_original_in_external_browser": "Open original page in external browser",
   "share": "Share",
+  "raindrop": {
+    "save": "Save to Raindrop",
+    "saved": "Saved to Raindrop",
+    "missing": "Set up a Test token in Actions and sharing, then save the article again.",
+    "auth": "Raindrop rejected the token. Replace it in Actions and sharing.",
+    "keychain": "Could not read the Raindrop token. Check system keyring access.",
+    "rate_limited": "Raindrop’s request limit was reached. Try again later.",
+    "failed": "Could not save this link to Raindrop.",
+    "settings": "Open settings"
+  },
   "share_via_email": "Share via email",
   "added_to_reading_list": "Added to Reading List",
   "add_to_reading_list": "Add to Reading List",

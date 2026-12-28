@@ -176,6 +176,7 @@ function readRustCommandSources() {
     "platform_commands.rs",
     "preference_commands.rs",
     "settings_profile_commands/mod.rs",
+    "raindrop_commands.rs",
     "share_commands.rs",
     "sync_commands/mod.rs",
     "sync_commands/progress.rs",

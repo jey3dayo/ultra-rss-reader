@@ -4,4 +4,8 @@ description = "Allows share surface commands."
 commands.allow = [
   "copy_to_clipboard",
   "add_to_reading_list",
+  "has_raindrop_token",
+  "set_raindrop_token",
+  "remove_raindrop_token",
+  "save_to_raindrop",
 ]

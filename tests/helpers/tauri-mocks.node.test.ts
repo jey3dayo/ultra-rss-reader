@@ -51,6 +51,10 @@ function readWorkspaceFile(path: string): string {
 const INTENTIONALLY_UNHANDLED_DEFAULT_MOCK_COMMANDS = [
   "add_feed_tag_links",
   "add_to_reading_list",
+  "has_raindrop_token",
+  "set_raindrop_token",
+  "remove_raindrop_token",
+  "save_to_raindrop",
   "copy_to_clipboard",
   "create_feed_tag",
   "create_folder",
@@ -425,6 +429,8 @@ describe("setupTauriMocks fixture isolation", () => {
 
     expect(orderedCommandDifference(unhandledCommands, schemaCommands)).toEqual([
       "export_settings_profile",
+      "has_raindrop_token",
+      "remove_raindrop_token",
       "restart_app",
       "vacuum_database",
     ]);

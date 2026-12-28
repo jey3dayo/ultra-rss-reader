@@ -65,6 +65,7 @@ pub enum AppErrorKind {
     ClipboardWriteFailed,
     InvalidReadingListUrl,
     ReadingListCommandFailed,
+    RateLimited,
     InvalidFeedTagTransferTarget,
     InvalidFeedTagFileExtension,
     FeedTagSyncLimit,
