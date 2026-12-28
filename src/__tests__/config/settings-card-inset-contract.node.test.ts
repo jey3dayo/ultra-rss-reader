@@ -47,7 +47,25 @@ describe("settings card inset contract", () => {
   const baseInset = `px-[calc(${rem(bodyBase)}+1px+${rem(sectionBase)})]`;
   const smInset = `sm:px-[calc(${rem(bodySm)}+1px+${rem(sectionSm)})]`;
 
+  const compactBase = captureNumber(
+    surface,
+    /SETTINGS_SECTION_PADDING_CLASS = "px-(\d+(?:\.\d+)?)[^"]*sm:px-\d+(?:\.\d+)?/,
+    "compact section px in settings-surface",
+  );
+  const compactSm = captureNumber(
+    surface,
+    /SETTINGS_SECTION_PADDING_CLASS = "px-\d+(?:\.\d+)?[^"]*sm:px-(\d+(?:\.\d+)?)/,
+    "compact section sm:px in settings-surface",
+  );
+
+  const compactBaseInset = `px-[calc(${rem(bodyBase)}+1px+${rem(compactBase)})]`;
+  const compactSmInset = `sm:px-[calc(${rem(bodySm)}+1px+${rem(compactSm)})]`;
+
   it("matches the content inset to body padding + card border + flat section padding", () => {
     expect(surface).toContain(`"${baseInset} ${smInset}"`);
+  });
+
+  it("matches the compact content inset to body padding + card border + compact flat section padding", () => {
+    expect(surface).toContain(`"${compactBaseInset} ${compactSmInset}"`);
   });
 });

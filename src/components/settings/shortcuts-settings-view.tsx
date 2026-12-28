@@ -260,7 +260,7 @@ export function ShortcutsSettingsView({
       titleLayout="stacked-left"
       outerTestId="shortcuts-settings-root"
       headerSummary={
-        <div className="flex justify-end sm:-mr-2">
+        <div className="flex justify-end">
           <SettingsActionButton
             tone="header"
             size="standalone"

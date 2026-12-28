@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
+import { SETTINGS_DETAIL_MAX_WIDTH_CLASS } from "@/components/settings/shared/settings-surface";
 import { FOCUSABLE_HEADING_CLASS_NAME } from "@/constants";
 import { LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
@@ -16,7 +17,11 @@ export function McpSettings() {
   const { t } = useTranslation("settings");
   if (isMicrosoftStoreBuild()) {
     return (
-      <SettingsContentLayout title={t("nav.mcp")} titleLayout="stacked-left">
+      <SettingsContentLayout
+        title={t("nav.mcp")}
+        titleLayout="stacked-left"
+        maxWidthClassName={SETTINGS_DETAIL_MAX_WIDTH_CLASS}
+      >
         <div className="min-w-0 space-y-1.5">
           <h3
             data-settings-control="mcp-account"
@@ -34,7 +39,12 @@ export function McpSettings() {
     );
   }
   return (
-    <SettingsContentLayout title={t("nav.mcp")} titleLayout="stacked-left" titleControlId="mcp-account">
+    <SettingsContentLayout
+      title={t("nav.mcp")}
+      titleLayout="stacked-left"
+      maxWidthClassName={SETTINGS_DETAIL_MAX_WIDTH_CLASS}
+      titleControlId="mcp-account"
+    >
       <McpAccountSettings />
     </SettingsContentLayout>
   );

@@ -3,6 +3,10 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsPageView } from "@/components/settings/settings-page-view";
+import {
+  SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS,
+  SETTINGS_DETAIL_MAX_WIDTH_CLASS,
+} from "@/components/settings/shared/settings-surface";
 
 describe("SettingsPageView", () => {
   it("keeps the title fixed above the settings content scroll area", () => {
@@ -47,6 +51,56 @@ describe("SettingsPageView", () => {
     expect(screen.getByRole("heading", { name: "Language" })).toHaveClass("mb-2.5");
     expect(screen.getByText("Changes apply after restart.")).toHaveClass("mt-1.5");
     expect(screen.getByRole("combobox", { name: "Language" })).toHaveClass("w-full");
+  });
+
+  it("caps single-section pages at the detail width with compact card alignment", () => {
+    render(
+      <SettingsPageView
+        title="Info"
+        sections={[
+          {
+            id: "about",
+            heading: "About",
+            controls: [{ id: "version", type: "info", label: "Version", value: "0.70.5" }],
+          },
+        ]}
+      />,
+    );
+
+    const header = screen.getByTestId("settings-content-header");
+
+    expect(header.firstElementChild).toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
+    expect(header.firstElementChild).toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+    expect(screen.queryByTestId("settings-section-grid")).not.toBeInTheDocument();
+  });
+
+  it("keeps multi-section pages full width with pane-edge header alignment", () => {
+    render(
+      <SettingsPageView
+        title="General"
+        sections={[
+          {
+            id: "app",
+            heading: "App",
+            controls: [{ id: "show-unread", type: "switch", label: "Show unread", checked: true, onChange: vi.fn() }],
+          },
+          {
+            id: "sync",
+            heading: "Sync",
+            controls: [
+              { id: "sync-on-start", type: "switch", label: "Sync on startup", checked: true, onChange: vi.fn() },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    const header = screen.getByTestId("settings-content-header");
+
+    expect(header.firstElementChild).not.toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
+    expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
+    expect(header.firstElementChild).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+    expect(screen.getByTestId("settings-section-grid")).toBeInTheDocument();
   });
 
   it("keeps the card surface when explicitly requested", () => {

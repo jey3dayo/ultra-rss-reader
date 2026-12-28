@@ -4,11 +4,16 @@ import { type CSSProperties, createContext, type ReactNode, use, useId } from "r
 import { useScrollOverflowState } from "@/components/settings/hooks/use-scroll-overflow-state";
 import { FOCUSABLE_HEADING_CLASS_NAME } from "@/constants";
 import { ScrollArea } from "@/design-system";
-import { SETTINGS_CARD_CONTENT_INSET_CLASS, SETTINGS_DIVIDER_CLASS } from "./settings-surface";
+import {
+  SETTINGS_CARD_CONTENT_INSET_CLASS,
+  SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS,
+  SETTINGS_DIVIDER_CLASS,
+} from "./settings-surface";
 
 const HIDDEN_SCROLLBAR_CLASS = "[&>[data-slot='scroll-area-scrollbar']]:hidden";
 
 type SettingsTitleLayout = "sticky-centered" | "stacked-left";
+type SettingsTitleAlign = boolean | "compact";
 
 type SettingsContentLayoutProps = {
   title: string;
@@ -18,7 +23,7 @@ type SettingsContentLayoutProps = {
   children: ReactNode;
   titleLayout?: SettingsTitleLayout;
   maxWidthClassName?: string;
-  alignTitleToCardContent?: boolean;
+  alignTitleToCardContent?: SettingsTitleAlign;
   titleControlId?: string;
   outerTestId?: string;
   contentTestId?: string;
@@ -31,29 +36,25 @@ type SettingsContentHeaderProps = {
   subtitle?: string;
   headerSummary?: ReactNode;
   titleLayout: SettingsTitleLayout;
-  alignTitleToCardContent: boolean;
+  alignTitleToCardContent: SettingsTitleAlign;
   titleControlId?: string;
   maxWidthClassName?: string;
 };
 
 type SettingsToneVariables = CSSProperties & Record<"--section-heading-color" | "--form-row-label", string>;
 
-const stackedHeaderVariants = cva("flex min-h-[4rem] shrink-0 items-center py-0 backdrop-blur-sm", {
-  variants: {
-    alignToCardContent: {
-      true: "px-0",
-      false: "px-5 sm:px-8",
-    },
-  },
-});
+const STACKED_HEADER_CLASS = "flex min-h-[4rem] shrink-0 items-center py-0 backdrop-blur-sm";
 
+// Horizontal padding lives on the max-width box so the title stays aligned with the body
+// content edge when maxWidthClassName caps the column.
 const stackedHeaderContentVariants = cva(
   "flex min-h-10 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between",
   {
     variants: {
       alignToCardContent: {
         true: SETTINGS_CARD_CONTENT_INSET_CLASS,
-        false: "",
+        compact: SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS,
+        false: "px-5 sm:px-6",
       },
     },
   },
@@ -123,7 +124,7 @@ function SettingsContentHeader({
   return (
     <header
       data-testid="settings-content-header"
-      className={cn(stackedHeaderVariants({ alignToCardContent: alignTitleToCardContent }), SETTINGS_DIVIDER_CLASS)}
+      className={cn(STACKED_HEADER_CLASS, SETTINGS_DIVIDER_CLASS)}
       style={{ backgroundColor: "var(--settings-shell-content-header)" }}
     >
       <div

@@ -6,6 +6,7 @@ import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tau
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeedTagSyncStatus } from "@/api/schemas";
 import { SettingsModal } from "@/components/settings/settings-modal";
+import { SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS } from "@/components/settings/shared/settings-surface";
 import { SyncSettings } from "@/components/settings/sync-settings";
 import i18n from "@/lib/i18n";
 import { loadI18nResourceNamespace } from "@/lib/i18n-resources";
@@ -142,6 +143,18 @@ describe("SyncSettings", () => {
     expect(within(dialog).getByRole("heading", { name: "その他" })).toBeInTheDocument();
     expect(within(dialog).getByText("同期フォルダとデータのバックアップ・移行を管理します。")).toBeInTheDocument();
     expect(within(dialog).queryByRole("heading", { name: "手動ファイル移行（JSON）" })).not.toBeInTheDocument();
+  });
+
+  it("applies the sync page width and compact card alignment on the shared content layout", () => {
+    setupSync();
+
+    const header = screen.getByTestId("settings-content-header");
+    const bodyGrid = screen.getByTestId("settings-content-scroll-area").querySelector(".grid");
+
+    expect(header.firstElementChild).toHaveClass("max-w-[820px]");
+    expect(header.firstElementChild).toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+    expect(bodyGrid).toHaveClass("grid", "gap-4");
+    expect(bodyGrid).not.toHaveClass("max-w-[820px]");
   });
 
   it("renders English Sync and data heading and subtitle when selected", async () => {
