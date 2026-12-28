@@ -199,9 +199,44 @@ describe("reader labels", () => {
     });
     expect(await screen.findByText("This feed tag could not be found.")).toBeVisible();
     expect(screen.queryByText("Tagged match")).toBeNull();
-    expect(recorder.calls.some(({ cmd }) => cmd === "search_articles" || cmd === "mark_folder_read")).toBe(false);
+    expect(
+      recorder.calls.some(
+        ({ cmd }) => cmd === "search_articles" || cmd === "mark_folder_read" || cmd === "mark_feed_tag_read",
+      ),
+    ).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Back to all subscriptions" }));
     expect(useUiStore.getState().selection).toEqual({ type: "all" });
+  });
+
+  it("confirms the full unread count and marks only the standalone feed tag from the list header", async () => {
+    usePreferencesStore.setState({ prefs: { ask_before_mark_all: "true" }, loaded: true });
+    useUiStore.getState().selectFeedTag(tag.account_id, tag.id);
+    useUiStore.getState().setViewMode("unread");
+    const recorder = createTauriMockCallRecorder((cmd) => {
+      if (cmd === "list_feed_tags") return [tag];
+      if (cmd === "list_feed_tagged_articles") return [article];
+      if (cmd === "count_feed_tagged_unread_articles") return 37;
+      if (cmd === "mark_feed_tag_read") return [article.id];
+      return undefined;
+    });
+    setupTauriMocks(recorder.handler);
+    const { wrapper } = createQueryWrapper();
+    render(<ArticleList />, { wrapper });
+
+    const markAll = await screen.findByRole("button", { name: "Mark all as read" });
+    await waitFor(() => expect(markAll).toBeEnabled());
+    await userEvent.click(markAll);
+    await waitFor(() =>
+      expect(useUiStore.getState().confirmDialog.message).toBe("Mark 37 articles in this feed tag as read?"),
+    );
+    expect(recorder.calls.some(({ cmd }) => cmd === "mark_feed_tag_read")).toBe(false);
+    act(() => useUiStore.getState().confirmDialog.onConfirm?.());
+    await waitFor(() =>
+      expect(recorder.calls).toContainEqual({
+        cmd: "mark_feed_tag_read",
+        args: { accountId: tag.account_id, tagId: tag.id },
+      }),
+    );
   });
 
   it("marks all articles of a feed tag as read from its context menu", async () => {

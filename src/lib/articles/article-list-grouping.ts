@@ -10,7 +10,7 @@ import {
   parseDateInput,
   resolveDateTimeZone,
 } from "@/lib/datetime";
-import { hasFeedTagFilter, type ReaderQuerySelection } from "@/lib/reader/reader-query";
+import { hasFeedTagFilter, type ReaderQuerySelection, standaloneFeedTagId } from "@/lib/reader/reader-query";
 
 export type GroupArticlesParams = {
   articles: ArticleDto[];
@@ -77,7 +77,11 @@ export function resolveArticleListMarkAllReadCount(params: ArticleListMarkAllRea
 }
 
 export function canMarkArticleListSelectionRead(selection: ArticleListMarkAllReadSelection): boolean {
-  return selection.type === "feed" || (selection.type === "folder" && !hasFeedTagFilter(selection));
+  return (
+    Boolean(standaloneFeedTagId(selection)) ||
+    selection.type === "feed" ||
+    (selection.type === "folder" && !hasFeedTagFilter(selection))
+  );
 }
 
 export function resolveArticleListDateGrouping(groupBy: string) {

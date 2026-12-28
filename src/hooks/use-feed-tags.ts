@@ -1,5 +1,5 @@
 import { Result } from "@praha/byethrow";
-import { type QueryClient, type QueryKey, useQuery } from "@tanstack/react-query";
+import { type QueryClient, type QueryKey, skipToken, useQuery } from "@tanstack/react-query";
 import {
   addFeedTagLinks,
   countFeedTaggedUnreadArticles,
@@ -28,11 +28,11 @@ export function useReorderFeedTags(accountId: string) {
   });
 }
 
-export function useFeedTaggedUnreadCount(scope: FeedTaggedArticleScope, enabled = true) {
+export function useFeedTaggedUnreadCount(scope: FeedTaggedArticleScope | undefined, enabled = true) {
   return useQuery({
-    queryKey: queryKeys.feedTagged.unread(scope),
+    queryKey: scope ? queryKeys.feedTagged.unread(scope) : queryKeys.feedTagged.root,
     enabled,
-    queryFn: () => countFeedTaggedUnreadArticles({ scope }).then(Result.unwrap()),
+    queryFn: scope ? () => countFeedTaggedUnreadArticles({ scope }).then(Result.unwrap()) : skipToken,
   });
 }
 

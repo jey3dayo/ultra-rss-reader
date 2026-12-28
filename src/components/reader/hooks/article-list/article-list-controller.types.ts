@@ -89,6 +89,7 @@ export type UseArticleListViewPropsParams = {
   searchQuery: string;
   searchInputRef: RefObject<HTMLInputElement | null>;
   searchScopeControls?: ArticleListSearchScopeControls;
+  markAllReadDisabled?: boolean;
   handleMarkAllRead: () => void;
   handleToggleSearch: () => void;
   handleCloseSearch: () => void;
@@ -138,6 +139,7 @@ type ArticleListPresentationSource = {
   groupedArticles: Record<string, ArticleDto[]>;
   groupBy: string;
   feedNameMap: Map<string, string>;
+  feedTagRead?: UseArticleListHeaderActionsParams["feedTagRead"];
   selectedFeed: UseArticleListHeaderControllerParams["selectedFeed"];
   effectiveViewMode: ViewMode;
   fetchNextPage?: () => Promise<unknown>;
@@ -196,6 +198,7 @@ export type UseArticleListPresentationParams = {
 };
 
 export type UseArticleListHeaderActionsParams = {
+  feedTagRead?: { accountId: string; tagId: string; count: number };
   selection: ArticleListSelection;
   feeds: FeedDto[] | undefined;
   feedId: string | null;
@@ -208,6 +211,7 @@ export type UseArticleListHeaderActionsResult = {
 };
 
 export type UseArticleListHeaderControllerParams = {
+  feedTagRead?: UseArticleListHeaderActionsParams["feedTagRead"];
   selection: ArticleListSelection;
   feeds: FeedDto[] | undefined;
   feedId: string | null;
