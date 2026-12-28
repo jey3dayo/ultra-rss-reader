@@ -2823,6 +2823,27 @@ describe("SubscriptionsIndexPage", () => {
     }
   });
 
+  it("renders the subscriptions header as a single row with title and account name grouped", async () => {
+    render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+    const heading = await screen.findByRole("heading", { name: "購読一覧" });
+    const body = screen.getByTestId("workspace-header-body");
+    const leading = screen.getByTestId("workspace-header-leading");
+    const actions = screen.getByTestId("workspace-header-actions");
+    const accountName = await within(leading).findByText("Local");
+
+    expect(body).toHaveClass("flex", "flex-wrap", "items-center", "justify-between");
+    expect(body.children).toHaveLength(2);
+    expect(body.children[0]).toBe(leading);
+    expect(body.children[1]).toBe(actions);
+    expect(screen.queryByTestId("workspace-header-top-row")).toBeNull();
+    expect(screen.queryByTestId("workspace-header-navigation-row")).toBeNull();
+    expect(within(leading).getByRole("heading", { name: "購読一覧" })).toBe(heading);
+    expect(accountName).toHaveAttribute("title", "Local");
+    expect(within(actions).getByRole("button", { name: "フィードを追加" })).toBeInTheDocument();
+    expect(within(actions).getByRole("button", { name: "閉じる" })).toBeInTheDocument();
+  });
+
   it("opens the add feed dialog from the shared workspace header", async () => {
     const user = userEvent.setup();
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });

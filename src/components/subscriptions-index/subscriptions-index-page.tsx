@@ -182,6 +182,7 @@ export function SubscriptionsIndexPage() {
       className="flex h-dvh max-h-dvh min-h-0 flex-1 flex-col overflow-hidden bg-background"
     >
       <WorkspaceHeader
+        layout="single-row"
         title={t("title")}
         subtitle={currentAccount?.name}
         closeLabel={tc("close")}
