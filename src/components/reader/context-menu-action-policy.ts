@@ -7,6 +7,8 @@ export const CONTEXT_MENU_ACTION_IDS = {
   accountOpenSettings: "account-open-settings",
   accountOpenSubscriptionsIndex: "account-open-subscriptions-index",
   articleAddToReadingList: "article-add-to-reading-list",
+  articleCopyTitleAndLink: "article-copy-title-and-link",
+  articleCopyMarkdownLink: "article-copy-markdown-link",
   articleCopyLink: "article-copy-link",
   articleCreateTag: "article-create-tag",
   articleOpenBrowser: "article-open-browser",

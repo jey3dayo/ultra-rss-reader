@@ -40,6 +40,7 @@ const ALLOWED_KEYS: &[&str] = &[
     "sort_subscriptions",
     "developer_mode",
     "action_copy_link",
+    "action_open_external_browser",
     "action_open_browser",
     "mute_auto_mark_read",
     "recent_articles_history_enabled",

@@ -61,6 +61,7 @@ export type PreferenceValueMap = {
   sort_subscriptions: SortSubscriptions;
   developer_mode: (typeof booleanStringPreferenceValues)[number];
   action_copy_link: (typeof booleanStringPreferenceValues)[number];
+  action_open_external_browser: (typeof booleanStringPreferenceValues)[number];
   action_open_browser: (typeof booleanStringPreferenceValues)[number];
   debug_browser_hud: (typeof booleanStringPreferenceValues)[number];
   debug_web_preview_url: string;

@@ -124,7 +124,24 @@ export function openUrlInExternalBrowser(
   return openPromise;
 }
 
-export function copyArticleLink(url: string, { showToast, successMessage }: ArticleToastActionParams) {
+type CopyArticleLinkOptions = ArticleToastActionParams & {
+  format?: "url" | "title" | "markdown";
+  title?: string | null;
+};
+
+function formatArticleLink(url: string, { format, title }: CopyArticleLinkOptions): string {
+  const label = title?.trim().replaceAll(/[\t\r\n]+/g, " ");
+  if (format === "title" && label) return `${label} — ${url}`;
+  if (format === "markdown") {
+    const text = (label || url).replaceAll(/[\\[\]*_`~<>&]/g, "\\$&");
+    const destination = url.replaceAll(/[\\()<>&]/g, "\\$&").replaceAll(" ", "%20");
+    return `[${text}](${destination})`;
+  }
+  return url;
+}
+
+export function copyArticleLink(url: string, options: CopyArticleLinkOptions) {
+  const { showToast, successMessage } = options;
   if (url.trim().length === 0) {
     return runToastOperation(
       () => copyTextToClipboard(url, { category: "article_link" }),
@@ -144,7 +161,10 @@ export function copyArticleLink(url: string, { showToast, successMessage }: Arti
   const normalizedUrl = Result.unwrap(normalizedUrlResult);
 
   return runToastOperation(
-    () => copyTextToClipboard(normalizedUrl, { category: "article_link" }),
+    () =>
+      copyTextToClipboard(formatArticleLink(normalizedUrl, options), {
+        category: options.format && options.format !== "url" ? "plain_text" : "article_link",
+      }),
     { showToast, successMessage },
     "Copy failed",
   );

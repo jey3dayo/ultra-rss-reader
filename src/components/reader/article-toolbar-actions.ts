@@ -4,6 +4,7 @@ export type ArticleToolbarActionResolverInput = {
   hasArticle: boolean;
   hasUrl: boolean;
   showCopyLinkPreference: boolean;
+  showExternalBrowserPreference: boolean;
   hideBrowserOverlayActions: boolean;
   layoutMode: ArticleToolbarLayoutMode;
 };
@@ -70,6 +71,7 @@ export function resolveArticleToolbarActions({
   hasArticle,
   hasUrl,
   showCopyLinkPreference,
+  showExternalBrowserPreference,
   hideBrowserOverlayActions,
   layoutMode,
 }: ArticleToolbarActionResolverInput): ArticleToolbarActionResolverResult {
@@ -83,7 +85,7 @@ export function resolveArticleToolbarActions({
     canCopyLink: canUseUrl,
     showOpenInBrowserButton: showBrowserOverlayAction,
     canOpenInBrowser: canUseUrl,
-    showOpenInExternalBrowserButton: showBrowserOverlayAction,
+    showOpenInExternalBrowserButton: showBrowserOverlayAction && showExternalBrowserPreference,
     canOpenInExternalBrowser: canUseUrl,
     showExternalBrowserInMoreMenu: layoutMode === "mobile" && showBrowserOverlayAction && canUseUrl,
   };

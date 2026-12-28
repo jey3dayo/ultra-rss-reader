@@ -1346,54 +1346,70 @@ describe("ArticleView", () => {
     expect(screen.getByRole("button", { name: "Open in external browser" })).toBeInTheDocument();
   });
 
-  it("opens the external browser from the toolbar button", async () => {
-    const calls: MockTauriCommandCall[] = [];
-    setupTauriMocks((cmd, args) => {
-      calls.push({ cmd, args });
+  it.each([
+    ["wide", "true", "toolbar"],
+    ["compact", "false", "Share"],
+    ["mobile", "false", "More actions"],
+  ] as const)(
+    "opens the external browser in %s with toolbar setting %s via %s",
+    async (layoutMode, setting, location) => {
+      useUiStore.setState({ layoutMode });
+      usePreferencesStore.setState({ prefs: { action_open_external_browser: setting } });
+      const calls: MockTauriCommandCall[] = [];
+      setupTauriMocks((cmd, args) => {
+        calls.push({ cmd, args });
 
-      switch (cmd) {
-        case "list_articles":
-          return listSampleArticlesByFeedId(args.feedId);
-        case "list_account_articles":
-          return listSampleArticlesByAccountId(args.accountId);
-        case "list_feeds":
-          return listAccountFeedsWithFeedOneModes({
-            accountId: args.accountId,
-            readerMode: "on",
-            webPreviewMode: "off",
-          });
-        case "list_tags":
-          return [
-            { id: "tag-1", name: "Later", color: null },
-            { id: "tag-2", name: "Important", color: "#ff0000" },
-          ];
-        case "get_article_tags":
-          return [{ id: "tag-1", name: "Later", color: null }];
-        case "open_in_browser":
-          return null;
-        default:
-          return undefined;
-      }
-    });
-
-    useUiStore.getState().selectAccount("acc-1");
-    useUiStore.getState().selectFeed("feed-1");
-    useUiStore.getState().selectArticle("art-1");
-
-    const user = userEvent.setup();
-    render(<ArticleView />, { wrapper: createWrapper() });
-
-    calls.length = 0;
-
-    await user.click(await screen.findByRole("button", { name: "Open in external browser" }));
-
-    await waitFor(() => {
-      expect(calls).toContainEqual({
-        cmd: "open_in_browser",
-        args: { url: "https://example.com/1", background: false },
+        switch (cmd) {
+          case "list_articles":
+            return listSampleArticlesByFeedId(args.feedId);
+          case "list_account_articles":
+            return listSampleArticlesByAccountId(args.accountId);
+          case "list_feeds":
+            return listAccountFeedsWithFeedOneModes({
+              accountId: args.accountId,
+              readerMode: "on",
+              webPreviewMode: "off",
+            });
+          case "list_tags":
+            return [
+              { id: "tag-1", name: "Later", color: null },
+              { id: "tag-2", name: "Important", color: "#ff0000" },
+            ];
+          case "get_article_tags":
+            return [{ id: "tag-1", name: "Later", color: null }];
+          case "open_in_browser":
+            return null;
+          default:
+            return undefined;
+        }
       });
-    });
-  });
+
+      useUiStore.getState().selectAccount("acc-1");
+      useUiStore.getState().selectFeed("feed-1");
+      useUiStore.getState().selectArticle("art-1");
+
+      const user = userEvent.setup();
+      render(<ArticleView />, { wrapper: createWrapper() });
+
+      calls.length = 0;
+
+      const name = "Open in external browser";
+      if (location === "toolbar") {
+        await user.click(await screen.findByRole("button", { name }));
+      } else {
+        await user.click(await screen.findByRole("button", { name: location }));
+        expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+        await user.click(await screen.findByRole("menuitem", { name }));
+      }
+
+      await waitFor(() => {
+        expect(calls).toContainEqual({
+          cmd: "open_in_browser",
+          args: { url: "https://example.com/1", background: false },
+        });
+      });
+    },
+  );
 
   it("shows a toast when opening the external browser from the toolbar fails", async () => {
     setupTauriMocks((cmd, args) => {

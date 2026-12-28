@@ -135,6 +135,7 @@ export const preferenceSchemas = {
   sort_subscriptions: sortSubscriptionsSchema,
   developer_mode: developerModeSchema,
   action_copy_link: booleanStringSchema,
+  action_open_external_browser: booleanStringSchema,
   action_open_browser: booleanStringSchema,
   debug_browser_hud: booleanStringSchema,
   debug_web_preview_url: debugWebPreviewUrlSchema,

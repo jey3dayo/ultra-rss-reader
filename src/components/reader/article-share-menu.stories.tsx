@@ -10,6 +10,9 @@ function shareLabels(reader: typeof enReader | typeof jaReader) {
   return {
     share: reader.share,
     copyLink: reader.copy_link,
+    copyTitleAndLink: reader.copy_title_and_link,
+    copyMarkdownLink: reader.copy_markdown_link,
+    openInExternalBrowser: reader.open_in_external_browser,
     addToReadingList: reader.add_to_reading_list,
     addedToReadingList: reader.added_to_reading_list,
     shareViaEmail: reader.share_via_email,
@@ -50,7 +53,7 @@ const meta = {
     (Story) => (
       <TooltipProvider>
         <div
-          className="flex min-h-56 items-start justify-center bg-background pt-6"
+          className="flex min-h-80 items-start justify-center bg-background pt-6"
           onClickCapture={preventExternalShare}
         >
           <Story />
@@ -66,7 +69,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 export const WithReadingList: Story = {
-  args: { supportsReadingList: true, labels: shareLabels(jaReader) },
+  args: { supportsReadingList: true, onOpenInExternalBrowser: fn(), labels: shareLabels(jaReader) },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: args.labels.share }));
     const page = within(canvasElement.ownerDocument.body);

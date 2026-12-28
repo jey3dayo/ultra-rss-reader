@@ -51,6 +51,7 @@ export const settingsPreferenceLabelKeys = {
   open_first_article_on_feed_selection: "reading.open_first_article_on_feed_selection",
   developer_mode: "debug.developer_mode",
   action_copy_link: "actions.copy_link",
+  action_open_external_browser: "actions.open_in_external_browser",
   debug_agentation_visibility: "debug.agentation_visibility",
   debug_browser_hud: "debug.web_preview_hud",
   debug_web_preview_url: "debug.web_preview_url",

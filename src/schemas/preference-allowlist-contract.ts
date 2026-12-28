@@ -39,6 +39,7 @@ export const preferenceAllowlistContract = [
   { key: "sort_subscriptions", source: "frontend schema", defaultOwner: "required unless hidden" },
   { key: "developer_mode", source: "frontend schema", defaultOwner: "required unless hidden" },
   { key: "action_copy_link", source: "frontend schema", defaultOwner: "required unless hidden" },
+  { key: "action_open_external_browser", source: "frontend schema", defaultOwner: "required unless hidden" },
   { key: "action_open_browser", source: "frontend schema", defaultOwner: "required unless hidden" },
   { key: "mute_auto_mark_read", source: "frontend schema", defaultOwner: "required unless hidden" },
   { key: "recent_articles_history_enabled", source: "frontend schema", defaultOwner: "required unless hidden" },

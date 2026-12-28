@@ -53,6 +53,9 @@ const article = {
 const labels = {
   share: "Share",
   copyLink: "Copy link",
+  copyTitleAndLink: "Copy title and link",
+  copyMarkdownLink: "Copy Markdown link",
+  openInExternalBrowser: "Open in external browser",
   addToReadingList: "Add to Reading List",
   addedToReadingList: "Added to Reading List",
   shareViaEmail: "Share via Email",
@@ -90,7 +93,11 @@ describe("ArticleShareMenu", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
-  it("routes copy through the frontend clipboard fallback action", async () => {
+  it.each([
+    ["Copy link", "article-copy-link", "url"],
+    ["Copy title and link", "article-copy-title-and-link", "title"],
+    ["Copy Markdown link", "article-copy-markdown-link", "markdown"],
+  ])("routes %s through the clipboard action", async (name, id, format) => {
     const user = userEvent.setup();
     const showToast = vi.fn();
     copyArticleLinkMock.mockResolvedValue(undefined);
@@ -98,14 +105,16 @@ describe("ArticleShareMenu", () => {
     renderShareMenu({ showToast });
 
     await user.click(screen.getByRole("button", { name: "Share" }));
-    const copyMenuItem = await screen.findByRole("menuitem", { name: "Copy link" });
-    expect(copyMenuItem).toHaveAttribute("data-action-id", "article-copy-link");
+    const copyMenuItem = await screen.findByRole("menuitem", { name });
+    expect(copyMenuItem).toHaveAttribute("data-action-id", id);
     await user.click(copyMenuItem);
 
     await waitFor(() => {
       expect(copyArticleLinkMock).toHaveBeenCalledWith("https://example.com/article", {
         showToast,
         successMessage: "Link copied",
+        title: article.title,
+        format,
       });
     });
     expect(openInBrowserMock).not.toHaveBeenCalled();

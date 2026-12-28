@@ -24,9 +24,13 @@ describe("ActionsSettings", () => {
     expect(screen.getAllByText("Show in toolbar")).toHaveLength(1);
     const toggle = screen.getByRole("switch", { name: "Show in toolbar: Copy link" });
     expect(toggle).toBeInTheDocument();
-    expect(screen.queryByText("Open in external browser")).not.toBeInTheDocument();
+    const external = screen.getByRole("switch", { name: "Show in toolbar: Open in external browser" });
+    expect(external).toHaveAttribute("aria-checked", "true");
     expect(screen.queryByText("Share Menu")).not.toBeInTheDocument();
 
+    await user.click(external);
+    expect(external).toHaveAttribute("aria-checked", "false");
+    expect(toggle).toHaveAttribute("aria-checked", "true");
     await user.click(toggle);
 
     expect(toggle).toHaveAttribute("aria-checked", "false");

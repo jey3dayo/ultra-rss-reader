@@ -3,14 +3,14 @@ import type { KnownPreferenceKey } from "@/schemas/preference-values";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import type { SettingsPreferenceViewPropsParams } from "../settings-preference";
 
-type ToolbarSettingsActionId = "copy-link";
-export type ActionsSettingsServiceId = "action-copy-link";
+type ToolbarSettingsActionId = "copy-link" | "open-in-external-browser";
+export type ActionsSettingsServiceId = "action-copy-link" | "action-open-external-browser";
 
 type ActionsSettingsServiceEntry = {
   toolbarActionId: ToolbarSettingsActionId;
   id: ActionsSettingsServiceId;
   prefKey: KnownPreferenceKey;
-  labelKey: "actions.copy_link";
+  labelKey: "actions.copy_link" | "actions.open_in_external_browser";
 };
 
 export type ActionsSettingsServiceViewModel = {
@@ -35,6 +35,12 @@ const ACTIONS_SETTINGS_SERVICE_ENTRIES = [
     prefKey: "action_copy_link",
     labelKey: "actions.copy_link",
   },
+  {
+    toolbarActionId: "open-in-external-browser",
+    id: "action-open-external-browser",
+    prefKey: "action_open_external_browser",
+    labelKey: "actions.open_in_external_browser",
+  },
 ] satisfies ActionsSettingsServiceEntry[];
 
 export const ACTIONS_SETTINGS_TOOLBAR_ACTION_IDS = ACTIONS_SETTINGS_SERVICE_ENTRIES.map(
@@ -43,7 +49,7 @@ export const ACTIONS_SETTINGS_TOOLBAR_ACTION_IDS = ACTIONS_SETTINGS_SERVICE_ENTR
 
 export const TOOLBAR_ACTION_IDS_WITH_SETTINGS = ARTICLE_TOOLBAR_ACTION_RESOLVER_CONTRACT.reduce<string[]>(
   (actionIds, action) => {
-    if (ACTIONS_SETTINGS_TOOLBAR_ACTION_IDS.includes(action.actionId as ToolbarSettingsActionId)) {
+    if (ACTIONS_SETTINGS_TOOLBAR_ACTION_IDS.some((id) => id === action.actionId)) {
       actionIds.push(action.actionId);
     }
 
