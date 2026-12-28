@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::Cursor;
 
-use quick_xml::events::{BytesDecl, BytesEnd, BytesStart, BytesText, Event};
+use quick_xml::events::{BytesComment, BytesDecl, BytesEnd, BytesStart, BytesText, Event};
 use quick_xml::{Reader, Writer};
 
 const OPML_ROOT_ERROR_MESSAGE: &str = "OPML document must contain an <opml> root element";
@@ -213,7 +213,7 @@ fn outline_title_or_url(attrs: &HashMap<String, String>, xml_url: &str) -> Strin
 /// Feeds with a folder are grouped under a folder outline; feeds without a folder are top-level.
 pub fn generate_opml(title: &str, feeds: &[OpmlFeed]) -> Result<String, String> {
     let mut buf = Cursor::new(Vec::new());
-    let mut writer = Writer::new_with_indent(&mut buf, b' ', 2);
+    let mut writer = Writer::new_with_indent(&mut buf, ' ', 2);
 
     // XML declaration
     writer
@@ -250,10 +250,14 @@ pub fn generate_opml(title: &str, feeds: &[OpmlFeed]) -> Result<String, String> 
         .write_event(Event::Start(BytesStart::new("body")))
         .map_err(|error| format!("OPML generate error: write body start failed: {error}"))?;
     if INCLUDE_PRIVACY_SUMMARY_COMMENT {
+        let comment = BytesComment::new("This OPML file contains feed and folder names.")
+            .map_err(|position| {
+                format!(
+                    "OPML generate error: write privacy comment failed: invalid comment content at {position}"
+                )
+            })?;
         writer
-            .write_event(Event::Comment(BytesText::new(
-                "This OPML file contains feed and folder names.",
-            )))
+            .write_event(Event::Comment(comment))
             .map_err(|error| {
                 format!("OPML generate error: write privacy comment failed: {error}")
             })?;
