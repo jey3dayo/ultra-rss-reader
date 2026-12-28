@@ -167,7 +167,7 @@ describe("FeedTreeFolderSection", () => {
     const folderPanel = document.getElementById("feed-tree-folder-panel-folder-1");
     const childRail = folderPanel?.querySelector(".border-l");
 
-    expect(childRail).toHaveClass("ml-3", "pl-2");
+    expect(childRail).toHaveClass("ml-3", "pl-3.5");
     expect(childRail).not.toHaveClass("ml-[1.125rem]");
   });
 
@@ -206,7 +206,7 @@ describe("FeedTreeFolderSection", () => {
     const folderPanel = document.getElementById("feed-tree-folder-panel-folder-1");
     const childRail = folderPanel?.querySelector(".border-l");
 
-    expect(childRail).toHaveClass("ml-3", "pl-3");
+    expect(childRail).toHaveClass("ml-3", "pl-6");
   });
 
   it("does not mark a zero-unread folder read on middle click", () => {
