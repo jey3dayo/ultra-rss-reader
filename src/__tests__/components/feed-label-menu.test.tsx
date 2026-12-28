@@ -132,8 +132,26 @@ describe("FeedLabelMenu", () => {
     ).toEqual(["@Shelf", "site"]);
 
     expect(submenu.getByText("@Shelf")).not.toHaveAttribute("tabindex");
+    expect(submenu.getByText("@Shelf")).toHaveAttribute("dir", "auto");
     expect(submenu.queryByRole("menuitem", { name: "@Shelf" })).not.toBeInTheDocument();
     expect(submenu.getByText("site")).not.toHaveAttribute("tabindex");
+  });
+
+  it("matches grouped tags by their visible option label in typeahead", async () => {
+    const user = userEvent.setup();
+    setup([tag("shelf-primary", "@Shelf:Primary"), tag("site-primary", "site:Primary")]);
+
+    const submenu = await openFeedTagsSubmenu(user);
+    const shelf = within(submenu).getByRole("menuitemcheckbox", { name: "@Shelf:Primary" });
+    const site = within(submenu).getByRole("menuitemcheckbox", { name: "site:Primary" });
+
+    await waitFor(() => expect(shelf).toHaveFocus());
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(site).toHaveFocus());
+
+    await user.keyboard("Pri");
+
+    await waitFor(() => expect(shelf).toHaveFocus());
   });
 
   it("toggles a grouped tag by keyboard using the full tag ID", async () => {

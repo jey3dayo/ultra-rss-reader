@@ -73,7 +73,7 @@ export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () 
     <ContextMenu.CheckboxItem
       key={`tag:${tag.id}`}
       className={`${contextMenuStyles.item} gap-2`}
-      label={tag.name}
+      label={optionLabel}
       aria-label={tag.name}
       checked={tag.feed_ids.includes(feed.id)}
       disabled={pending.has(tag.id)}
@@ -107,7 +107,7 @@ export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () 
               buildFeedLabelMenuEntries(data).map((entry) =>
                 entry.kind === "group" ? (
                   <ContextMenu.Group key={`group:${entry.heading}`}>
-                    <ContextMenu.GroupLabel className={contextMenuStyles.groupLabel} title={entry.heading}>
+                    <ContextMenu.GroupLabel className={contextMenuStyles.groupLabel} dir="auto" title={entry.heading}>
                       {entry.heading}
                     </ContextMenu.GroupLabel>
                     {entry.options.map(renderOption)}
