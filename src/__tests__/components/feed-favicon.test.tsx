@@ -317,6 +317,21 @@ describe("FeedFavicon", () => {
     expect(screen.getByText("G")).toHaveAttribute("aria-hidden", "true");
   });
 
+  it("supports the compact xs size for sidebar feed rows", () => {
+    const { container } = render(
+      <FeedFavicon title="Sidebar" url="https://example.com/feed.xml" siteUrl="https://example.com" size="xs" />,
+    );
+
+    const image = container.querySelector("img");
+    expect(image).toHaveAttribute("width", "16");
+    expect(image).toHaveAttribute("height", "16");
+    expect(image).toHaveClass("h-4", "w-4");
+
+    fireEvent.error(image as HTMLImageElement);
+
+    expect(screen.getByText("S")).toHaveClass("h-4", "w-4");
+  });
+
   it("keeps provider brand icons decorative and color-inheriting", () => {
     render(<FreshRssLogoIcon data-testid="provider-icon" className="text-primary" />);
 

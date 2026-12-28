@@ -53,7 +53,7 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
             </ContextMenu.Positioner>
           </ContextMenu.Portal>
         }
-        bodyClassName="space-y-0 pb-2"
+        bodyClassName="space-y-0"
       >
         {isError && (
           <div className="px-1.5">

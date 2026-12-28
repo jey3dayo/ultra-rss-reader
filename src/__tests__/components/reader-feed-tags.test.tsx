@@ -366,7 +366,7 @@ describe("reader labels", () => {
     await screen.findByRole("button", { name: "Work" });
     const toggle = screen.getByRole("button", { name: "Feed tags" });
     const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
-    expect(toggle.parentElement).toHaveClass("px-3", "pt-3", "pb-1.5");
+    expect(toggle.parentElement).toHaveClass("px-3", "pt-3", "pb-0.5");
     expect(toggle.parentElement?.children).toHaveLength(1);
     expect(panel?.querySelector(".motion-disclosure-body > div")).toHaveClass("px-3");
     expect(screen.getByText("Work")).toHaveClass("min-w-0", "flex-1", "truncate");
