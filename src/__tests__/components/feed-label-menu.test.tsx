@@ -139,11 +139,11 @@ describe("FeedLabelMenu", () => {
 
   it("matches grouped tags by their visible option label in typeahead", async () => {
     const user = userEvent.setup();
-    setup([tag("shelf-primary", "@Shelf:Primary"), tag("site-primary", "site:Primary")]);
+    setup([tag("shelf-primary", "@Shelf:Primary"), tag("site-secondary", "site:Secondary")]);
 
     const submenu = await openFeedTagsSubmenu(user);
     const shelf = within(submenu).getByRole("menuitemcheckbox", { name: "@Shelf:Primary" });
-    const site = within(submenu).getByRole("menuitemcheckbox", { name: "site:Primary" });
+    const site = within(submenu).getByRole("menuitemcheckbox", { name: "site:Secondary" });
 
     await waitFor(() => expect(shelf).toHaveFocus());
     await user.keyboard("{ArrowDown}");
