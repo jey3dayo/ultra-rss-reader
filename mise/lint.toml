@@ -28,13 +28,13 @@ description = "YAML lint check"
 run = "yamllint -c .yamllint .github/ .yamllint apm.lock.yaml apm.yml jev-lint.yaml lefthook.yml pnpm-workspace.yaml"
 
 ["lint:actions"]
-description = "GitHub Actions workflow check (jactionlint)"
-run = "jactionlint --shellcheck="
+description = "GitHub Actions workflow check (arbitre)"
+run = "arbitre --shellcheck="
 
 ["lint:actions-shell"]
 depends = ["lint:ci-shell"]
-description = "GitHub Actions shell script check (jactionlint with shellcheck)"
-run = "jactionlint"
+description = "GitHub Actions shell script check (arbitre with shellcheck)"
+run = "arbitre"
 
 ["lint:ci-shell"]
 description = "ShellCheck CI script bodies on all platforms"

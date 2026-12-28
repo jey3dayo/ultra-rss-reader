@@ -129,7 +129,7 @@ jobs:
 
       - uses: jdx/mise-action@v5.5.0
         with:
-          install_args: node github:jdx/jactionlint pipx:yamllint shellcheck uv
+          install_args: node github:jdx/arbitre pipx:yamllint shellcheck uv
 
       - uses: $/.github/actions/setup-pnpm
         timeout-minutes: 10
