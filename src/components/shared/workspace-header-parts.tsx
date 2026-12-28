@@ -422,14 +422,20 @@ export function WorkspaceHeaderSingleRow({
               phase={contentMotionPhase}
               variant="subtitle"
               testId="workspace-header-subtitle-content"
-              title={subtitle}
-              className={cn(
-                "min-w-0 max-w-none flex-1 truncate @max-[24rem]/workspace-header:overflow-visible @max-[24rem]/workspace-header:whitespace-normal @max-[24rem]/workspace-header:wrap-anywhere",
-                // Hovering the clipped account name must reach its title tooltip.
-                useDesktopOverlay && layerPointerEventClassNames.interactive,
-              )}
+              className="min-w-0 max-w-none flex-1 truncate @max-[24rem]/workspace-header:overflow-visible @max-[24rem]/workspace-header:whitespace-normal @max-[24rem]/workspace-header:wrap-anywhere"
             >
-              {subtitle}
+              <span
+                className={cn(
+                  "pointer-events-none",
+                  // Hovering the clipped account name must reach its title tooltip without
+                  // turning the remaining flex space into a drag-blocking surface.
+                  useDesktopOverlay && layerPointerEventClassNames.interactive,
+                )}
+                dir="auto"
+                title={subtitle}
+              >
+                {subtitle}
+              </span>
             </MotionText>
           ) : null}
         </div>

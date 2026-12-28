@@ -452,8 +452,8 @@ describe("Design-themed shared components", () => {
     expect(screen.queryByTestId("workspace-header-top-row")).toBeNull();
     expect(screen.queryByTestId("workspace-header-navigation-row")).toBeNull();
     expect(within(titleGroup).getByRole("heading", { name: "購読一覧" })).toHaveClass("shrink-0");
-    expect(within(titleGroup).getByText("FreshRss")).toBe(subtitle);
-    expect(subtitle).toHaveAttribute("title", "FreshRss");
+    expect(subtitle).toHaveTextContent("FreshRss");
+    expect(within(subtitle).getByText("FreshRss")).toHaveAttribute("title", "FreshRss");
     expect(subtitle).toHaveClass("min-w-0", "truncate");
     expect(subtitle).toHaveClass(
       "@max-[24rem]/workspace-header:whitespace-normal",
@@ -516,9 +516,11 @@ describe("Design-themed shared components", () => {
     expect(rowDragRegion).not.toContainElement(closeButton);
     expect(rowDragRegion).not.toContainElement(screen.getByRole("button", { name: "フィードを追加" }));
     expect(closeButton).not.toHaveClass("pointer-events-none");
-    expect(subtitle).toHaveClass(LAYER_POINTER_EVENT_CLASS_NAMES.interactive);
-    expect(subtitle).toHaveAttribute("title", "FreshRss");
-    expect(subtitle).toHaveTextContent("FreshRss");
+    expect(subtitle).not.toHaveClass(LAYER_POINTER_EVENT_CLASS_NAMES.interactive);
+    const subtitleLabel = within(subtitle).getByText("FreshRss");
+    expect(subtitleLabel).toHaveClass(LAYER_POINTER_EVENT_CLASS_NAMES.interactive);
+    expect(subtitleLabel).toHaveAttribute("title", "FreshRss");
+    expect(subtitleLabel).toHaveAttribute("dir", "auto");
   });
 
   it("adds no mac chrome to the single-row layout on windows or browser", () => {
@@ -553,6 +555,7 @@ describe("Design-themed shared components", () => {
     expect(screen.queryByTestId("workspace-header-top-row-drag-region")).toBeNull();
     expect(screen.getByTestId("workspace-header-leading")).not.toHaveClass("pl-14", "sm:pl-13");
     expect(screen.getByTestId("workspace-header-subtitle-content")).not.toHaveClass("pointer-events-auto");
+    expect(screen.getByText("FreshRss")).not.toHaveClass("pointer-events-auto");
 
     unmount();
     resetTauriRuntimeFlags();
@@ -571,6 +574,7 @@ describe("Design-themed shared components", () => {
     expect(screen.queryByTestId("workspace-header-top-row-drag-region")).toBeNull();
     expect(screen.getByTestId("workspace-header-leading")).not.toHaveClass("pl-14", "sm:pl-13");
     expect(screen.getByTestId("workspace-header-subtitle-content")).not.toHaveClass("pointer-events-auto");
+    expect(screen.getByText("FreshRss")).not.toHaveClass("pointer-events-auto");
     expect(screen.getByTestId("workspace-header-body")).toHaveClass("flex-wrap");
   });
 });
