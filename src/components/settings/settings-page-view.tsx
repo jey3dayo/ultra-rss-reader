@@ -7,6 +7,7 @@ import { SettingsContentLayout } from "@/components/settings/shared/settings-con
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import {
   SETTINGS_CONTROL_SURFACE_CLASS,
+  SETTINGS_DETAIL_MAX_WIDTH_CLASS,
   SETTINGS_SECTION_PADDING_CLASS,
 } from "@/components/settings/shared/settings-surface";
 import { MOTION_CONTENT_SWAP_CLASS_NAME } from "@/constants/motion";
@@ -182,6 +183,7 @@ const sectionColumnKeys = ["primary", "secondary"] as const;
 
 export function SettingsPageView({ title, sections, sectionSurface = "flat" }: SettingsPageViewProps) {
   const usesSectionGrid = sections.length > 1;
+  const singleSectionAlign = sections[0]?.density === "compact" ? "dense" : "compact";
   const gridColumns = usesSectionGrid
     ? [sections.filter((_, index) => index % 2 === 0), sections.filter((_, index) => index % 2 === 1)]
     : [sections];
@@ -218,7 +220,13 @@ export function SettingsPageView({ title, sections, sectionSurface = "flat" }: S
   );
 
   return (
-    <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="settings-page-root">
+    <SettingsContentLayout
+      title={title}
+      titleLayout="stacked-left"
+      maxWidthClassName={usesSectionGrid ? undefined : SETTINGS_DETAIL_MAX_WIDTH_CLASS}
+      alignTitleToCardContent={usesSectionGrid ? undefined : singleSectionAlign}
+      outerTestId="settings-page-root"
+    >
       <div
         data-testid={usesSectionGrid ? "settings-section-grid" : undefined}
         className={cn(usesSectionGrid ? "grid gap-3 xl:grid-cols-2 xl:items-start xl:gap-4" : undefined)}

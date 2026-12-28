@@ -78,6 +78,9 @@ describe("MuteSettingsView", () => {
       />,
     );
 
+    const headerContent = screen.getByTestId("settings-content-header").firstElementChild;
+    expect(headerContent).toHaveClass("max-w-[960px]");
+    expect(headerContent).toHaveClass("px-5", "sm:px-6");
     expect(screen.getByText("Muted matches stay out of lists and search.")).toHaveClass("text-foreground-soft");
     expect(
       screen.getByText("Existing matches become read; turning this off does not restore unread state."),

@@ -26,6 +26,7 @@ describe("settings card inset contract", () => {
   const layout = readRepoFile("src/components/settings/shared/settings-content-layout.tsx");
   const section = readRepoFile("src/components/settings/shared/settings-section.tsx");
   const surface = readRepoFile("src/components/settings/shared/settings-surface.ts");
+  const pageView = readRepoFile("src/components/settings/settings-page-view.tsx");
 
   const bodyBase = captureNumber(
     layout,
@@ -47,7 +48,43 @@ describe("settings card inset contract", () => {
   const baseInset = `px-[calc(${rem(bodyBase)}+1px+${rem(sectionBase)})]`;
   const smInset = `sm:px-[calc(${rem(bodySm)}+1px+${rem(sectionSm)})]`;
 
+  const compactBase = captureNumber(
+    surface,
+    /SETTINGS_SECTION_PADDING_CLASS = "px-(\d+(?:\.\d+)?)[^"]*sm:px-\d+(?:\.\d+)?/,
+    "compact section px in settings-surface",
+  );
+  const compactSm = captureNumber(
+    surface,
+    /SETTINGS_SECTION_PADDING_CLASS = "px-\d+(?:\.\d+)?[^"]*sm:px-(\d+(?:\.\d+)?)/,
+    "compact section sm:px in settings-surface",
+  );
+
+  const compactBaseInset = `px-[calc(${rem(bodyBase)}+1px+${rem(compactBase)})]`;
+  const compactSmInset = `sm:px-[calc(${rem(bodySm)}+1px+${rem(compactSm)})]`;
+
+  const denseBase = captureNumber(
+    pageView,
+    /compact: "px-(\d+(?:\.\d+)?) py-[^"]*sm:px-\d+(?:\.\d+)?/,
+    "dense section px in settings-page-view",
+  );
+  const denseSm = captureNumber(
+    pageView,
+    /compact: "px-\d+(?:\.\d+)? py-[^"]*sm:px-(\d+(?:\.\d+)?)/,
+    "dense section sm:px in settings-page-view",
+  );
+
+  const denseBaseInset = `px-[calc(${rem(bodyBase)}+1px+${rem(denseBase)})]`;
+  const denseSmInset = `sm:px-[calc(${rem(bodySm)}+1px+${rem(denseSm)})]`;
+
   it("matches the content inset to body padding + card border + flat section padding", () => {
     expect(surface).toContain(`"${baseInset} ${smInset}"`);
+  });
+
+  it("matches the compact content inset to body padding + card border + compact flat section padding", () => {
+    expect(surface).toContain(`"${compactBaseInset} ${compactSmInset}"`);
+  });
+
+  it("matches the dense content inset to body padding + card border + dense flat section padding", () => {
+    expect(surface).toContain(`"${denseBaseInset} ${denseSmInset}"`);
   });
 });

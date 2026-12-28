@@ -158,7 +158,12 @@ export function MuteSettingsView({
 
   return (
     <>
-      <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="mute-settings-root">
+      <SettingsContentLayout
+        title={title}
+        titleLayout="stacked-left"
+        maxWidthClassName="max-w-[960px]"
+        outerTestId="mute-settings-root"
+      >
         <SettingsEditorGrid>
           <div className="grid gap-4">
             <SettingsSection

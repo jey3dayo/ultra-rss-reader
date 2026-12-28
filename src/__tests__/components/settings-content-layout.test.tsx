@@ -4,8 +4,101 @@ import {
   SettingsContentLayout,
   SettingsContentScrollBehaviorProvider,
 } from "@/components/settings/shared/settings-content-layout";
+import {
+  SETTINGS_CARD_CONTENT_INSET_CLASS,
+  SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS,
+  SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS,
+} from "@/components/settings/shared/settings-surface";
 
 describe("SettingsContentLayout", () => {
+  it("matches the stacked-left header padding to the body pane edge by default", () => {
+    render(
+      <SettingsContentLayout title="General" titleLayout="stacked-left">
+        <div>Body</div>
+      </SettingsContentLayout>,
+    );
+
+    const header = screen.getByTestId("settings-content-header");
+
+    expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
+    expect(header.firstElementChild).not.toHaveClass("sm:px-8");
+    expect(header.firstElementChild).not.toHaveClass(SETTINGS_CARD_CONTENT_INSET_CLASS);
+  });
+
+  it("keeps the sticky-centered header padding unchanged", () => {
+    render(
+      <SettingsContentLayout title="General">
+        <div>Body</div>
+      </SettingsContentLayout>,
+    );
+
+    expect(screen.getByTestId("settings-content-header")).toHaveClass("px-5", "sm:px-8", "justify-center");
+  });
+
+  it("indents the stacked-left header to default card content when requested", () => {
+    render(
+      <SettingsContentLayout title="General" titleLayout="stacked-left" alignTitleToCardContent>
+        <div>Body</div>
+      </SettingsContentLayout>,
+    );
+
+    const header = screen.getByTestId("settings-content-header");
+
+    expect(header.firstElementChild).toHaveClass(SETTINGS_CARD_CONTENT_INSET_CLASS);
+  });
+
+  it("indents the stacked-left header to compact card content when requested", () => {
+    render(
+      <SettingsContentLayout title="General" titleLayout="stacked-left" alignTitleToCardContent="compact">
+        <div>Body</div>
+      </SettingsContentLayout>,
+    );
+
+    const header = screen.getByTestId("settings-content-header");
+
+    expect(header.firstElementChild).toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+    expect(header.firstElementChild).not.toHaveClass(SETTINGS_CARD_CONTENT_INSET_CLASS);
+  });
+
+  it("indents the stacked-left header to dense card content when requested", () => {
+    render(
+      <SettingsContentLayout title="General" titleLayout="stacked-left" alignTitleToCardContent="dense">
+        <div>Body</div>
+      </SettingsContentLayout>,
+    );
+
+    const header = screen.getByTestId("settings-content-header");
+
+    expect(header.firstElementChild).toHaveClass(SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS);
+    expect(header.firstElementChild).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+  });
+
+  it("reserves symmetric scrollbar gutters on the header and viewport for a capped stacked-left column", () => {
+    render(
+      <SettingsContentLayout title="General" titleLayout="stacked-left" maxWidthClassName="max-w-[640px]">
+        <div>Body</div>
+      </SettingsContentLayout>,
+    );
+
+    expect(screen.getByTestId("settings-content-header")).toHaveClass("[scrollbar-gutter:stable_both-edges]");
+    expect(screen.getByTestId("settings-content-scroll-area")).toHaveClass(
+      "[&>[data-slot='scroll-area-viewport']]:[scrollbar-gutter:stable_both-edges]",
+    );
+  });
+
+  it("does not reserve scrollbar gutters without a capped stacked-left column", () => {
+    render(
+      <SettingsContentLayout title="General" titleLayout="stacked-left">
+        <div>Body</div>
+      </SettingsContentLayout>,
+    );
+
+    expect(screen.getByTestId("settings-content-header")).not.toHaveClass("[scrollbar-gutter:stable_both-edges]");
+    expect(screen.getByTestId("settings-content-scroll-area")).not.toHaveClass(
+      "[&>[data-slot='scroll-area-viewport']]:[scrollbar-gutter:stable_both-edges]",
+    );
+  });
+
   it("uses shell content and field-label tones in stacked-left mode", () => {
     render(
       <SettingsContentLayout title="General" subtitle="Tune reading behavior." titleLayout="stacked-left">
