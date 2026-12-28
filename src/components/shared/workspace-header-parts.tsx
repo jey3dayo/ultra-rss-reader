@@ -32,6 +32,9 @@ export type WorkspaceHeaderLayout = {
 };
 
 const MAC_OVERLAY_TITLE_OFFSET_PX = 24;
+// The header root adds px-4/sm:px-5, so these paddings keep the single-row
+// title's left edge at the 72px traffic-light reserve on both breakpoints.
+const MAC_OVERLAY_SINGLE_ROW_TITLE_OFFSET_CLASS_NAME = "pl-14 sm:pl-13";
 const layerPointerEventClassNames = LAYER_POINTER_EVENT_CLASS_NAMES;
 const workspaceHeaderStackingClassNames = WORKSPACE_HEADER_STACKING_CLASS_NAMES;
 
@@ -88,7 +91,10 @@ function WorkspaceHeaderActions({ actions, closeLabel, onClose }: WorkspaceHeade
   return (
     <div
       data-testid="workspace-header-actions"
-      className={cn("relative flex shrink-0 items-center gap-2", workspaceHeaderStackingClassNames.interactiveControl)}
+      className={cn(
+        "relative ml-auto flex shrink-0 items-center gap-2",
+        workspaceHeaderStackingClassNames.interactiveControl,
+      )}
     >
       {actions}
       <WorkspaceHeaderActionButton aria-label={closeLabel} onClick={onClose}>
@@ -383,9 +389,9 @@ export function WorkspaceHeaderSingleRow({
         className={cn(
           "relative flex min-w-[min(100%,9rem)] flex-1 items-baseline gap-x-2.5",
           workspaceHeaderStackingClassNames.passiveContent,
+          useDesktopOverlay && MAC_OVERLAY_SINGLE_ROW_TITLE_OFFSET_CLASS_NAME,
           useDesktopOverlay && layerPointerEventClassNames.inert,
         )}
-        style={useDesktopOverlay ? { paddingLeft: `${MAC_OVERLAY_TITLE_OFFSET_PX}px` } : undefined}
       >
         {hasBackAction ? (
           <WorkspaceHeaderBackButton
@@ -417,7 +423,11 @@ export function WorkspaceHeaderSingleRow({
               variant="subtitle"
               testId="workspace-header-subtitle-content"
               title={subtitle}
-              className="min-w-0 max-w-none flex-1 truncate @max-[24rem]/workspace-header:overflow-visible @max-[24rem]/workspace-header:whitespace-normal @max-[24rem]/workspace-header:wrap-anywhere"
+              className={cn(
+                "min-w-0 max-w-none flex-1 truncate @max-[24rem]/workspace-header:overflow-visible @max-[24rem]/workspace-header:whitespace-normal @max-[24rem]/workspace-header:wrap-anywhere",
+                // Hovering the clipped account name must reach its title tooltip.
+                useDesktopOverlay && layerPointerEventClassNames.interactive,
+              )}
             >
               {subtitle}
             </MotionText>

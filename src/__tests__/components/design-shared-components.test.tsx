@@ -448,6 +448,7 @@ describe("Design-themed shared components", () => {
     expect(body.children).toHaveLength(2);
     expect(body.children[0]).toBe(leading);
     expect(body.children[1]).toBe(actions);
+    expect(actions).toHaveClass("ml-auto");
     expect(screen.queryByTestId("workspace-header-top-row")).toBeNull();
     expect(screen.queryByTestId("workspace-header-navigation-row")).toBeNull();
     expect(within(titleGroup).getByRole("heading", { name: "購読一覧" })).toHaveClass("shrink-0");
@@ -466,7 +467,7 @@ describe("Design-themed shared components", () => {
     ).toEqual(["フィードを追加", "閉じる"]);
   });
 
-  it("keeps the mac drag surface and traffic-light offset in the single-row layout", () => {
+  it("keeps the single-row mac title clear of the 72px traffic-light reserve and exposes the clipped account tooltip", () => {
     setTauriRuntimePresent();
     usePlatformStore.setState({
       platform: {
@@ -497,19 +498,27 @@ describe("Design-themed shared components", () => {
 
     const dragRegion = screen.getByTestId("workspace-header-drag-region");
     const rowDragRegion = screen.getByTestId("workspace-header-top-row-drag-region");
+    const headerRoot = screen.getByTestId("workspace-header-body").parentElement;
     const leading = screen.getByTestId("workspace-header-leading");
     const actions = screen.getByTestId("workspace-header-actions");
     const closeButton = screen.getByRole("button", { name: "閉じる" });
+    const subtitle = screen.getByTestId("workspace-header-subtitle-content");
 
     expect(dragRegion).toHaveAttribute("data-tauri-drag-region");
     expect(dragRegion).toHaveStyle({ width: "72px" });
     expect(rowDragRegion).toHaveAttribute("data-tauri-drag-region");
-    expect(leading).toHaveStyle({ paddingLeft: "24px" });
+    // px-4 + pl-14 = 16 + 56 = 72px, and sm:px-5 + sm:pl-13 = 20 + 52 = 72px.
+    expect(headerRoot).toHaveClass("px-4", "sm:px-5");
+    expect(leading).toHaveClass("pl-14", "sm:pl-13");
+    expect(leading.style.paddingLeft).toBe("");
     expect(leading).toHaveClass(LAYER_POINTER_EVENT_CLASS_NAMES.inert);
     expect(actions).toHaveClass(WORKSPACE_HEADER_STACKING_CLASS_NAMES.interactiveControl);
     expect(rowDragRegion).not.toContainElement(closeButton);
     expect(rowDragRegion).not.toContainElement(screen.getByRole("button", { name: "フィードを追加" }));
     expect(closeButton).not.toHaveClass("pointer-events-none");
+    expect(subtitle).toHaveClass(LAYER_POINTER_EVENT_CLASS_NAMES.interactive);
+    expect(subtitle).toHaveAttribute("title", "FreshRss");
+    expect(subtitle).toHaveTextContent("FreshRss");
   });
 
   it("adds no mac chrome to the single-row layout on windows or browser", () => {
@@ -542,7 +551,8 @@ describe("Design-themed shared components", () => {
 
     expect(screen.queryByTestId("workspace-header-drag-region")).toBeNull();
     expect(screen.queryByTestId("workspace-header-top-row-drag-region")).toBeNull();
-    expect(screen.getByTestId("workspace-header-leading").style.paddingLeft).toBe("");
+    expect(screen.getByTestId("workspace-header-leading")).not.toHaveClass("pl-14", "sm:pl-13");
+    expect(screen.getByTestId("workspace-header-subtitle-content")).not.toHaveClass("pointer-events-auto");
 
     unmount();
     resetTauriRuntimeFlags();
@@ -559,7 +569,8 @@ describe("Design-themed shared components", () => {
 
     expect(screen.queryByTestId("workspace-header-drag-region")).toBeNull();
     expect(screen.queryByTestId("workspace-header-top-row-drag-region")).toBeNull();
-    expect(screen.getByTestId("workspace-header-leading").style.paddingLeft).toBe("");
+    expect(screen.getByTestId("workspace-header-leading")).not.toHaveClass("pl-14", "sm:pl-13");
+    expect(screen.getByTestId("workspace-header-subtitle-content")).not.toHaveClass("pointer-events-auto");
     expect(screen.getByTestId("workspace-header-body")).toHaveClass("flex-wrap");
   });
 });
