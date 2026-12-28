@@ -840,7 +840,7 @@ describe("FeedTreeView", () => {
     );
     expect(overlay.firstElementChild).toHaveAttribute("data-open");
     expect(overlay.firstElementChild).toHaveStyle({ transformOrigin: "top left" });
-    const overlayFaviconSlot = overlay.querySelector("img")?.parentElement;
+    const overlayFaviconSlot = overlay.querySelector("img")?.closest("span.size-5");
     expect(overlayFaviconSlot).toHaveClass("size-5");
     expect(overlayFaviconSlot).not.toHaveClass("h-5", "w-5");
   });

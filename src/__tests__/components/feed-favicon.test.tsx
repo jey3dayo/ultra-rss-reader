@@ -101,6 +101,20 @@ describe("FeedFavicon", () => {
     expect(fallback).toHaveClass("invisible");
   });
 
+  it("waits for the image to load again when returning to a previously loaded favicon source", () => {
+    const { container, rerender } = render(
+      <FeedFavicon title="Gamma" url="https://example.com/feed.xml" siteUrl="https://example.com" />,
+    );
+
+    fireEvent.load(container.querySelector("img") as HTMLImageElement);
+
+    rerender(<FeedFavicon title="Gamma" url="https://next.example.com/feed.xml" siteUrl="https://next.example.com" />);
+    rerender(<FeedFavicon title="Gamma" url="https://example.com/feed.xml" siteUrl="https://example.com" />);
+
+    expect(container.querySelector("img")).toHaveClass("opacity-0");
+    expect(screen.getByText("G")).not.toHaveClass("invisible");
+  });
+
   it("keeps the fallback glyph visible while retrying a failed favicon source", () => {
     const { container } = render(
       <FeedFavicon
