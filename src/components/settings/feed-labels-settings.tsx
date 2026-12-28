@@ -8,6 +8,7 @@ import {
 } from "@/components/settings/account-detail/feed-tag-sync-summary";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
+import { SETTINGS_DETAIL_MAX_WIDTH_CLASS } from "@/components/settings/shared/settings-surface";
 import { MOTION_DATA_ROUTE_DIRECTION_ATTRIBUTE, MOTION_SETTINGS_ROUTE_CLASS_NAME } from "@/constants/motion";
 import { FeedTagIcon, LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
@@ -38,6 +39,8 @@ export function FeedLabelsSettings() {
         title={t("labels.heading")}
         subtitle={t("labels.feed_tags_hint")}
         titleLayout="stacked-left"
+        maxWidthClassName={SETTINGS_DETAIL_MAX_WIDTH_CLASS}
+        alignTitleToCardContent
       >
         <p role="status" className="text-sm text-foreground-soft">
           {accounts.isPending ? tc("loading") : t(accounts.isError ? "labels.accounts_failed" : "labels.no_account")}

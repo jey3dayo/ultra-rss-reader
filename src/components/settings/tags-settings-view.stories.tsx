@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { fn } from "storybook/test";
 import { loadSettingsNamespace } from "@/components/storybook/settings-namespace-loader";
 import { TAG_COLOR_PRESETS } from "@/design-system";
+import { TagNameCreateForm } from "./tag-name-create-form";
 import { TagsSettingsView } from "./tags-settings-view";
 
 const actions: Pick<ComponentProps<typeof TagsSettingsView>, "onEdit" | "onDelete"> = { onEdit: fn(), onDelete: fn() };
@@ -48,7 +49,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="w-full max-w-[420px] bg-background p-4">
+      <div className="h-[640px] w-full max-w-[760px] bg-background p-4">
         <Story />
       </div>
     ),
@@ -70,5 +71,29 @@ export const TagsUnavailable: Story = {
   args: {
     ...Empty.args,
     loadFailureState: "Tags unavailable.",
+  },
+};
+
+export const WithCreateForm: Story = {
+  render: function TagsWithCreateFormPreview(args) {
+    const { t } = useTranslation("settings");
+    return (
+      <TagsSettingsView
+        {...args}
+        title={t("tags.heading")}
+        feedTagsHint={t("tags.feed_tags_hint")}
+        savedHeading={t("tags.saved")}
+        emptyState={t("tags.empty_state")}
+        createForm={
+          <TagNameCreateForm
+            label={t("tags.new_name")}
+            pending={false}
+            disabled={false}
+            validate={() => null}
+            onCreate={async () => undefined}
+          />
+        }
+      />
+    );
   },
 };

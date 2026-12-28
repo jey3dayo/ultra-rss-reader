@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { type RefObject, useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
@@ -90,7 +91,15 @@ export function FeedLabelAssignedSection({
         ) : (
           <FeedChecklist feeds={feeds} selected={selected} disabled={pending} onToggle={onToggle} />
         )}
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          data-testid="feed-label-assigned-footer"
+          className={cn("flex flex-wrap items-center justify-end gap-2 border-t pt-3", SETTINGS_DIVIDER_CLASS)}
+        >
+          {selected.size > 0 ? (
+            <span role="status" className="text-xs tabular-nums text-foreground-soft">
+              {t("labels.selected_count", { count: selected.size })}
+            </span>
+          ) : null}
           <SettingsLoadingActionButton
             type="button"
             size="compact"
@@ -101,11 +110,6 @@ export function FeedLabelAssignedSection({
           >
             {t("labels.remove_action")}
           </SettingsLoadingActionButton>
-          {selected.size > 0 ? (
-            <span role="status" className="text-xs tabular-nums text-foreground-soft">
-              {t("labels.selected_count", { count: selected.size })}
-            </span>
-          ) : null}
         </div>
         {error ? <SettingsErrorCard message={error} ariaLive="assertive" /> : null}
       </div>

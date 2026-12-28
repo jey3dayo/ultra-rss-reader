@@ -6,6 +6,7 @@ import { FeedLabelAddSection, FeedLabelAssignedSection } from "@/components/sett
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
+import { SETTINGS_DETAIL_MAX_WIDTH_CLASS } from "@/components/settings/shared/settings-surface";
 import { useChangeFeedTags } from "@/hooks/use-feed-tags";
 import { useFeeds } from "@/hooks/use-feeds";
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
@@ -135,22 +136,40 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
       title={tag.name}
       subtitle={t("labels.subscription_count", { count: tag.feed_ids.length })}
       titleLayout="stacked-left"
+      maxWidthClassName={SETTINGS_DETAIL_MAX_WIDTH_CLASS}
+      alignTitleToCardContent
       outerTestId="feed-label-subscriptions-root"
     >
       <div className="space-y-5">
-        <SettingsActionButton
-          type="button"
-          tone="subtle"
-          size="compact"
-          disabled={pending}
-          onClick={() => {
-            if (!pending) onBack();
-          }}
-          className="gap-0.5 bg-transparent px-2 shadow-none"
-        >
-          <ChevronLeft className="size-4" aria-hidden="true" />
-          {tc("back")}
-        </SettingsActionButton>
+        <div className="flex items-center justify-between gap-2">
+          <SettingsActionButton
+            type="button"
+            tone="subtle"
+            size="standalone"
+            disabled={pending}
+            onClick={() => {
+              if (!pending) onBack();
+            }}
+            className="gap-0.5 bg-transparent px-2 shadow-none"
+          >
+            <ChevronLeft className="size-4" aria-hidden="true" />
+            {tc("back")}
+          </SettingsActionButton>
+          {feeds !== undefined && !adding ? (
+            <SettingsActionButton
+              ref={addTriggerRef}
+              type="button"
+              size="standalone"
+              onClick={() => {
+                setAddError(null);
+                setAdding(true);
+              }}
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {t("labels.add_trigger")}
+            </SettingsActionButton>
+          ) : null}
+        </div>
 
         {feedsQuery.isError ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -205,20 +224,7 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
                 onAdd={() => void addSelected()}
                 onCancel={closeAddPanel}
               />
-            ) : (
-              <SettingsActionButton
-                ref={addTriggerRef}
-                type="button"
-                size="standalone"
-                onClick={() => {
-                  setAddError(null);
-                  setAdding(true);
-                }}
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                {t("labels.add_trigger")}
-              </SettingsActionButton>
-            )}
+            ) : null}
           </>
         ) : null}
       </div>

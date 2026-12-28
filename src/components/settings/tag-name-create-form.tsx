@@ -66,7 +66,7 @@ export function TagNameCreateForm({ label, pending, disabled, validate, onCreate
             setError(null);
           }}
         />
-        <Button type="submit" size="sm" disabled={disabled || pending}>
+        <Button type="submit" disabled={disabled || pending}>
           {tc(pending ? "adding" : "add")}
         </Button>
       </div>
