@@ -17,7 +17,7 @@ import {
   hasEncodedNewline,
   hasHttpUrlCredentials,
   isValidSupportedExternalUrl,
-  safariReadingListUrlSchema,
+  readingListUrlSchema,
   userNavigationUrlSchema,
 } from "./url";
 
@@ -134,5 +134,9 @@ export const openInBrowserArgs = s.object({
 });
 
 export const addToReadingListArgs = s.object({
-  url: safariReadingListUrlSchema,
+  url: readingListUrlSchema,
+});
+
+export const setRaindropTokenArgs = s.object({
+  token: v.pipe(v.string(), v.trim(), v.regex(/^[!-~]+$/, "Invalid Raindrop token")),
 });

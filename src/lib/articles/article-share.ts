@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { SHARE_COMMAND_TEXT_MAX_CHARS } from "@/api/schemas/commands";
-import { type ArticleDto, openExternalUrl } from "@/api/tauri-commands";
+import { type ArticleDto, openExternalUrl, saveToRaindrop } from "@/api/tauri-commands";
 import { normalizeArticleExternalBrowserUrl } from "@/lib/articles/article-actions";
 
 const MAILTO_FALLBACK_SUBJECT = "Untitled article";
@@ -70,5 +70,22 @@ export async function openArticleEmailShare(article: ArticleDto): Promise<void> 
   const result = await openExternalUrl(Result.unwrap(mailtoResult));
   if (Result.isFailure(result)) {
     throw Result.unwrapError(result);
+  }
+}
+
+const pendingRaindropLinks = new Set<string>();
+
+export async function saveArticleToRaindrop(url: string) {
+  if (pendingRaindropLinks.has(url)) return;
+  pendingRaindropLinks.add(url);
+  try {
+    const result = await saveToRaindrop(url);
+    if (Result.isFailure(result)) {
+      const { kind } = Result.unwrapError(result);
+      return kind === "auth" || kind === "keychain" || kind === "rate_limited" ? kind : "failed";
+    }
+    return Result.unwrap(result) ? "saved" : "missing";
+  } finally {
+    pendingRaindropLinks.delete(url);
   }
 }

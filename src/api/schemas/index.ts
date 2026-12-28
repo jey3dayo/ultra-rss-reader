@@ -130,6 +130,7 @@ export {
   setLocalAccountSyncSettingsArgs,
   setMuteAutoMarkReadArgs,
   setPreferenceArgs,
+  setRaindropTokenArgs,
   startupSyncArgs,
   syncAccountArgs,
   syncFeedArgs,

@@ -109,7 +109,7 @@ export const userProvidedFeedUrlSchema = v.pipe(
   urlCheck("embedded_credentials_url", (url) => !hasHttpUrlCredentials(url), EMBEDDED_CREDENTIALS_URL_MESSAGE),
 );
 
-export const safariReadingListUrlSchema = v.pipe(
+export const readingListUrlSchema = v.pipe(
   userNavigationUrlSchema,
   v.check(
     (url) => textEncoder.encode(url).length <= READING_LIST_URL_MAX_BYTES,

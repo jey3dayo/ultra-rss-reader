@@ -168,6 +168,16 @@
   "open_in_external_browser": "外部ブラウザで開く",
   "open_original_in_external_browser": "元のページを外部ブラウザで開く",
   "share": "共有",
+  "raindrop": {
+    "save": "Raindrop に保存",
+    "saved": "Raindrop に保存しました",
+    "missing": "「アクションと共有」で Test token を設定してから、もう一度保存してください。",
+    "auth": "Raindrop の認証に失敗しました。「アクションと共有」でトークンを置き換えてください。",
+    "keychain": "Raindrop のトークンを読み取れません。OS の認証情報ストアへのアクセス権を確認してください。",
+    "rate_limited": "Raindrop のリクエスト上限に達しました。しばらくしてから再試行してください。",
+    "failed": "Raindrop にリンクを保存できませんでした。",
+    "settings": "設定を開く"
+  },
   "share_via_email": "メールで共有",
   "added_to_reading_list": "リーディングリストに追加しました",
   "add_to_reading_list": "リーディングリストに追加",

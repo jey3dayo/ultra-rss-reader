@@ -271,6 +271,22 @@
     "open_in_external_browser": "外部ブラウザで開く",
     "copy_link": "リンクをコピー"
   },
+  "raindrop": {
+    "heading": "Raindrop.io",
+    "token": "Test token",
+    "saved": "トークン保存済み",
+    "unset": "未設定",
+    "note": "Raindrop.io でアプリを作成し、Test token を貼り付けてください。トークンは OS の認証情報ストアに保存されます。Windows ではシステムの設定により端末間で同期されることがあります。共有すると記事の URL が「未分類」に追加されます。",
+    "link": "トークンを取得",
+    "replace": "置き換える",
+    "remove": "トークンを削除",
+    "confirm": "OS の認証情報ストアから Raindrop のトークンを削除しますか？ 保存した記事は Raindrop に残ります。",
+    "unavailable": "Raindrop はデスクトップアプリで利用できます。",
+    "storage_error": "OS の認証情報ストアにアクセスできません。アクセス権を確認して再試行してください。",
+    "invalid": "空白を含まない有効な Test token を入力してください。",
+    "link_error": "Raindrop.io の設定を開けませんでした。",
+    "retry": "再試行"
+  },
   "local_mcp": {
     "checking": "設定を確認中…",
     "pick_account": "アカウントを選択",

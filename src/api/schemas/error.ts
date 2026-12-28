@@ -50,6 +50,7 @@ const appErrorKindSchema = v.fallback(
       "clipboard_write_failed",
       "invalid_reading_list_url",
       "reading_list_command_failed",
+      "rate_limited",
       "invalid_feed_tag_transfer_target",
       "invalid_feed_tag_file_extension",
       "feed_tag_sync_limit",

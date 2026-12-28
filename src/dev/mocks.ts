@@ -33,6 +33,10 @@ import i18n from "@/lib/i18n";
 import type { RuntimeSchema } from "@/schemas/parse";
 
 export const DEV_MOCK_PLATFORM_INFO = DEFAULT_PLATFORM_INFO;
+const desktopOnlyRaindrop = (): AppError => ({
+  type: "UserVisible",
+  message: "Raindrop requires the desktop app.",
+});
 const desktopOnlyTagFiles = (): AppError => ({
   type: "UserVisible",
   message: i18n.t("reader:feed_tags.desktop_only"),
@@ -515,6 +519,15 @@ export function setupDevMocks(
         const { url } = parseBrowserMockArgs("add_to_reading_list", rawIpcPayload);
         return runtimeMockCommands.addMockUrlToReadingList(url);
       }
+      case "has_raindrop_token":
+      case "remove_raindrop_token":
+        throw desktopOnlyRaindrop();
+      case "set_raindrop_token":
+        parseBrowserMockArgs("set_raindrop_token", rawIpcPayload);
+        throw desktopOnlyRaindrop();
+      case "save_to_raindrop":
+        parseBrowserMockArgs("save_to_raindrop", rawIpcPayload);
+        throw desktopOnlyRaindrop();
       case "get_database_info":
         return runtimeMockCommands.getMockDatabaseInfo();
       case "vacuum_database":

@@ -91,6 +91,7 @@ import {
   openInBrowserArgs,
   revealExportedOpmlArgs,
   setPreferenceArgs,
+  setRaindropTokenArgs,
 } from "./integration";
 import {
   exportLocalAccountSyncOperationsArgs,
@@ -198,6 +199,8 @@ export const commandArgsSchemas = {
   set_preference: setPreferenceArgs,
   copy_to_clipboard: copyToClipboardArgs,
   add_to_reading_list: addToReadingListArgs,
+  save_to_raindrop: addToReadingListArgs,
+  set_raindrop_token: setRaindropTokenArgs,
   configure_feed_tag_sync: configureFeedTagSyncArgs,
   get_feed_tag_sync: getFeedTagSyncArgs,
   get_local_mcp_access: getFeedTagSyncArgs,

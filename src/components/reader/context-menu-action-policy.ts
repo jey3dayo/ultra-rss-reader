@@ -14,6 +14,7 @@ export const CONTEXT_MENU_ACTION_IDS = {
   articleOpenBrowser: "article-open-browser",
   articleOpenFeedSite: "article-open-feed-site",
   articleSourceFeedEdit: "article-source-feed-edit",
+  articleSaveToRaindrop: "article-save-to-raindrop",
   articleShareEmail: "article-share-email",
   articleToggleRead: "article-toggle-read",
   articleToggleStar: "article-toggle-star",

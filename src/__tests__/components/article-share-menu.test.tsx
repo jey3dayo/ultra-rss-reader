@@ -5,11 +5,13 @@ import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SHARE_COMMAND_TEXT_MAX_CHARS } from "@/api/schemas/commands";
 import type { ArticleDto } from "@/api/tauri-commands";
+import * as commands from "@/api/tauri-commands";
 import { ArticleShareMenu } from "@/components/reader/article-share-menu";
 import { APP_EVENTS } from "@/constants/events";
 import { TooltipProvider } from "@/design-system";
 import i18n from "@/lib/i18n";
 import { createSchemaParseAppError } from "@/lib/ui-errors";
+import * as chrome from "@/lib/window/window-chrome";
 
 const { addArticleToReadingListMock, copyArticleLinkMock, openExternalUrlMock, openInBrowserMock } = vi.hoisted(() => ({
   addArticleToReadingListMock: vi.fn(),
@@ -85,6 +87,28 @@ function truncateGraphemesForExpectation(value: string, maxGraphemes: number) {
 }
 
 describe("ArticleShareMenu", () => {
+  it("sends only the URL on demand and offers settings for a missing token", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(chrome, "hasTauriRuntime").mockReturnValue(true);
+    const save = vi.spyOn(commands, "saveToRaindrop").mockResolvedValue(Result.succeed(false));
+    const showToast = vi.fn();
+    renderShareMenu({ showToast });
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    const item = await screen.findByRole("menuitem", { name: i18n.t("reader:raindrop.save") });
+    expect(save).not.toHaveBeenCalled();
+    await user.click(item);
+    expect(save).toHaveBeenCalledWith(article.url);
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: i18n.t("reader:raindrop.missing"),
+          persistent: true,
+          actions: [expect.objectContaining({ label: i18n.t("reader:raindrop.settings") })],
+        }),
+      ),
+    );
+  });
+
   beforeEach(() => {
     addArticleToReadingListMock.mockReset();
     copyArticleLinkMock.mockReset();

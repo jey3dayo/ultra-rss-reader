@@ -1,11 +1,47 @@
-import { render, screen } from "@testing-library/react";
+import { Result } from "@praha/byethrow";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as commands from "@/api/tauri-commands";
 import { ActionsSettings } from "@/components/settings/actions-settings";
 import i18n from "@/lib/i18n";
+import * as chrome from "@/lib/window/window-chrome";
 import { usePreferencesStore } from "@/stores/preferences-store";
+import { useUiStore } from "@/stores/ui-store";
 
 describe("ActionsSettings", () => {
+  it("keeps the token masked, clears it after save, and confirms removal", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(chrome, "hasTauriRuntime").mockReturnValue(true);
+    vi.spyOn(commands, "hasRaindropToken").mockResolvedValue(Result.succeed(false));
+    const save = vi.spyOn(commands, "setRaindropToken").mockResolvedValue(Result.succeed(null));
+    const remove = vi.spyOn(commands, "removeRaindropToken").mockResolvedValue(Result.succeed(null));
+    render(<ActionsSettings />);
+    const input = await screen.findByLabelText("Test token");
+    expect(input).toHaveAttribute("type", "password");
+    await user.type(input, "dummy-token");
+    await user.click(screen.getByRole("button", { name: "Save: Test token" }));
+    expect(save).toHaveBeenCalledWith("dummy-token");
+    expect(input).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Replace: Test token" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Remove token" }));
+    expect(remove).not.toHaveBeenCalled();
+    await act(async () => {
+      await useUiStore.getState().confirmDialog.onConfirm?.();
+    });
+    expect(remove).toHaveBeenCalledOnce();
+    expect(screen.getByText("No token saved")).toBeVisible();
+    useUiStore.getState().closeConfirm();
+  });
+
+  it("does not access the keyring in browser preview", () => {
+    vi.spyOn(chrome, "hasTauriRuntime").mockReturnValue(false);
+    const read = vi.spyOn(commands, "hasRaindropToken");
+    render(<ActionsSettings />);
+    expect(screen.getByText("Raindrop is available in the desktop app.")).toBeVisible();
+    expect(read).not.toHaveBeenCalled();
+  });
+
   beforeEach(async () => {
     await i18n.changeLanguage("en");
     usePreferencesStore.setState({ prefs: {}, loaded: true });

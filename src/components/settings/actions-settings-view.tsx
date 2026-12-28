@@ -10,6 +10,7 @@ import {
 } from "@/components/settings/shared/settings-surface";
 import { MOTION_CONTENT_SWAP_CLASS_NAME, MOTION_DATA_PHASE_ATTRIBUTE, MOTION_PHASE_ENTERING } from "@/constants/motion";
 import { GradientSwitch, LabeledControlRow } from "@/design-system";
+import { RaindropSettings } from "./raindrop-settings";
 
 type ActionsSettingsActionRow = Omit<ActionsSettingsServiceViewModel, "id"> & {
   // The view only uses `id` as a list key, so it stays a plain string here;
@@ -54,6 +55,7 @@ export function ActionsSettingsView({ title, heading, toggleLabel, services }: A
           </LabeledControlRow>
         ))}
       </SettingsSection>
+      <RaindropSettings />
     </SettingsContentLayout>
   );
 }

@@ -1,5 +1,4 @@
 use crate::commands::dto::{AppError, AppErrorKind};
-#[cfg(any(target_os = "macos", test))]
 use crate::domain::url_policy::validate_user_navigation_url;
 
 #[cfg(any(target_os = "macos", test))]
@@ -10,11 +9,9 @@ const READING_LIST_COMMAND_ERROR: &str = "Failed to add to Reading List. Try aga
 const CLIPBOARD_TEXT_ERROR: &str = "Invalid clipboard text";
 pub(crate) const CLIPBOARD_TEXT_MAX_CHARS: usize = 2048;
 pub(crate) const CLIPBOARD_TEXT_MAX_BYTES: usize = CLIPBOARD_TEXT_MAX_CHARS * 4;
-#[cfg(any(target_os = "macos", test))]
 pub(crate) const READING_LIST_URL_MAX_BYTES: usize = 16 * 1024;
 
-#[cfg(any(target_os = "macos", test))]
-fn normalize_reading_list_url(url: &str) -> Option<&str> {
+pub(super) fn normalize_reading_list_url(url: &str) -> Option<&str> {
     let trimmed = url.trim();
     let lower = trimmed.to_lowercase();
     if trimmed.len() > READING_LIST_URL_MAX_BYTES

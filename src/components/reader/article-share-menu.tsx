@@ -1,11 +1,14 @@
-import { BookmarkPlus, Copy, ExternalLink, FileText, Link, Mail, Share } from "lucide-react";
+import { BookmarkPlus, Cloud, Copy, ExternalLink, FileText, Link, Mail, Share } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { ArticleDto } from "@/api/tauri-commands";
 import { IconToolbarMenuTrigger } from "@/design-system";
 import { Menu } from "@/design-system/menu";
 import { toArticleActionError } from "@/lib/articles/article-actions";
-import { openArticleEmailShare } from "@/lib/articles/article-share";
+import { openArticleEmailShare, saveArticleToRaindrop } from "@/lib/articles/article-share";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import type { ToastData } from "@/lib/ui/toast.types";
+import { hasTauriRuntime } from "@/lib/window/window-chrome";
+import { useUiStore } from "@/stores/ui-store";
 import { addArticleToReadingList, copyArticleLink } from "./article-browser-actions";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
@@ -68,6 +71,25 @@ export function ArticleShareMenu({
   showToast,
   labels,
 }: ArticleShareMenuProps) {
+  const { t } = useTranslation("reader");
+  const saveLink = async () => {
+    if (!article?.url) return;
+    const outcome = await saveArticleToRaindrop(article.url);
+    if (!outcome) return;
+    if (outcome === "saved") {
+      showToast(t("raindrop.saved"));
+      return;
+    }
+    showToast({
+      message: t(`raindrop.${outcome}`),
+      severity: "error",
+      persistent: true,
+      actions:
+        outcome === "missing" || outcome === "auth"
+          ? [{ label: t("raindrop.settings"), onClick: () => useUiStore.getState().openSettings("actions") }]
+          : undefined,
+    });
+  };
   return (
     <Menu.Root>
       <IconToolbarMenuTrigger
@@ -137,6 +159,19 @@ export function ArticleShareMenu({
                 {labels.addToReadingList}
               </Menu.Item>
             ) : null}
+            {hasTauriRuntime() && (
+              <Menu.Item
+                data-action-id={CONTEXT_MENU_ACTION_IDS.articleSaveToRaindrop}
+                className={contextMenuStyles.item}
+                onClick={createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.articleSaveToRaindrop, saveLink, {
+                  showToast,
+                  getToastMessage: () => t("raindrop.failed"),
+                })}
+              >
+                <Cloud className="mr-2 size-4" />
+                {t("raindrop.save")}
+              </Menu.Item>
+            )}
             <Menu.Separator className={contextMenuStyles.separator} />
             <Menu.Item
               data-action-id={CONTEXT_MENU_ACTION_IDS.articleShareEmail}

@@ -271,6 +271,22 @@
     "open_in_external_browser": "Open in external browser",
     "copy_link": "Copy link"
   },
+  "raindrop": {
+    "heading": "Raindrop.io",
+    "token": "Test token",
+    "saved": "Token saved",
+    "unset": "No token saved",
+    "note": "Create an app in Raindrop.io and copy its Test token. The token is stored in the system keyring. Windows may sync it across devices according to system policy. Sharing sends the article URL to Unsorted.",
+    "link": "Get a token",
+    "replace": "Replace",
+    "remove": "Remove token",
+    "confirm": "Remove the Raindrop token from the system keyring? Your bookmarks will stay in Raindrop.",
+    "unavailable": "Raindrop is available in the desktop app.",
+    "storage_error": "Could not access the system keyring. Check access and try again.",
+    "invalid": "Enter a valid Test token without spaces.",
+    "link_error": "Could not open Raindrop.io settings.",
+    "retry": "Retry"
+  },
   "local_mcp": {
     "checking": "Checking settings…",
     "pick_account": "Choose an account",

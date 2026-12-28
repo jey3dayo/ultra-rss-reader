@@ -26,6 +26,7 @@ pub(crate) mod local_mcp_pairing;
 mod lookup_mode;
 mod macos_security_cli;
 mod native_status;
+pub(crate) mod raindrop;
 mod redaction;
 pub(crate) mod secret_backend;
 #[cfg(any(target_os = "macos", test))]
