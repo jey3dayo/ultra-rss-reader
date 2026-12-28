@@ -15,6 +15,10 @@ export function canonicalFeedTagIds(ids: readonly string[]) {
   return Array.from(new Set(ids)).sort();
 }
 
+export function standaloneFeedTagId(selection: ReaderQuerySelection) {
+  return selection.type === "all" && selection.feedTagIds?.length === 1 ? selection.feedTagIds[0] : null;
+}
+
 export function hasFeedTagFilter(selection: ReaderQuerySelection) {
   return (selection.type === "all" || selection.type === "folder") && Boolean(selection.feedTagIds?.length);
 }

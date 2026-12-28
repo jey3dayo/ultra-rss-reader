@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { type RefObject, useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
@@ -5,11 +6,7 @@ import { SettingsLoadingActionButton } from "@/components/settings/settings-load
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import {
-  SETTINGS_DIVIDER_CLASS,
-  SETTINGS_LIST_ROW_CLASS,
-  SETTINGS_SECTION_PADDING_CLASS,
-} from "@/components/settings/shared/settings-surface";
+import { SETTINGS_DIVIDER_CLASS, SETTINGS_LIST_ROW_CLASS } from "@/components/settings/shared/settings-surface";
 import { Checkbox, Input } from "@/design-system";
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
 
@@ -82,7 +79,6 @@ export function FeedLabelAssignedSection({
       heading={t("labels.assigned_heading")}
       headingAccessory={<span className="text-xs tabular-nums text-foreground-muted">{feeds.length}</span>}
       surface="flat"
-      className={SETTINGS_SECTION_PADDING_CLASS}
     >
       <div className="space-y-3">
         {feeds.length === 0 ? (
@@ -90,7 +86,15 @@ export function FeedLabelAssignedSection({
         ) : (
           <FeedChecklist feeds={feeds} selected={selected} disabled={pending} onToggle={onToggle} />
         )}
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          data-testid="feed-label-assigned-footer"
+          className={cn("flex flex-wrap items-center justify-end gap-2 border-t pt-3", SETTINGS_DIVIDER_CLASS)}
+        >
+          {selected.size > 0 ? (
+            <span role="status" className="text-xs tabular-nums text-foreground-soft">
+              {t("labels.selected_count", { count: selected.size })}
+            </span>
+          ) : null}
           <SettingsLoadingActionButton
             type="button"
             size="compact"
@@ -101,11 +105,6 @@ export function FeedLabelAssignedSection({
           >
             {t("labels.remove_action")}
           </SettingsLoadingActionButton>
-          {selected.size > 0 ? (
-            <span role="status" className="text-xs tabular-nums text-foreground-soft">
-              {t("labels.selected_count", { count: selected.size })}
-            </span>
-          ) : null}
         </div>
         {error ? <SettingsErrorCard message={error} ariaLive="assertive" /> : null}
       </div>
@@ -149,7 +148,6 @@ export function FeedLabelAddSection({
       heading={t("labels.add_trigger")}
       headingAccessory={<span className="text-xs tabular-nums text-foreground-muted">{availableCount}</span>}
       surface="flat"
-      className={SETTINGS_SECTION_PADDING_CLASS}
     >
       <div className="space-y-3">
         <Input

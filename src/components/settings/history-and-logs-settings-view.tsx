@@ -55,8 +55,14 @@ export function HistoryAndLogsSettingsView({
   logDirectorySection,
 }: HistoryAndLogsSettingsViewProps) {
   return (
-    <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="history-and-logs-settings-root">
-      <div className="grid max-w-[760px] gap-3.5">
+    <SettingsContentLayout
+      title={title}
+      titleLayout="stacked-left"
+      maxWidthClassName="max-w-[760px]"
+      alignTitleToCardContent="compact"
+      outerTestId="history-and-logs-settings-root"
+    >
+      <div className="grid gap-3.5">
         <SettingsSection heading={failuresHeading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
           <p className="mb-3 text-sm leading-[1.5] text-foreground-soft">{description}</p>
           {status === "loading" ? (

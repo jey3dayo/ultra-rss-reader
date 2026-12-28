@@ -5,7 +5,9 @@ import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "@/components/r
 import { useArticleListData } from "@/components/reader/hooks/article-list/use-article-list-data";
 import { useArticleListPresentation } from "@/components/reader/hooks/article-list/use-article-list-presentation";
 import { useArticleListRuntime } from "@/components/reader/hooks/article-list/use-article-list-runtime";
+import { useFeedTaggedUnreadCount } from "@/hooks/use-feed-tags";
 import { openReaderDialog } from "@/lib/reader/open-reader-dialog";
+import { standaloneFeedTagId } from "@/lib/reader/reader-query";
 import { useUiStore } from "@/stores/ui-store";
 import type { UseArticleListViewPropsResult } from "./article-list-controller.types";
 
@@ -86,6 +88,14 @@ export function useArticleListController(): UseArticleListViewPropsResult {
   });
   const { feeds, isLoadingArticles, isArticlesError, articlesError, fetchNextPage, hasNextPage, isFetchingNextPage } =
     source;
+  const tagId = standaloneFeedTagId(selection);
+  const { feedTags, feedTagsUnavailable } = source.searchScopeMetadata;
+  const tagScope = source.sourcePlan.feedTagScope;
+  const selectedTag =
+    tagId && !feedTagsUnavailable && tagScope?.kind === "account"
+      ? feedTags?.find((tag) => tag.account_id === selectedAccountId && tag.id === tagId)
+      : undefined;
+  const tagUnread = useFeedTaggedUnreadCount(selectedTag?.feed_ids.length ? tagScope : undefined);
   const onManageSelectedFeed =
     selectedAccountId !== null && selectedFeed
       ? createMenuActionHandler(
@@ -111,6 +121,10 @@ export function useArticleListController(): UseArticleListViewPropsResult {
       groupBy,
       feedNameMap,
       selectedFeed,
+      feedTagRead:
+        selectedTag && tagUnread.data && !tagUnread.isError
+          ? { accountId: selectedTag.account_id, tagId: selectedTag.id, count: tagUnread.data }
+          : undefined,
       effectiveViewMode,
       fetchNextPage: searchScopeControls.broadened ? undefined : fetchNextPage,
       hasNextPage: !searchScopeControls.broadened && hasNextPage,

@@ -105,6 +105,7 @@ export function useArticleListPresentation({
   });
 
   const headerController = useArticleListHeaderController({
+    feedTagRead: source.feedTagRead,
     selection,
     feeds,
     feedId,

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
+import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
 import { SyncFolderLocation } from "@/components/settings/shared/sync-folder-location";
 import { SyncStatusSummary } from "@/components/settings/shared/sync-status-summary";
 import {
@@ -31,6 +32,7 @@ function LocalSyncSectionFrame({ children }: { children: ReactNode }) {
         />
       }
       surface="flat"
+      className={SETTINGS_SECTION_PADDING_CLASS}
     >
       <div className="min-w-0 space-y-4">
         <p className="text-sm leading-[1.5] text-foreground-soft">{t("sync.local_description")}</p>

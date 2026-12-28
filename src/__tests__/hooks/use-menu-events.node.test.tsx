@@ -344,6 +344,13 @@ describe("useMenuEvents rejection feedback", () => {
     expect(useUiStore.getState().toastMessage).toBeNull();
   });
 
+  it("routes a standalone feed tag to the article list for native mark-all-read", async () => {
+    const dispatch = await mountMenuHandler();
+    useUiStore.setState({ selectedAccountId: "acc-1", selection: { type: "all", feedTagIds: ["work"] } });
+    dispatch("mark-all-read");
+    expect(executeActionMock).toHaveBeenCalledWith("mark-all-read");
+  });
+
   it("blocks a native bulk command while the selected folder is tag-filtered", async () => {
     const dispatch = await mountMenuHandler();
     useUiStore.setState({

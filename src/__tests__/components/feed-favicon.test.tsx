@@ -84,6 +84,55 @@ describe("FeedFavicon", () => {
     expect(screen.getByText("G")).toHaveClass("h-5", "w-5");
   });
 
+  it("shows the fallback glyph until the favicon image has loaded", () => {
+    const { container } = render(
+      <FeedFavicon title="Gamma" url="https://example.com/feed.xml" siteUrl="https://example.com" />,
+    );
+
+    const image = container.querySelector("img") as HTMLImageElement;
+    const fallback = screen.getByText("G");
+
+    expect(image).toHaveClass("opacity-0");
+    expect(fallback).not.toHaveClass("invisible");
+
+    fireEvent.load(image);
+
+    expect(image).not.toHaveClass("opacity-0");
+    expect(fallback).toHaveClass("invisible");
+  });
+
+  it("waits for the image to load again when returning to a previously loaded favicon source", () => {
+    const { container, rerender } = render(
+      <FeedFavicon title="Gamma" url="https://example.com/feed.xml" siteUrl="https://example.com" />,
+    );
+
+    fireEvent.load(container.querySelector("img") as HTMLImageElement);
+
+    rerender(<FeedFavicon title="Gamma" url="https://next.example.com/feed.xml" siteUrl="https://next.example.com" />);
+    rerender(<FeedFavicon title="Gamma" url="https://example.com/feed.xml" siteUrl="https://example.com" />);
+
+    expect(container.querySelector("img")).toHaveClass("opacity-0");
+    expect(screen.getByText("G")).not.toHaveClass("invisible");
+  });
+
+  it("keeps the fallback glyph visible while retrying a failed favicon source", () => {
+    const { container } = render(
+      <FeedFavicon
+        title="Gamma"
+        url="https://example.com/feed.xml"
+        siteUrl="https://example.com"
+        iconUrl="https://freshrss.example.net/favicons/gamma.ico"
+      />,
+    );
+
+    fireEvent.error(container.querySelector("img") as HTMLImageElement);
+
+    const retryImage = container.querySelector("img");
+    expect(retryImage).toHaveAttribute("src", "https://www.google.com/s2/favicons?domain=example.com&sz=32");
+    expect(retryImage).toHaveClass("opacity-0");
+    expect(screen.getByText("G")).not.toHaveClass("invisible");
+  });
+
   it("does not retry a broken favicon source after repeated image errors", () => {
     const { container } = render(
       <FeedFavicon title="Gamma" url="https://example.com/feed.xml" siteUrl="https://example.com" />,

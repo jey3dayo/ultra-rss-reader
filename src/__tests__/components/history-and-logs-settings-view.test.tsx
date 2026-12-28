@@ -9,6 +9,7 @@ import {
   type HistoryAndLogsEntryViewModel,
   HistoryAndLogsSettingsView,
 } from "@/components/settings/history-and-logs-settings-view";
+import { SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS } from "@/components/settings/shared/settings-surface";
 import i18n from "@/lib/i18n";
 
 vi.mock("@/hooks/use-notification-history", () => ({
@@ -117,6 +118,11 @@ describe("HistoryAndLogsSettingsView", () => {
 
     expect(screen.getByRole("heading", { name: "Warning and error records" })).toBeInTheDocument();
     expect(screen.getByTestId("log-directory-section")).toBeInTheDocument();
+    const header = screen.getByTestId("settings-content-header");
+    expect(header.firstElementChild).toHaveClass("max-w-[760px]");
+    expect(header.firstElementChild).toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+    expect(screen.getByTestId("log-directory-section").parentElement).toHaveClass("grid", "gap-3.5");
+    expect(screen.getByTestId("log-directory-section").parentElement).not.toHaveClass("max-w-[760px]");
   });
 });
 

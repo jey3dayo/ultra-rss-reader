@@ -17,6 +17,7 @@ import { SettingsLoadingActionButton } from "@/components/settings/settings-load
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
+import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
 import { FOCUSABLE_HEADING_CLASS_NAME, PHRASE_AWARE_TEXT_CLASS_NAME } from "@/constants";
 import {
   ConfirmDialogView,
@@ -97,9 +98,11 @@ export function SyncSettings({ focusCredentialStorage = false, onCredentialStora
       title={t("sync.heading")}
       subtitle={t("sync.subtitle")}
       titleLayout="stacked-left"
+      maxWidthClassName="max-w-[820px]"
+      alignTitleToCardContent="compact"
       outerTestId="sync-settings-root"
     >
-      <div className="grid max-w-[820px] gap-4">
+      <div className="grid gap-4">
         <FolderSyncSection />
         <LocalAccountSyncSection />
         <BackupAndTransferSection controller={controller} profile={profile} />
@@ -127,6 +130,7 @@ function FolderSyncSection() {
         />
       }
       surface="flat"
+      className={SETTINGS_SECTION_PADDING_CLASS}
     >
       <FolderSyncAccountSettings />
       <div className="mt-4 border-t border-border pt-4">
@@ -225,7 +229,7 @@ function BackupAndTransferSection({
   const focusOpmlAccountId = firstRunIntent?.phase === "focus-opml" ? firstRunIntent.accountId : null;
 
   return (
-    <SettingsSection heading={t("data.safety")} surface="flat">
+    <SettingsSection heading={t("data.safety")} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
       <LabeledControlRow
         label={t("data.backup_target_database")}
         description={t("data.backup_row_description")}
@@ -598,7 +602,7 @@ function OtherSettingsSection({
   const logActionLabel = openingLogDir ? t("history_and_logs.opening_log_dir") : t("history_and_logs.open_log_dir");
 
   return (
-    <SettingsSection heading={t("data.other")} surface="flat">
+    <SettingsSection heading={t("data.other")} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
       <div ref={credentialStorageRef}>
         <CredentialStorageRow credentialStorage={credentialStorage} />
       </div>

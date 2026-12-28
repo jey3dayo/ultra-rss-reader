@@ -73,6 +73,52 @@ function resolveFallbackLabel(title: string): string {
   return firstGrapheme?.toLocaleUpperCase() || "?";
 }
 
+type FaviconContentProps = {
+  src: string | null;
+  fallbackLabel: string;
+  sizeClassName: FaviconSizeClassNames;
+  grayscale: boolean;
+  onError: () => void;
+};
+
+function FaviconContent({ src, fallbackLabel, sizeClassName, grayscale, onError }: FaviconContentProps) {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded bg-surface-1/72 font-bold text-foreground-soft",
+          sizeClassName.fallback,
+          loaded && src !== null && "invisible",
+        )}
+      >
+        {fallbackLabel}
+      </span>
+      {src !== null ? (
+        <img
+          src={src}
+          alt=""
+          className={cn(
+            sizeClassName.image,
+            "absolute inset-0 shrink-0 rounded",
+            grayscale && "grayscale",
+            !loaded && "opacity-0",
+          )}
+          width={sizeClassName.pixels}
+          height={sizeClassName.pixels}
+          referrerPolicy="no-referrer"
+          onLoad={() => {
+            setLoaded(true);
+          }}
+          onError={onError}
+        />
+      ) : null}
+    </>
+  );
+}
+
 export function FeedFavicon({ title, url, siteUrl, iconUrl, grayscale = false, size = "sm" }: FeedFaviconProps) {
   const [attemptState, setAttemptState] = useState<FaviconAttemptState | null>(null);
   const resolvedHost = resolveExternalFaviconHost(siteUrl, url);
@@ -89,31 +135,18 @@ export function FeedFavicon({ title, url, siteUrl, iconUrl, grayscale = false, s
   const failedCount = attemptState?.key === candidateKey ? attemptState.failedCount : 0;
   const currentSrc = candidates[failedCount] ?? null;
 
-  if (currentSrc === null) {
-    return (
-      <span
-        aria-hidden="true"
-        className={cn(
-          "flex shrink-0 items-center justify-center rounded bg-surface-1/72 font-bold text-foreground-soft",
-          sizeClassName.fallback,
-        )}
-      >
-        {fallbackLabel}
-      </span>
-    );
-  }
-
   return (
-    <img
-      src={currentSrc}
-      alt=""
-      className={cn(sizeClassName.image, "shrink-0 rounded", grayscale && "grayscale")}
-      width={sizeClassName.pixels}
-      height={sizeClassName.pixels}
-      referrerPolicy="no-referrer"
-      onError={() => {
-        setAttemptState({ key: candidateKey, failedCount: failedCount + 1 });
-      }}
-    />
+    <span className="relative inline-flex shrink-0 items-center justify-center">
+      <FaviconContent
+        key={`${candidateKey}|${failedCount}`}
+        src={currentSrc}
+        fallbackLabel={fallbackLabel}
+        sizeClassName={sizeClassName}
+        grayscale={grayscale}
+        onError={() => {
+          setAttemptState({ key: candidateKey, failedCount: failedCount + 1 });
+        }}
+      />
+    </span>
   );
 }

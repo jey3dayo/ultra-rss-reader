@@ -17,5 +17,6 @@ export const contextMenuStyles = {
   item: "flex min-h-8 w-full cursor-default items-center rounded-md px-3 py-1.5 outline-none data-disabled:pointer-events-none data-disabled:text-foreground-soft data-highlighted:bg-surface-1/88 data-highlighted:text-foreground touch:min-h-11 [&_svg]:text-foreground-soft",
   destructiveItem:
     "flex min-h-8 w-full cursor-default items-center rounded-md px-3 py-1.5 text-state-danger-foreground outline-none data-disabled:pointer-events-none data-disabled:opacity-60 data-highlighted:bg-state-danger-surface touch:min-h-11",
+  groupLabel: "truncate px-3 pt-2 pb-1 text-xs font-medium text-foreground-soft",
   separator: "my-1 h-px bg-border",
 };

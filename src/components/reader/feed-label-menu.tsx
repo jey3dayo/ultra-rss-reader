@@ -1,13 +1,43 @@
 import { Check, ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { FeedDto } from "@/api/tauri-commands";
+import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
 import { ContextMenu } from "@/design-system/context-menu";
 import { useChangeFeedTags, useFeedTags } from "@/hooks/use-feed-tags";
 import { useUiStore } from "@/stores/ui-store";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
 import { ContextSubmenuPositioner } from "./context-submenu-positioner";
+
+type FeedLabelMenuOption = { tag: FeedTagDto; optionLabel: string };
+type FeedLabelMenuEntry =
+  ({ kind: "tag" } & FeedLabelMenuOption) | { kind: "group"; heading: string; options: FeedLabelMenuOption[] };
+
+function buildFeedLabelMenuEntries(tags: readonly FeedTagDto[]): FeedLabelMenuEntry[] {
+  const entries: FeedLabelMenuEntry[] = [];
+  const groups = new Map<string, Extract<FeedLabelMenuEntry, { kind: "group" }>>();
+
+  for (const tag of tags) {
+    const colonIndex = tag.name.indexOf(":");
+    const hasHeading = colonIndex > 0 && colonIndex < tag.name.length - 1;
+    if (!hasHeading) {
+      entries.push({ kind: "tag", tag, optionLabel: tag.name });
+      continue;
+    }
+
+    const heading = tag.name.slice(0, colonIndex);
+    const optionLabel = tag.name.slice(colonIndex + 1);
+    let group = groups.get(heading);
+    if (!group) {
+      group = { kind: "group", heading, options: [] };
+      groups.set(heading, group);
+      entries.push(group);
+    }
+    group.options.push({ tag, optionLabel });
+  }
+
+  return entries;
+}
 
 export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () => void }) {
   const { t } = useTranslation("reader");
@@ -39,6 +69,27 @@ export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () 
       { showToast, getToastMessage: () => t("feed_tags.assignment_failed") },
     )();
 
+  const renderOption = ({ tag, optionLabel }: FeedLabelMenuOption) => (
+    <ContextMenu.CheckboxItem
+      key={`tag:${tag.id}`}
+      className={`${contextMenuStyles.item} gap-2`}
+      label={optionLabel}
+      aria-label={tag.name}
+      checked={tag.feed_ids.includes(feed.id)}
+      disabled={pending.has(tag.id)}
+      onCheckedChange={(checked) => setLabel(tag.id, checked)}
+    >
+      <span className="flex size-4 shrink-0 items-center justify-center">
+        <ContextMenu.CheckboxItemIndicator>
+          <Check aria-hidden="true" className="size-4" />
+        </ContextMenu.CheckboxItemIndicator>
+      </span>
+      <span className="truncate" dir="auto" title={tag.name}>
+        {optionLabel}
+      </span>
+    </ContextMenu.CheckboxItem>
+  );
+
   return (
     <ContextMenu.SubmenuRoot>
       <ContextMenu.SubmenuTrigger className={contextMenuStyles.item}>
@@ -53,25 +104,18 @@ export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () 
                 {t(isPending ? "feed_tags.loading" : isError ? "feed_tags.unavailable" : "feed_tags.empty")}
               </ContextMenu.Item>
             ) : (
-              data.map((tag) => (
-                <ContextMenu.CheckboxItem
-                  key={tag.id}
-                  className={`${contextMenuStyles.item} gap-2`}
-                  label={tag.name}
-                  checked={tag.feed_ids.includes(feed.id)}
-                  disabled={pending.has(tag.id)}
-                  onCheckedChange={(checked) => setLabel(tag.id, checked)}
-                >
-                  <span className="flex size-4 shrink-0 items-center justify-center">
-                    <ContextMenu.CheckboxItemIndicator>
-                      <Check aria-hidden="true" className="size-4" />
-                    </ContextMenu.CheckboxItemIndicator>
-                  </span>
-                  <span className="truncate" dir="auto" title={tag.name}>
-                    {tag.name}
-                  </span>
-                </ContextMenu.CheckboxItem>
-              ))
+              buildFeedLabelMenuEntries(data).map((entry) =>
+                entry.kind === "group" ? (
+                  <ContextMenu.Group key={`group:${entry.heading}`}>
+                    <ContextMenu.GroupLabel className={contextMenuStyles.groupLabel} dir="auto" title={entry.heading}>
+                      {entry.heading}
+                    </ContextMenu.GroupLabel>
+                    {entry.options.map(renderOption)}
+                  </ContextMenu.Group>
+                ) : (
+                  renderOption(entry)
+                ),
+              )
             )}
             <ContextMenu.Separator className={contextMenuStyles.separator} />
             <ContextMenu.Item

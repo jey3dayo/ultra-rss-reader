@@ -87,6 +87,8 @@ describe("TagsSettings", () => {
 
     const input = screen.getByRole("textbox", { name: "New tag" });
     const add = screen.getByRole("button", { name: "Add" });
+    expect(input).toHaveClass("h-8");
+    expect(add).toHaveClass("h-8");
     await user.click(add);
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a name.");
     await user.type(input, " review ");
