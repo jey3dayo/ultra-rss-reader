@@ -3867,6 +3867,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "quick-xml"
+version = "0.43.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7"
+dependencies = [
+ "encoding_rs",
+ "memchr",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5894,7 +5904,7 @@ dependencies = [
  "objc2-app-kit 0.3.2",
  "objc2-web-kit 0.3.2",
  "open",
- "quick-xml 0.42.0",
+ "quick-xml 0.43.0",
  "reqwest",
  "rmcp",
  "rusqlite",
