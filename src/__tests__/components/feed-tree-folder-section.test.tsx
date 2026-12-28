@@ -79,7 +79,7 @@ describe("FeedTreeFolderSection", () => {
     expect(screen.getByText("9,999+").closest("[aria-hidden='true']")).toBeInTheDocument();
   });
 
-  it("adds a folder icon slot when feed favicons are visible", () => {
+  it("uses only the disclosure chevron slot even when feed favicons are visible", () => {
     render(
       <FeedTreeFolderSection
         folder={baseFolder}
@@ -104,7 +104,7 @@ describe("FeedTreeFolderSection", () => {
     expect(folderButton.querySelector(".motion-disclosure-icon")?.parentElement).toHaveClass(
       "text-sidebar-foreground/54",
     );
-    expect(folderButton.querySelector(".text-sidebar-foreground\\/46 svg")).toHaveClass("size-3.5");
+    expect(folderButton.querySelectorAll("svg")).toHaveLength(1);
   });
 
   it("keeps the folder toggle in normal row flow so the selection bar stays off the chevron rail", () => {
@@ -167,8 +167,46 @@ describe("FeedTreeFolderSection", () => {
     const folderPanel = document.getElementById("feed-tree-folder-panel-folder-1");
     const childRail = folderPanel?.querySelector(".border-l");
 
-    expect(childRail).toHaveClass("ml-[1.125rem]", "pl-3");
-    expect(childRail).not.toHaveClass("ml-2");
+    expect(childRail).toHaveClass("ml-3", "pl-2");
+    expect(childRail).not.toHaveClass("ml-[1.125rem]");
+  });
+
+  it("uses a wider child rail inset in spacious density so the rail offset stays inside the guide line", () => {
+    render(
+      <FeedTreeFolderSection
+        sidebarDensity="spacious"
+        folder={{
+          ...baseFolder,
+          isExpanded: true,
+          feeds: [
+            {
+              id: "feed-1",
+              accountId: "acc-1",
+              folderId: "folder-1",
+              title: "Alpha",
+              url: "https://example.com/feed.xml",
+              siteUrl: "https://example.com",
+              unreadCount: 1,
+              readerMode: "on",
+              webPreviewMode: "off",
+              isSelected: false,
+              grayscaleFavicon: false,
+              isLeaving: false,
+            },
+          ],
+        }}
+        activeDropTarget={null}
+        onToggleFolder={vi.fn()}
+        onSelectFolder={vi.fn()}
+        onSelectFeed={vi.fn()}
+        displayFavicons={true}
+      />,
+    );
+
+    const folderPanel = document.getElementById("feed-tree-folder-panel-folder-1");
+    const childRail = folderPanel?.querySelector(".border-l");
+
+    expect(childRail).toHaveClass("ml-3", "pl-3");
   });
 
   it("does not mark a zero-unread folder read on middle click", () => {

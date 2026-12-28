@@ -186,6 +186,7 @@ export function FeedTreeRow({
                 siteUrl={feed.siteUrl}
                 iconUrl={feed.iconUrl}
                 grayscale={feed.grayscaleFavicon}
+                size="xs"
               />
             </span>
           )}

@@ -8,6 +8,7 @@ export type SidebarDensityTokens = {
   navButtonContentGap: string;
   leadingControl: string;
   treeRailOffset: string;
+  folderChildRail: string;
   treeRootPadding: string;
   treeGap: string;
   childGap: string;
@@ -24,6 +25,7 @@ const densityMap: Record<SidebarDensity, SidebarDensityTokens> = {
     navButtonContentGap: "gap-1.5",
     leadingControl: "size-8",
     treeRailOffset: "-0.5rem",
+    folderChildRail: "ml-3 pl-2",
     treeRootPadding: "pl-3 pr-3",
     treeGap: "space-y-0",
     childGap: "space-y-0",
@@ -38,6 +40,7 @@ const densityMap: Record<SidebarDensity, SidebarDensityTokens> = {
     navButtonContentGap: "gap-1.5",
     leadingControl: "size-9",
     treeRailOffset: "-0.5rem",
+    folderChildRail: "ml-3 pl-2",
     treeRootPadding: "pl-3 pr-3",
     treeGap: "space-y-0",
     childGap: "space-y-0",
@@ -52,6 +55,7 @@ const densityMap: Record<SidebarDensity, SidebarDensityTokens> = {
     navButtonContentGap: "gap-2",
     leadingControl: "size-11",
     treeRailOffset: "-0.75rem",
+    folderChildRail: "ml-3 pl-3",
     treeRootPadding: "pl-4 pr-3",
     treeGap: "space-y-1",
     childGap: "space-y-1",

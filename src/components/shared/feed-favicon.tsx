@@ -2,7 +2,7 @@ import { cn } from "cn";
 import { useState } from "react";
 import { resolveExternalFaviconHost } from "@/lib/feed/feed";
 
-type FeedFaviconSize = "sm" | "md" | "lg";
+type FeedFaviconSize = "xs" | "sm" | "md" | "lg";
 
 type FeedFaviconProps = {
   title: string;
@@ -28,6 +28,12 @@ type FaviconAttemptState = {
 const GOOGLE_FAVICON_ENDPOINT = "https://www.google.com/s2/favicons";
 
 const faviconSizeClassNames: Record<FeedFaviconSize, FaviconSizeClassNames> = {
+  xs: {
+    fallback: "h-4 w-4 text-(length:--font-size-2xs)",
+    image: "h-4 w-4",
+    pixels: 16,
+    requestSize: 32,
+  },
   sm: {
     fallback: "h-5 w-5 text-(length:--font-size-2xs)",
     image: "h-5 w-5",

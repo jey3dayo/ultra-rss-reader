@@ -28,6 +28,7 @@ export function FeedTreeDragOverlay({ preview, displayFavicons }: FeedTreeDragOv
             siteUrl={feed.siteUrl}
             iconUrl={feed.iconUrl}
             grayscale={feed.grayscaleFavicon}
+            size="xs"
           />
         ) : null
       }

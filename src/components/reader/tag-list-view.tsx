@@ -101,18 +101,13 @@ function TagListItem({ tag, sidebarDensity, onSelectTag, renderContextMenu }: Ta
                 ? "text-[0.72rem] text-[var(--sidebar-selection-muted)]"
                 : "text-[0.72rem] text-[var(--sidebar-foreground-tertiary)]"
             }
-            className={cn(
-              "ml-[1.375rem] w-[calc(100%-1.375rem)] rounded-lg pl-0.5",
-              !tag.isSelected && "text-sidebar-foreground",
-            )}
+            className={cn("rounded-lg", !tag.isSelected && "text-sidebar-foreground")}
           />
         }
         onContextMenu={captureTarget}
         onKeyDownCapture={captureKeyboardTarget}
       >
-        <span className="flex size-5 shrink-0 items-center justify-center">
-          <FeedTagIcon color={tag.color} className="size-4" />
-        </span>
+        <FeedTagIcon color={tag.color} className="size-4" />
         <span className="min-w-0 flex-1 truncate" dir="auto" title={tag.name}>
           {tag.name}
         </span>

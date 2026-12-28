@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { ChevronDown, Folder } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
@@ -35,7 +35,6 @@ import { SidebarNavButton } from "./sidebar-nav-button";
 import { SidebarSelectionIndicator } from "./sidebar-selection-indicator";
 
 const folderParentRailClassName = "pl-0.5";
-const folderChildRailClassName = "ml-[1.125rem] pl-3";
 
 type FeedTreeFolderSectionProps = {
   sidebarDensity?: SidebarDensity;
@@ -233,13 +232,7 @@ function createFolderRowButtonElement({
   );
 }
 
-function FolderRowContent({
-  folder,
-  displayFavicons,
-}: {
-  folder: FeedTreePresenceFolderViewModel;
-  displayFavicons: boolean;
-}) {
+function FolderRowContent({ folder }: { folder: FeedTreePresenceFolderViewModel }) {
   const { t } = useTranslation("sidebar");
   return (
     <>
@@ -249,11 +242,6 @@ function FolderRowContent({
       >
         <ChevronDown className={cn("motion-disclosure-icon size-3.5", folder.isExpanded ? "rotate-0" : "-rotate-90")} />
       </span>
-      {displayFavicons ? (
-        <span className="flex size-5 shrink-0 items-center justify-center text-sidebar-foreground/46">
-          <Folder className="size-3.5" aria-hidden="true" />
-        </span>
-      ) : null}
       <span className="min-w-0 flex-1 truncate text-left font-medium tracking-[-0.01em]" dir="auto" title={folder.name}>
         {folder.name}
       </span>{" "}
@@ -303,7 +291,7 @@ function FolderFeedPanel({
         <div
           className={cn(
             "mt-0.5 border-l border-[var(--feed-tree-rail-border)]",
-            folderChildRailClassName,
+            tokens.folderChildRail,
             tokens.childGap,
           )}
         >
@@ -415,7 +403,7 @@ export function FeedTreeFolderSection({
             })}
             {...rowHandlers}
           >
-            <FolderRowContent folder={folder} displayFavicons={displayFavicons} />
+            <FolderRowContent folder={folder} />
           </ContextMenu.Trigger>
           {renderFolderContextMenu?.(contextMenuTarget, menuTrigger)}
         </ContextMenu.Root>

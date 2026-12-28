@@ -29,9 +29,9 @@ export function SidebarSectionShell({
   const resolvedPanelId = panelId ?? `sidebar-section-panel-${fallbackPanelId}`;
 
   return (
-    <div className="space-y-1.5">
+    <div>
       {hasHeader ? (
-        <div className={cn("px-3 pt-3 pb-1.5", headerClassName)}>
+        <div className={cn("px-3 pt-3 pb-0.5", headerClassName)}>
           {onToggle ? (
             <SidebarSectionToggle
               label={title}
