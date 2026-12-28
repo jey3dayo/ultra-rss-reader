@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Copy, ExternalLink } from "lucide-react";
 import { fn } from "storybook/test";
+import { loadSettingsNamespace } from "@/components/storybook/settings-namespace-loader";
 import { ActionsSettingsView } from "./actions-settings-view";
 
 const meta = {
   title: "Settings/Category/ActionsSettingsView",
   component: ActionsSettingsView,
+  loaders: [loadSettingsNamespace],
   tags: ["autodocs"],
   args: {
     title: "Actions & Sharing",
