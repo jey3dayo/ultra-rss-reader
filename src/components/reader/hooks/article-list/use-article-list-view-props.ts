@@ -17,6 +17,7 @@ export function useArticleListViewProps({
   sidebarButtonLabel,
   sidebarButtonText,
   isSidebarVisible,
+  markAllReadDisabled,
   handleMarkAllRead,
   handleSidebarToggle,
   handleToggleSearch,
@@ -45,7 +46,8 @@ export function useArticleListViewProps({
   footerDisabledModes,
   setViewMode,
 }: UseArticleListViewPropsParams): UseArticleListViewPropsResult {
-  const markAllReadEnabled = !searchScopeControls?.broadened && canMarkArticleListSelectionRead(selection);
+  const supportedSelection = canMarkArticleListSelectionRead(selection);
+  const markAllReadEnabled = !searchScopeControls?.broadened && supportedSelection && !markAllReadDisabled;
   const footerViewMode = searchScopeControls?.broadened
     ? "all"
     : selection.type === "smart" && selection.kind === "starred"
@@ -89,7 +91,7 @@ export function useArticleListViewProps({
       labels: {
         markAllReadLabel: searchScopeControls?.broadened
           ? t("mark_all_as_read_unavailable_account_search")
-          : markAllReadEnabled
+          : supportedSelection
             ? t("mark_all_as_read")
             : t(hasFeedTagFilter(selection) ? "feed_tags.bulk_disabled" : "mark_all_as_read_disabled"),
         markAllReadButtonText: t("mark_all_read_short"),
@@ -110,7 +112,10 @@ export function useArticleListViewProps({
       onCloseSearch: handleCloseSearch,
       onSearchQueryChange: setSearchQuery,
     },
-    bodyProps: { ...bodyProps, markAllReadDisabled: searchScopeControls?.broadened || hasFeedTagFilter(selection) },
+    bodyProps: {
+      ...bodyProps,
+      markAllReadDisabled: searchScopeControls?.broadened || (hasFeedTagFilter(selection) && !markAllReadEnabled),
+    },
     footerProps: {
       viewMode: footerViewMode,
       hidden: contentMode === "browser",

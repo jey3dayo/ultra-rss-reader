@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useMarkFeedRead, useMarkFolderRead } from "@/hooks/use-articles";
+import { useMarkFeedRead, useMarkFeedTagRead, useMarkFolderRead } from "@/hooks/use-articles";
 import { useConfirmMarkAllRead } from "@/hooks/use-confirm-mark-all-read";
 import { canMarkArticleListSelectionRead, resolveArticleListMarkAllReadCount } from "@/lib/articles/article-list";
 import { hasFeedTagFilter } from "@/lib/reader/reader-query";
@@ -12,6 +12,7 @@ import type {
 } from "./article-list-controller.types";
 
 export function useArticleListHeaderActions({
+  feedTagRead,
   selection,
   feeds,
   feedId,
@@ -20,6 +21,7 @@ export function useArticleListHeaderActions({
   const { t } = useTranslation("reader");
   const showToast = useUiStore((s) => s.showToast);
   const confirmMarkAllRead = useConfirmMarkAllRead();
+  const markFeedTagRead = useMarkFeedTagRead();
   const markFeedRead = useMarkFeedRead();
   const markFolderRead = useMarkFolderRead();
 
@@ -36,15 +38,25 @@ export function useArticleListHeaderActions({
     selectedFeedUnreadCount: selectedFeed?.unread_count ?? 0,
     folderUnreadCount,
   });
-  const markAllReadDisabled = !canMarkArticleListSelectionRead(selection);
+  const unsupportedSelection = !canMarkArticleListSelectionRead(selection);
 
   const handleMarkAllRead = useCallback(() => {
-    if (markAllReadDisabled) {
+    if (unsupportedSelection) {
       showToast(t(hasFeedTagFilter(selection) ? "feed_tags.bulk_disabled" : "mark_all_read_unavailable_in_view"));
       return;
     }
 
     switch (selection.type) {
+      case "all": {
+        if (!feedTagRead) return;
+        const { accountId, tagId, count } = feedTagRead;
+        confirmMarkAllRead({
+          count,
+          scope: "feedTag",
+          onConfirm: () => markFeedTagRead.mutate({ accountId, tagId }),
+        });
+        return;
+      }
       case "feed":
         if (!feedId) {
           return;
@@ -67,7 +79,9 @@ export function useArticleListHeaderActions({
     confirmMarkAllRead,
     feedId,
     markAllReadCount,
-    markAllReadDisabled,
+    unsupportedSelection,
+    feedTagRead,
+    markFeedTagRead,
     markFeedRead,
     markFolderRead,
     selection,
@@ -77,6 +91,6 @@ export function useArticleListHeaderActions({
 
   return {
     handleMarkAllRead,
-    markAllReadDisabled,
+    markAllReadDisabled: unsupportedSelection || (selection.type === "all" && !feedTagRead),
   };
 }

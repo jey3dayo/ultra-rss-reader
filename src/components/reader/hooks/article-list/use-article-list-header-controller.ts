@@ -6,6 +6,7 @@ import type {
 } from "./article-list-controller.types";
 
 export function useArticleListHeaderController({
+  feedTagRead,
   selection,
   feeds,
   feedId,
@@ -22,6 +23,7 @@ export function useArticleListHeaderController({
   setWebPreviewSessionMode,
 }: UseArticleListHeaderControllerParams): UseArticleListHeaderControllerResult {
   const { handleMarkAllRead, markAllReadDisabled } = useArticleListHeaderActions({
+    feedTagRead,
     selection,
     feeds,
     feedId,
