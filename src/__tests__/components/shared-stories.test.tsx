@@ -49,6 +49,12 @@ import stackedSelectFieldMeta from "@/components/shared/stacked-select-field.sto
 import workspaceHeaderMeta, {
   BrowserPreview as WorkspaceHeaderBrowserPreview,
   MacDesktop as WorkspaceHeaderMacDesktop,
+  SubscriptionsBrowserPreview as WorkspaceHeaderSubscriptionsBrowserPreview,
+  SubscriptionsLongAccountNameTruncated as WorkspaceHeaderSubscriptionsLongAccountNameTruncated,
+  SubscriptionsMacDesktop as WorkspaceHeaderSubscriptionsMacDesktop,
+  SubscriptionsNarrowLongEnglish as WorkspaceHeaderSubscriptionsNarrowLongEnglish,
+  SubscriptionsNoAccount as WorkspaceHeaderSubscriptionsNoAccount,
+  SubscriptionsWindowsDesktop as WorkspaceHeaderSubscriptionsWindowsDesktop,
   WindowsDesktop as WorkspaceHeaderWindowsDesktop,
 } from "@/components/shared/workspace-header.stories";
 
@@ -153,6 +159,13 @@ const requiredSharedStoryExportsByFilePath = {
     "BrowserPreview",
     "MacDesktop",
     "Playground",
+    "SubscriptionsBrowserPreview",
+    "SubscriptionsLongAccountNameTruncated",
+    "SubscriptionsMacDesktop",
+    "SubscriptionsNarrowLongEnglish",
+    "SubscriptionsNarrowLongJapanese",
+    "SubscriptionsNoAccount",
+    "SubscriptionsWindowsDesktop",
     "WindowsDesktop",
   ],
 } as const;
@@ -333,5 +346,40 @@ describe("Shared stories", () => {
     renderStory(workspaceHeaderMeta, WorkspaceHeaderWindowsDesktop);
     expect(screen.getByRole("heading", { name: "購読一覧" })).toBeInTheDocument();
     expect(screen.queryByTestId("workspace-header-drag-region")).toBeNull();
+  });
+
+  it("renders subscriptions single-row header stories for browser, mac, windows, and narrow labels", () => {
+    renderStory(workspaceHeaderMeta, WorkspaceHeaderSubscriptionsBrowserPreview);
+    expect(screen.getByRole("heading", { name: "購読一覧" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "フィードを追加" })).toBeInTheDocument();
+    expect(screen.queryByTestId("workspace-header-navigation-row")).toBeNull();
+    expect(screen.queryByTestId("workspace-header-drag-region")).toBeNull();
+
+    cleanup();
+    renderStory(workspaceHeaderMeta, WorkspaceHeaderSubscriptionsMacDesktop);
+    expect(screen.getByTestId("workspace-header-drag-region")).toHaveAttribute("data-tauri-drag-region");
+    expect(screen.getByRole("button", { name: "フィードを追加" })).toBeInTheDocument();
+
+    cleanup();
+    renderStory(workspaceHeaderMeta, WorkspaceHeaderSubscriptionsWindowsDesktop);
+    expect(screen.queryByTestId("workspace-header-drag-region")).toBeNull();
+    expect(screen.getByRole("button", { name: "閉じる" })).toBeInTheDocument();
+
+    cleanup();
+    renderStory(workspaceHeaderMeta, WorkspaceHeaderSubscriptionsLongAccountNameTruncated);
+    expect(screen.getByTestId("workspace-header-subtitle-content")).toHaveClass("truncate");
+
+    cleanup();
+    renderStory(workspaceHeaderMeta, WorkspaceHeaderSubscriptionsNarrowLongEnglish);
+    expect(screen.getByText("Very long account name for international research and reading teams")).toHaveAttribute(
+      "title",
+      "Very long account name for international research and reading teams",
+    );
+    expect(screen.getByRole("button", { name: "フィードを追加" })).toBeInTheDocument();
+
+    cleanup();
+    renderStory(workspaceHeaderMeta, WorkspaceHeaderSubscriptionsNoAccount);
+    expect(screen.queryByTestId("workspace-header-subtitle-content")).toBeNull();
+    expect(screen.getByRole("button", { name: "閉じる" })).toBeInTheDocument();
   });
 });

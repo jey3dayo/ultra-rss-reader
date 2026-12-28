@@ -8,9 +8,13 @@ import { usePlatformStore } from "@/stores/platform-store";
 import {
   WorkspaceHeaderDragRegion,
   type WorkspaceHeaderLayout,
+  type WorkspaceHeaderLayoutMode,
+  WorkspaceHeaderSingleRow,
   WorkspaceHeaderTitleGroup,
   WorkspaceHeaderTopRow,
 } from "./workspace-header-parts";
+
+export type { WorkspaceHeaderLayoutMode } from "./workspace-header-parts";
 
 type WorkspaceHeaderProps = {
   eyebrow?: string;
@@ -21,6 +25,7 @@ type WorkspaceHeaderProps = {
   closeLabel: string;
   onClose: () => void;
   actions?: ReactNode;
+  layout?: WorkspaceHeaderLayoutMode;
 };
 
 const MAC_OVERLAY_DRAG_REGION_WIDTH = 72;
@@ -55,12 +60,14 @@ function deriveWorkspaceHeaderLayout({
   subtitle,
   backLabel,
   onBack,
+  layoutMode,
 }: {
   platformKind: PlatformInfo["kind"];
   eyebrow?: string;
   subtitle?: string;
   backLabel?: string;
   onBack?: () => void;
+  layoutMode: WorkspaceHeaderLayoutMode;
 }): WorkspaceHeaderLayout {
   const hasRuntime = hasTauriRuntime();
   const isBrowserPreview = !hasRuntime;
@@ -79,6 +86,7 @@ function deriveWorkspaceHeaderLayout({
     hasSubtitle,
     isBrowserPreview,
     isDesktopApp,
+    layoutMode,
     showEyebrowInTopRow: hasEyebrow && (isBrowserPreview || useCompactDesktopHeader),
     showEyebrowInTitleGroup: hasEyebrow && isDesktopApp && !useCompactDesktopHeader,
     useCompactDesktopHeader,
@@ -95,9 +103,10 @@ export function WorkspaceHeader({
   closeLabel,
   onClose,
   actions = null,
+  layout: layoutMode = "stacked",
 }: WorkspaceHeaderProps) {
   const platformKind = usePlatformStore((state) => state.platform.kind);
-  const layout = deriveWorkspaceHeaderLayout({ platformKind, eyebrow, subtitle, backLabel, onBack });
+  const layout = deriveWorkspaceHeaderLayout({ platformKind, eyebrow, subtitle, backLabel, onBack, layoutMode });
   const contentKey = `${eyebrow ?? ""}::${title}::${subtitle ?? ""}`;
   const previousContentKeyRef = useRef(contentKey);
   const [contentMotionPhase, setContentMotionPhase] = useState<MotionPhase>(MOTION_PHASE_STEADY);
@@ -138,11 +147,8 @@ export function WorkspaceHeader({
           style={{ width: `${MAC_OVERLAY_DRAG_REGION_WIDTH}px` }}
         />
       ) : null}
-      <div
-        data-testid="workspace-header-body"
-        className={cn("flex flex-col", layout.useCompactDesktopHeader ? "gap-1" : "gap-1")}
-      >
-        <WorkspaceHeaderTopRow
+      {layout.layoutMode === "single-row" ? (
+        <WorkspaceHeaderSingleRow
           actions={actions}
           backLabel={backLabel}
           closeLabel={closeLabel}
@@ -151,17 +157,32 @@ export function WorkspaceHeader({
           layout={layout}
           onBack={onBack}
           onClose={onClose}
-        />
-        <WorkspaceHeaderTitleGroup
-          backLabel={backLabel}
-          contentMotionPhase={contentMotionPhase}
-          eyebrow={eyebrow}
-          layout={layout}
-          onBack={onBack}
           subtitle={subtitle}
           title={title}
         />
-      </div>
+      ) : (
+        <div data-testid="workspace-header-body" className="flex flex-col gap-1">
+          <WorkspaceHeaderTopRow
+            actions={actions}
+            backLabel={backLabel}
+            closeLabel={closeLabel}
+            contentMotionPhase={contentMotionPhase}
+            eyebrow={eyebrow}
+            layout={layout}
+            onBack={onBack}
+            onClose={onClose}
+          />
+          <WorkspaceHeaderTitleGroup
+            backLabel={backLabel}
+            contentMotionPhase={contentMotionPhase}
+            eyebrow={eyebrow}
+            layout={layout}
+            onBack={onBack}
+            subtitle={subtitle}
+            title={title}
+          />
+        </div>
+      )}
     </div>
   );
 }

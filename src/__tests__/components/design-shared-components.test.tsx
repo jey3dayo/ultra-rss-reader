@@ -425,4 +425,158 @@ describe("Design-themed shared components", () => {
     expect(screen.queryByTestId("workspace-header-navigation-row")).toBeNull();
     expect(screen.getByRole("heading", { name: "購読一覧" })).toHaveClass("motion-content-swap");
   });
+
+  it("keeps title, account name, and actions in one centered row for the single-row layout", () => {
+    render(
+      <WorkspaceHeader
+        layout="single-row"
+        title="購読一覧"
+        subtitle="FreshRss"
+        closeLabel="閉じる"
+        onClose={() => {}}
+        actions={<button type="button">フィードを追加</button>}
+      />,
+    );
+
+    const body = screen.getByTestId("workspace-header-body");
+    const leading = screen.getByTestId("workspace-header-leading");
+    const actions = screen.getByTestId("workspace-header-actions");
+    const titleGroup = screen.getByTestId("workspace-header-title-group");
+    const subtitle = screen.getByTestId("workspace-header-subtitle-content");
+
+    expect(body).toHaveClass("flex", "flex-wrap", "items-center", "justify-between");
+    expect(body.children).toHaveLength(2);
+    expect(body.children[0]).toBe(leading);
+    expect(body.children[1]).toBe(actions);
+    expect(actions).toHaveClass("ml-auto");
+    expect(screen.queryByTestId("workspace-header-top-row")).toBeNull();
+    expect(screen.queryByTestId("workspace-header-navigation-row")).toBeNull();
+    expect(within(titleGroup).getByRole("heading", { name: "購読一覧" })).toHaveClass("shrink-0");
+    expect(subtitle).toHaveTextContent("FreshRss");
+    expect(within(subtitle).getByText("FreshRss")).toHaveAttribute("title", "FreshRss");
+    expect(subtitle).toHaveClass("min-w-0", "truncate");
+    expect(subtitle).toHaveClass(
+      "@max-[24rem]/workspace-header:whitespace-normal",
+      "@max-[24rem]/workspace-header:overflow-visible",
+      "@max-[24rem]/workspace-header:wrap-anywhere",
+    );
+    expect(
+      within(actions)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label") ?? button.textContent),
+    ).toEqual(["フィードを追加", "閉じる"]);
+  });
+
+  it("keeps the single-row mac title clear of the 72px traffic-light reserve and exposes the clipped account tooltip", () => {
+    setTauriRuntimePresent();
+    usePlatformStore.setState({
+      platform: {
+        kind: "macos",
+        capabilities: {
+          supports_reading_list: false,
+          supports_background_browser_open: false,
+          supports_runtime_window_icon_replacement: true,
+          supports_native_browser_navigation: true,
+          uses_dev_file_credentials: false,
+        },
+      },
+      loaded: true,
+      loadError: false,
+      inFlightLoad: null,
+    });
+
+    render(
+      <WorkspaceHeader
+        layout="single-row"
+        title="購読一覧"
+        subtitle="FreshRss"
+        closeLabel="閉じる"
+        onClose={() => {}}
+        actions={<button type="button">フィードを追加</button>}
+      />,
+    );
+
+    const dragRegion = screen.getByTestId("workspace-header-drag-region");
+    const rowDragRegion = screen.getByTestId("workspace-header-top-row-drag-region");
+    const headerRoot = screen.getByTestId("workspace-header-body").parentElement;
+    const leading = screen.getByTestId("workspace-header-leading");
+    const actions = screen.getByTestId("workspace-header-actions");
+    const closeButton = screen.getByRole("button", { name: "閉じる" });
+    const subtitle = screen.getByTestId("workspace-header-subtitle-content");
+
+    expect(dragRegion).toHaveAttribute("data-tauri-drag-region");
+    expect(dragRegion).toHaveStyle({ width: "72px" });
+    expect(rowDragRegion).toHaveAttribute("data-tauri-drag-region");
+    // px-4 + pl-14 = 16 + 56 = 72px, and sm:px-5 + sm:pl-13 = 20 + 52 = 72px.
+    expect(headerRoot).toHaveClass("px-4", "sm:px-5");
+    expect(leading).toHaveClass("pl-14", "sm:pl-13");
+    expect(leading.style.paddingLeft).toBe("");
+    expect(leading).toHaveClass(LAYER_POINTER_EVENT_CLASS_NAMES.inert);
+    expect(actions).toHaveClass(WORKSPACE_HEADER_STACKING_CLASS_NAMES.interactiveControl);
+    expect(rowDragRegion).not.toContainElement(closeButton);
+    expect(rowDragRegion).not.toContainElement(screen.getByRole("button", { name: "フィードを追加" }));
+    expect(closeButton).not.toHaveClass("pointer-events-none");
+    expect(subtitle).not.toHaveClass(LAYER_POINTER_EVENT_CLASS_NAMES.interactive);
+    const subtitleLabel = within(subtitle).getByText("FreshRss");
+    expect(subtitleLabel).toHaveClass(LAYER_POINTER_EVENT_CLASS_NAMES.interactive);
+    expect(subtitleLabel).toHaveAttribute("title", "FreshRss");
+    expect(subtitleLabel).toHaveAttribute("dir", "auto");
+  });
+
+  it("adds no mac chrome to the single-row layout on windows or browser", () => {
+    setTauriRuntimePresent();
+    usePlatformStore.setState({
+      platform: {
+        kind: "windows",
+        capabilities: {
+          supports_reading_list: false,
+          supports_background_browser_open: false,
+          supports_runtime_window_icon_replacement: true,
+          supports_native_browser_navigation: true,
+          uses_dev_file_credentials: false,
+        },
+      },
+      loaded: true,
+      loadError: false,
+      inFlightLoad: null,
+    });
+
+    const { unmount } = render(
+      <WorkspaceHeader
+        layout="single-row"
+        title="購読一覧"
+        subtitle="FreshRss"
+        closeLabel="閉じる"
+        onClose={() => {}}
+      />,
+    );
+
+    expect(screen.queryByTestId("workspace-header-drag-region")).toBeNull();
+    expect(screen.queryByTestId("workspace-header-top-row-drag-region")).toBeNull();
+    expect(screen.getByTestId("workspace-header-leading")).not.toHaveClass("pl-14", "sm:pl-13");
+    expect(screen.getByTestId("workspace-header-subtitle-content")).not.toHaveClass("pointer-events-auto");
+    expect(screen.getByText("FreshRss")).not.toHaveClass("pointer-events-none");
+    expect(screen.getByText("FreshRss")).toHaveAttribute("title", "FreshRss");
+
+    unmount();
+    resetTauriRuntimeFlags();
+
+    render(
+      <WorkspaceHeader
+        layout="single-row"
+        title="購読一覧"
+        subtitle="FreshRss"
+        closeLabel="閉じる"
+        onClose={() => {}}
+      />,
+    );
+
+    expect(screen.queryByTestId("workspace-header-drag-region")).toBeNull();
+    expect(screen.queryByTestId("workspace-header-top-row-drag-region")).toBeNull();
+    expect(screen.getByTestId("workspace-header-leading")).not.toHaveClass("pl-14", "sm:pl-13");
+    expect(screen.getByTestId("workspace-header-subtitle-content")).not.toHaveClass("pointer-events-auto");
+    expect(screen.getByText("FreshRss")).not.toHaveClass("pointer-events-none");
+    expect(screen.getByText("FreshRss")).toHaveAttribute("title", "FreshRss");
+    expect(screen.getByTestId("workspace-header-body")).toHaveClass("flex-wrap");
+  });
 });

@@ -1,16 +1,23 @@
 import { Controls, Primary, Subtitle, Title } from "@storybook/addon-docs/blocks";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { fn } from "storybook/test";
 import { setStoryTauriRuntimeMissing, setStoryTauriRuntimePresent } from "@/components/storybook/story-tauri-runtime";
+import { Button } from "@/design-system";
 import { usePlatformStore } from "@/stores/platform-store";
-import { WorkspaceHeader, WorkspaceHeaderActionButton } from "./workspace-header";
+import { WorkspaceHeader, WorkspaceHeaderActionButton, type WorkspaceHeaderLayoutMode } from "./workspace-header";
 
 type RuntimeMode = "browser" | "mac" | "windows";
+type StoryActionsMode = "shortcut" | "add-feed";
+type StoryWidth = "full" | "medium" | "narrow";
 
 type WorkspaceHeaderStoryProps = {
   runtimeMode: RuntimeMode;
+  layout: WorkspaceHeaderLayoutMode;
+  actionsMode: StoryActionsMode;
+  width: StoryWidth;
   eyebrow: string;
   title: string;
   subtitle: string;
@@ -84,28 +91,45 @@ function WorkspaceHeaderStoryFrame({ runtimeMode, children }: { runtimeMode: Run
 
 function WorkspaceHeaderStory({
   runtimeMode,
+  layout,
+  actionsMode,
+  width,
   eyebrow,
   title,
   subtitle,
   backLabel,
   closeLabel,
 }: WorkspaceHeaderStoryProps) {
+  const actions =
+    actionsMode === "add-feed" ? (
+      <Button type="button" variant="default" size="sm" onClick={fn()}>
+        <Plus aria-hidden="true" className="size-3.5" />
+        フィードを追加
+      </Button>
+    ) : (
+      <WorkspaceHeaderActionButton type="button" presentation="text">
+        ショートカット
+      </WorkspaceHeaderActionButton>
+    );
+
+  const widthClassName =
+    width === "narrow" ? "w-[360px] max-w-full" : width === "medium" ? "w-[520px] max-w-full" : undefined;
+
   return (
     <WorkspaceHeaderStoryFrame runtimeMode={resolveRuntimeMode(runtimeMode)}>
-      <WorkspaceHeader
-        eyebrow={eyebrow}
-        title={title}
-        subtitle={subtitle}
-        backLabel={backLabel}
-        onBack={fn()}
-        closeLabel={closeLabel}
-        onClose={fn()}
-        actions={
-          <WorkspaceHeaderActionButton type="button" presentation="text">
-            ショートカット
-          </WorkspaceHeaderActionButton>
-        }
-      />
+      <div className={widthClassName}>
+        <WorkspaceHeader
+          layout={layout === "single-row" ? "single-row" : "stacked"}
+          eyebrow={eyebrow || undefined}
+          title={title}
+          subtitle={subtitle || undefined}
+          backLabel={backLabel || undefined}
+          onBack={fn()}
+          closeLabel={closeLabel}
+          onClose={fn()}
+          actions={actions}
+        />
+      </div>
     </WorkspaceHeaderStoryFrame>
   );
 }
@@ -132,9 +156,24 @@ const meta = {
       control: "inline-radio",
       options: ["browser", "mac", "windows"],
     },
+    layout: {
+      control: "inline-radio",
+      options: ["stacked", "single-row"],
+    },
+    actionsMode: {
+      control: "inline-radio",
+      options: ["shortcut", "add-feed"],
+    },
+    width: {
+      control: "inline-radio",
+      options: ["full", "medium", "narrow"],
+    },
   },
   args: {
     runtimeMode: "browser",
+    layout: "stacked",
+    actionsMode: "shortcut",
+    width: "full",
     eyebrow: "TRIAGE",
     title: "購読一覧",
     subtitle: "動きの少ない購読を見直します。",
@@ -163,5 +202,71 @@ export const MacDesktop: Story = {
 export const WindowsDesktop: Story = {
   args: {
     runtimeMode: "windows",
+  },
+};
+
+const subscriptionsArgs = {
+  layout: "single-row",
+  actionsMode: "add-feed",
+  eyebrow: "",
+  backLabel: "",
+  title: "購読一覧",
+  subtitle: "FreshRss",
+  closeLabel: "閉じる",
+} satisfies Partial<WorkspaceHeaderStoryProps>;
+
+export const SubscriptionsBrowserPreview: Story = {
+  args: {
+    ...subscriptionsArgs,
+    runtimeMode: "browser",
+  },
+};
+
+export const SubscriptionsMacDesktop: Story = {
+  args: {
+    ...subscriptionsArgs,
+    runtimeMode: "mac",
+  },
+};
+
+export const SubscriptionsWindowsDesktop: Story = {
+  args: {
+    ...subscriptionsArgs,
+    runtimeMode: "windows",
+  },
+};
+
+export const SubscriptionsLongAccountNameTruncated: Story = {
+  args: {
+    ...subscriptionsArgs,
+    runtimeMode: "windows",
+    width: "medium",
+    subtitle: "Very long account name for international research and reading teams",
+  },
+};
+
+export const SubscriptionsNarrowLongJapanese: Story = {
+  args: {
+    ...subscriptionsArgs,
+    runtimeMode: "windows",
+    width: "narrow",
+    subtitle: "日本の技術コミュニティ向けに運営しているとても長いアカウント名",
+  },
+};
+
+export const SubscriptionsNarrowLongEnglish: Story = {
+  args: {
+    ...subscriptionsArgs,
+    runtimeMode: "windows",
+    width: "narrow",
+    subtitle: "Very long account name for international research and reading teams",
+  },
+};
+
+export const SubscriptionsNoAccount: Story = {
+  args: {
+    ...subscriptionsArgs,
+    runtimeMode: "windows",
+    subtitle: "",
   },
 };

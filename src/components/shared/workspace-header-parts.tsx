@@ -14,13 +14,17 @@ type MotionTextProps = {
   variant: MotionTextVariant;
   className?: string;
   testId?: string;
+  title?: string;
 };
+
+export type WorkspaceHeaderLayoutMode = "stacked" | "single-row";
 
 export type WorkspaceHeaderLayout = {
   hasBackAction: boolean;
   hasSubtitle: boolean;
   isBrowserPreview: boolean;
   isDesktopApp: boolean;
+  layoutMode: WorkspaceHeaderLayoutMode;
   showEyebrowInTopRow: boolean;
   showEyebrowInTitleGroup: boolean;
   useCompactDesktopHeader: boolean;
@@ -28,6 +32,9 @@ export type WorkspaceHeaderLayout = {
 };
 
 const MAC_OVERLAY_TITLE_OFFSET_PX = 24;
+// The header root adds px-4/sm:px-5, so these paddings keep the single-row
+// title's left edge at the 72px traffic-light reserve on both breakpoints.
+const MAC_OVERLAY_SINGLE_ROW_TITLE_OFFSET_CLASS_NAME = "pl-14 sm:pl-13";
 const layerPointerEventClassNames = LAYER_POINTER_EVENT_CLASS_NAMES;
 const workspaceHeaderStackingClassNames = WORKSPACE_HEADER_STACKING_CLASS_NAMES;
 
@@ -37,11 +44,12 @@ const motionTextClassNames: Record<MotionTextVariant, string> = {
   subtitle: `max-w-2xl text-[0.85rem] leading-[1.35] text-foreground-soft ${PHRASE_AWARE_TEXT_CLASS_NAME}`,
 };
 
-function MotionText({ as: Component, children, phase, variant, className, testId }: MotionTextProps) {
+function MotionText({ as: Component, children, phase, variant, className, testId, title }: MotionTextProps) {
   return (
     <Component
       data-testid={testId}
       data-motion-phase={phase}
+      title={title}
       className={cn(MOTION_CONTENT_SWAP_CLASS_NAME, motionTextClassNames[variant], className)}
     >
       {children}
@@ -70,6 +78,29 @@ function WorkspaceHeaderBackButton({ ariaLabel, className, onClick }: WorkspaceH
     <WorkspaceHeaderActionButton aria-label={ariaLabel} onClick={onClick} className={className}>
       <ChevronLeft className="size-4" />
     </WorkspaceHeaderActionButton>
+  );
+}
+
+type WorkspaceHeaderActionsProps = {
+  actions: ReactNode;
+  closeLabel: string;
+  onClose: () => void;
+};
+
+function WorkspaceHeaderActions({ actions, closeLabel, onClose }: WorkspaceHeaderActionsProps) {
+  return (
+    <div
+      data-testid="workspace-header-actions"
+      className={cn(
+        "relative ml-auto flex shrink-0 items-center gap-2",
+        workspaceHeaderStackingClassNames.interactiveControl,
+      )}
+    >
+      {actions}
+      <WorkspaceHeaderActionButton aria-label={closeLabel} onClick={onClose}>
+        <X className="size-4" />
+      </WorkspaceHeaderActionButton>
+    </div>
   );
 }
 
@@ -127,18 +158,7 @@ export function WorkspaceHeaderTopRow({
           </MotionText>
         ) : null}
       </div>
-      <div
-        data-testid="workspace-header-actions"
-        className={cn(
-          "relative flex shrink-0 items-center gap-2",
-          workspaceHeaderStackingClassNames.interactiveControl,
-        )}
-      >
-        {actions}
-        <WorkspaceHeaderActionButton aria-label={closeLabel} onClick={onClose}>
-          <X className="size-4" />
-        </WorkspaceHeaderActionButton>
-      </div>
+      <WorkspaceHeaderActions actions={actions} closeLabel={closeLabel} onClose={onClose} />
     </div>
   );
 }
@@ -320,6 +340,104 @@ export function WorkspaceHeaderTitleGroup({
           useDesktopOverlay={useDesktopOverlay}
         />
       ) : null}
+    </div>
+  );
+}
+
+type WorkspaceHeaderSingleRowProps = {
+  actions: ReactNode;
+  backLabel?: string;
+  closeLabel: string;
+  contentMotionPhase: MotionPhase;
+  eyebrow?: string;
+  layout: WorkspaceHeaderLayout;
+  onBack?: () => void;
+  onClose: () => void;
+  subtitle?: string;
+  title: string;
+};
+
+export function WorkspaceHeaderSingleRow({
+  actions,
+  backLabel,
+  closeLabel,
+  contentMotionPhase,
+  eyebrow,
+  layout,
+  onBack,
+  onClose,
+  subtitle,
+  title,
+}: WorkspaceHeaderSingleRowProps) {
+  const { hasBackAction, useDesktopOverlay } = layout;
+
+  return (
+    <div
+      data-testid="workspace-header-body"
+      className="@container/workspace-header relative flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1"
+    >
+      {useDesktopOverlay ? (
+        // One drag surface spans the row; passive title content lets pointer
+        // events fall through while the action cluster stays above it.
+        <WorkspaceHeaderDragRegion
+          testId="workspace-header-top-row-drag-region"
+          className={cn("absolute inset-0", workspaceHeaderStackingClassNames.dragRegion)}
+        />
+      ) : null}
+      <div
+        data-testid="workspace-header-leading"
+        className={cn(
+          "relative flex min-w-[min(100%,9rem)] flex-1 items-baseline gap-x-2.5",
+          workspaceHeaderStackingClassNames.passiveContent,
+          useDesktopOverlay && MAC_OVERLAY_SINGLE_ROW_TITLE_OFFSET_CLASS_NAME,
+          useDesktopOverlay && layerPointerEventClassNames.inert,
+        )}
+      >
+        {hasBackAction ? (
+          <WorkspaceHeaderBackButton
+            className={cn(
+              "relative shrink-0 self-center",
+              workspaceHeaderStackingClassNames.interactiveControl,
+              useDesktopOverlay && layerPointerEventClassNames.interactive,
+            )}
+            ariaLabel={backLabel}
+            onClick={onBack}
+          />
+        ) : null}
+        {eyebrow ? (
+          <MotionText as="p" phase={contentMotionPhase} variant="eyebrow" className="shrink-0">
+            {eyebrow}
+          </MotionText>
+        ) : null}
+        <div
+          data-testid="workspace-header-title-group"
+          className="relative flex min-w-0 flex-1 items-baseline gap-x-2.5"
+        >
+          <MotionText as="h1" phase={contentMotionPhase} variant="title" className="shrink-0">
+            {title}
+          </MotionText>
+          {subtitle ? (
+            <MotionText
+              as="p"
+              phase={contentMotionPhase}
+              variant="subtitle"
+              testId="workspace-header-subtitle-content"
+              className="min-w-0 max-w-none flex-1 truncate @max-[24rem]/workspace-header:overflow-visible @max-[24rem]/workspace-header:whitespace-normal @max-[24rem]/workspace-header:wrap-anywhere"
+            >
+              <span
+                // Keep only the text interactive on desktop overlay so the title tooltip
+                // works without turning the remaining flex space into a drag-blocking surface.
+                className={cn(useDesktopOverlay && layerPointerEventClassNames.interactive)}
+                dir="auto"
+                title={subtitle}
+              >
+                {subtitle}
+              </span>
+            </MotionText>
+          ) : null}
+        </div>
+      </div>
+      <WorkspaceHeaderActions actions={actions} closeLabel={closeLabel} onClose={onClose} />
     </div>
   );
 }
