@@ -27,25 +27,37 @@ export function useArticleToolbarControls({
   const commands = useArticleCommands(article);
   const shortcuts = useShortcutHints();
   const actionCopyLink = usePreferencesStore((s) => resolvePreferenceValue(s.prefs, "action_copy_link"));
+  const actionOpenExternalBrowser = usePreferencesStore((s) =>
+    resolvePreferenceValue(s.prefs, "action_open_external_browser"),
+  );
   const supportsReadingList = usePlatformStore((s) => s.platform.capabilities.supports_reading_list);
   const layoutMode = useUiStore((s) => s.layoutMode);
   const actionAvailability = resolveArticleToolbarActions({
     hasArticle: article !== null,
     hasUrl: Boolean(article?.url),
+    showExternalBrowserPreference: actionOpenExternalBrowser === "true",
     showCopyLinkPreference: actionCopyLink === "true",
     hideBrowserOverlayActions: false,
     layoutMode,
   });
 
+  const openFromShare =
+    layoutMode !== "mobile" && !actionAvailability.showOpenInExternalBrowserButton
+      ? commands.openInExternalBrowser
+      : undefined;
   const shareMenuControl = useMemo(
     () => (
       <ArticleShareMenu
         article={article}
         supportsReadingList={supportsReadingList}
         showToast={showToast}
+        onOpenInExternalBrowser={openFromShare}
         labels={{
           share: t("share"),
           copyLink: t("copy_link"),
+          copyTitleAndLink: t("copy_title_and_link"),
+          copyMarkdownLink: t("copy_markdown_link"),
+          openInExternalBrowser: t("open_in_external_browser"),
           addToReadingList: t("add_to_reading_list"),
           addedToReadingList: t("added_to_reading_list"),
           shareViaEmail: t("share_via_email"),
@@ -53,7 +65,7 @@ export function useArticleToolbarControls({
         }}
       />
     ),
-    [article, showToast, supportsReadingList, t],
+    [article, openFromShare, showToast, supportsReadingList, t],
   );
 
   return {

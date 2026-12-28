@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Copy, ExternalLink, Globe } from "lucide-react";
+import { Copy, ExternalLink } from "lucide-react";
 import { fn } from "storybook/test";
 import { ActionsSettingsView } from "./actions-settings-view";
 
@@ -8,7 +8,7 @@ const meta = {
   component: ActionsSettingsView,
   tags: ["autodocs"],
   args: {
-    title: "Actions",
+    title: "Actions & Sharing",
     heading: "Services",
     toggleLabel: "Show in toolbar",
     services: [
@@ -17,14 +17,6 @@ const meta = {
         label: "Copy link",
         toggleAriaLabel: "Show Copy link in toolbar",
         icon: <Copy className="size-5" />,
-        checked: true,
-        onCheckedChange: fn(),
-      },
-      {
-        id: "open-browser",
-        label: "Open in browser",
-        toggleAriaLabel: "Show Open in browser in toolbar",
-        icon: <Globe className="size-5" />,
         checked: true,
         onCheckedChange: fn(),
       },

@@ -34,6 +34,7 @@ describe("ArticleToolbarView", () => {
         hasArticle: true,
         hasUrl: true,
         showCopyLinkPreference: true,
+        showExternalBrowserPreference: true,
         hideBrowserOverlayActions: false,
         layoutMode: "wide",
       }),
@@ -54,6 +55,7 @@ describe("ArticleToolbarView", () => {
         hasArticle: false,
         hasUrl: true,
         showCopyLinkPreference: true,
+        showExternalBrowserPreference: true,
         hideBrowserOverlayActions: true,
         layoutMode: "mobile",
       }),
@@ -76,6 +78,7 @@ describe("ArticleToolbarView", () => {
         hasArticle: false,
         hasUrl: false,
         showCopyLinkPreference: true,
+        showExternalBrowserPreference: true,
         hideBrowserOverlayActions: false,
         layoutMode: "mobile",
       }),
@@ -94,6 +97,7 @@ describe("ArticleToolbarView", () => {
       hasArticle: true,
       hasUrl: true,
       showCopyLinkPreference: true,
+      showExternalBrowserPreference: true,
       hideBrowserOverlayActions: false,
       layoutMode: "mobile",
     });
@@ -581,6 +585,9 @@ describe("ArticleToolbarView", () => {
             showToast={vi.fn()}
             labels={{
               share: "Share",
+              copyTitleAndLink: "Copy title and link",
+              copyMarkdownLink: "Copy Markdown link",
+              openInExternalBrowser: "Open in external browser",
               copyLink: "Copy link",
               addToReadingList: "Add to Reading List",
               addedToReadingList: "Added to Reading List",

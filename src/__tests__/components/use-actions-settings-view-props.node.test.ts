@@ -17,7 +17,7 @@ describe("useActionsSettingsViewProps", () => {
       setPref,
     });
 
-    expect(props.services).toHaveLength(1);
+    expect(props.services).toHaveLength(2);
     expect(props.services[0]).toEqual(
       expect.objectContaining({
         id: "action-copy-link",
@@ -28,12 +28,14 @@ describe("useActionsSettingsViewProps", () => {
     );
 
     props.services[0]?.onCheckedChange(false);
+    props.services[1]?.onCheckedChange(false);
+    expect(setPref).toHaveBeenCalledWith("action_open_external_browser", "false");
 
     expect(setPref).toHaveBeenCalledWith("action_copy_link", "false");
   });
 
   it("keeps settings-visible actions aligned with toolbar visibility actions", () => {
-    expect(ACTIONS_SETTINGS_TOOLBAR_ACTION_IDS).toEqual(["copy-link"]);
-    expect(TOOLBAR_ACTION_IDS_WITH_SETTINGS).toEqual(ACTIONS_SETTINGS_TOOLBAR_ACTION_IDS);
+    expect(ACTIONS_SETTINGS_TOOLBAR_ACTION_IDS).toEqual(["copy-link", "open-in-external-browser"]);
+    expect(TOOLBAR_ACTION_IDS_WITH_SETTINGS.toSorted()).toEqual(ACTIONS_SETTINGS_TOOLBAR_ACTION_IDS.toSorted());
   });
 });

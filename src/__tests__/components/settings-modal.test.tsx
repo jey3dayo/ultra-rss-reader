@@ -1506,9 +1506,8 @@ describe("SettingsModal", () => {
 
     render(<ActionsSettings />, { wrapper: createWrapper() });
 
-    const switches = screen.getAllByRole("switch");
-    expect(switches).toHaveLength(1);
-    expect(switches[0]).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Show in toolbar: Copy link" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Show in toolbar: Open in external browser" })).toBeChecked();
   });
 
   it("shows default display mode options in reading settings", () => {

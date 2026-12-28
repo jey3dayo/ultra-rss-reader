@@ -104,6 +104,7 @@ const picklistPreferenceValues: Record<PicklistPreferenceKey, readonly string[]>
   sort_subscriptions: sortSubscriptionsPreferenceValues,
   developer_mode: booleanStringPreferenceValues,
   action_copy_link: booleanStringPreferenceValues,
+  action_open_external_browser: booleanStringPreferenceValues,
   action_open_browser: booleanStringPreferenceValues,
   debug_browser_hud: booleanStringPreferenceValues,
   mute_auto_mark_read: booleanStringPreferenceValues,

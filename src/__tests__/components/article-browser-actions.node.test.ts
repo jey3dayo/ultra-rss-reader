@@ -56,6 +56,42 @@ describe("article-browser-actions", () => {
     expect(showToast).toHaveBeenCalledWith("Link copied");
   });
 
+  it.each([
+    ["title", " First\nArticle ", "First Article — https://example.com/a(b)"],
+    ["title", " ", "https://example.com/a(b)"],
+    ["markdown", "A [B] \\ C", "[A \\[B\\] \\\\ C](https://example.com/a\\(b\\))"],
+    ["markdown", null, "[https://example.com/a(b)](https://example.com/a\\(b\\))"],
+  ] as const)("copies %s using title %s and the normalized URL", async (format, title, text) => {
+    setupTauriMocks((cmd, args) => {
+      calls.push({ cmd, args });
+      return null;
+    });
+
+    await copyArticleLink(" https://example.com/a(b) ", { format, title, showToast, successMessage: "Link copied" });
+
+    expect(calls).toContainEqual({ cmd: "copy_to_clipboard", args: { text } });
+    expect(showToast).toHaveBeenCalledWith("Link copied");
+  });
+
+  it("preserves literal character references in Markdown copy", async () => {
+    setupTauriMocks((cmd, args) => {
+      calls.push({ cmd, args });
+      return null;
+    });
+
+    await copyArticleLink("https://example.com/?q=&copy;", {
+      format: "markdown",
+      title: "The &copy; example",
+      showToast,
+      successMessage: "Link copied",
+    });
+
+    expect(calls).toContainEqual({
+      cmd: "copy_to_clipboard",
+      args: { text: "[The \\&copy; example](https://example.com/?q=\\&copy;)" },
+    });
+  });
+
   it("normalizes article links before copying", async () => {
     setupTauriMocks((cmd, args) => {
       calls.push({ cmd, args });
