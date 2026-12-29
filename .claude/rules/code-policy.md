@@ -21,10 +21,10 @@ TypeScript / dependency / build-target rules that apply while editing `src/**` o
 CI runs `mise run audit:deps` (pnpm, prod paths) and `mise run audit:deps:rust` (cargo audit) in the `audit` job.
 
 - Fail: CI fails when a high-or-above advisory hits a reachable path — any Rust dependency, or an npm dependency reachable from `--prod` scope.
-- Ignore: dev/test/CLI-only-path advisories must be registered explicitly in the ignore list (`auditConfig.ignoreGhsas` in `pnpm-workspace.yaml` for npm; `.cargo/audit.toml` for Rust) with advisory ID, reason, and date recorded here. Anonymous ignores are forbidden.
+- Ignore: dev/test/CLI-only-path advisories must be registered explicitly in the ignore list (`auditConfig.ignoreGhsas` in `pnpm-workspace.yaml` for npm; `.cargo/audit.toml` for Rust) with advisory ID, reason, and date recorded here. Anonymous ignores are forbidden. `pnpm-workspace.yaml` currently carries no `auditConfig.ignoreGhsas` entries: resolve a dev-path advisory with `overrides` when a patched version is reachable, and use `auditConfig.ignoreGhsas` only when no override can resolve it.
 - Review: ignore entries are re-triaged during release preflight.
 
-Known dev-path advisories: `katex` low (GHSA-238p-pmpm-9mq7) via markdownlint-cli2 → micromark-extension-math, whose `^0.16` range excludes the 0.18.2 fix; vetted as unreachable from the shipping Tauri app and production Vite bundle on 2026-10-23. The `braces` high advisory (GHSA-grv7-fg5c-xmjg) vetted at the same time is resolved: the lockfile now carries the patched braces 3.0.3 and `pnpm audit` no longer reports it (verified 2026-12-08). Known Rust advisory: `zbus` 5.19.0 RUSTSEC-2026-0724 (medium 5.5) is reached only by tauri-plugin-opener / tauri-plugin-single-instance on Linux; the macOS/Windows release targets do not link zbus. Ignored in `.cargo/audit.toml` on 2026-12-27 pending upstream plugin support for zbus 6.9.0.
+Known dev-path advisories: `katex` low (GHSA-238p-pmpm-9mq7) via markdownlint-cli2 → micromark-extension-math, whose `^0.16` range excludes the 0.18.2 fix; vetted as unreachable from the shipping Tauri app and production Vite bundle on 2026-10-23 and resolved through the `pnpm-workspace.yaml` override `"katex@>=0.11.0 <0.18.2": ">=0.18.2 <0.19"` (not an ignore entry). The `braces` high advisory (GHSA-grv7-fg5c-xmjg) vetted at the same time is resolved: the lockfile now carries the patched braces 3.0.3 and `pnpm audit` no longer reports it (verified 2026-12-08). Known Rust advisory: `zbus` 5.19.0 RUSTSEC-2026-0724 (medium 5.5) is reached only by tauri-plugin-opener / tauri-plugin-single-instance on Linux; the macOS/Windows release targets do not link zbus. Ignored in `.cargo/audit.toml` on 2026-12-27 pending upstream plugin support for zbus 6.9.0.
 
 ## pnpm Version Enforcement
 
@@ -53,24 +53,11 @@ other pnpm 12.x; `--frozen-lockfile` catches a stale lockfile.
 
 ## TypeScript Version Policy
 
-`package.json` carries a single `"typescript": "^7.0.2"`. Do not add back the `@typescript/typescript6` alias or a second `typescript-7` entry unless one of the guard conditions below is tripped.
+`package.json` uses TypeScript 7 for the root `typescript` dependency (currently `"typescript": "^7.1.2"`), so normal type checking (`tsc --noEmit`) and builds run on TypeScript 7.
 
-Microsoft's documented 6.0/7.0 transition pattern aliases the root `typescript` to `@typescript/typescript6` so that tools importing the compiler API keep working, because **TypeScript 7.0 ships no programmatic API** — under 7.x, `require("typescript")` exposes only `version` and `versionMajorMinor`. That guidance assumes the project has such a tool. This one does not: an audit on 2026-09-05 found no compiler-API consumer active in any gate, and dropping the alias left `mise run ci` and `mise run build:storybook` green with no peer warnings.
+The `devDependencies` entry `"@typescript/typescript6": "^6.0.2"` is a separate load-bearing package, not an alias for the root `typescript`. Storybook 11 (currently `storybook: "^11.1.0"`) imports it in `.storybook/main.ts` (`import typescript6 from "@typescript/typescript6/package.json"` and `typescript: { docgenSpecifier: typescript6.name }`) so its docgen uses the TypeScript 6 compiler API, because TypeScript 7 ships no programmatic API.
 
-The audit found exactly three packages that require `typescript` at runtime, none of which execute here:
-
-- `react-docgen-typescript` and `@joshwooding/vite-plugin-react-docgen-typescript` — loaded only when Storybook's `typescript.reactDocgen` equals `"react-docgen-typescript"`. Storybook 8.0 flipped that default to the Babel-based `react-docgen`, and `.storybook/main.ts` does not override it.
-- `cosmiconfig` (via `shadcn`) — calls `typescript.transpileModule` only when loading a `.ts` config file. `shadcn` reads `components.json` and runs in no gate.
-
-Reinstate the alias, as a paired `"typescript": "npm:@typescript/typescript6@^6.0.2"` plus a separately named TypeScript 7 entry, if any of these becomes true:
-
-- Storybook's `typescript.reactDocgen` is set to `"react-docgen-typescript"`. The installed plugin 0.7.0 declares an open `typescript: ">= 4.3.x"`, but that range is merely stale: 0.8.0 narrowed it to `">=4.3.0 <7"` after confirming TypeScript 7 crashes it on `ts.sys`. Its TypeScript 7 backend targets 7.1 APIs and is unmerged.
-- Storybook's `experimentalDocgenServer` feature is enabled. It drives the TypeScript Language Service directly and crashes under TypeScript 7 (storybookjs/storybook#35792, open).
-- A `shadcn` config moves from `components.json` to a `.ts` file, or any new dependency reads the compiler API.
-
-Before reinstating, re-check the real resolution rather than assuming: `pnpm why typescript`, then each consumer's `typescript` peer range.
-
-The Babel-based `react-docgen` is less complete than the TypeScript-based one — Storybook documents gaps for types from external packages, enums, and `forwardRef`. Current stories do not depend on those, so the tradeoff is accepted; a props table that turns up empty is the signal to revisit it, and that revisit is what trips the first guard condition above.
+Do not remove `@typescript/typescript6` while Storybook still needs `docgenSpecifier`; removing it breaks `.storybook/main.ts` and `mise run build:storybook`. When Storybook supports TypeScript 7 docgen natively and `docgenSpecifier` is no longer required, confirm with `pnpm why @typescript/typescript6` and `mise run build:storybook` before deleting it, and update this rule in the same PR.
 
 ## React Compiler Adoption
 
