@@ -102,6 +102,33 @@ describe("article-browser-actions", () => {
     const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
     const utf8Encoder = new TextEncoder();
 
+    function countNativeApproximateGraphemes(value: string): number {
+      const isExtendLike = (codePoint: number) =>
+        (codePoint >= 0x0300 && codePoint <= 0x036f) ||
+        (codePoint >= 0x1ab0 && codePoint <= 0x1aff) ||
+        (codePoint >= 0x1dc0 && codePoint <= 0x1dff) ||
+        (codePoint >= 0x20d0 && codePoint <= 0x20ff) ||
+        (codePoint >= 0xfe00 && codePoint <= 0xfe0f) ||
+        (codePoint >= 0xfe20 && codePoint <= 0xfe2f) ||
+        (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff);
+      let count = 0;
+      let joinsNext = false;
+      for (const character of value) {
+        const codePoint = character.codePointAt(0) ?? 0;
+        if (codePoint === 0x200d) {
+          joinsNext = count > 0;
+          continue;
+        }
+        if (joinsNext || isExtendLike(codePoint)) {
+          joinsNext = false;
+          continue;
+        }
+        joinsNext = false;
+        count += 1;
+      }
+      return count;
+    }
+
     async function copyFormattedLink(url: string, format: "title" | "markdown", title: string): Promise<string> {
       calls = [];
       showToast.mockReset();
@@ -121,6 +148,7 @@ describe("article-browser-actions", () => {
       const text = String(copiedText);
       expect(parse(copyToClipboardArgs, { text }).text).toBe(text);
       expect(Array.from(graphemeSegmenter.segment(text)).length).toBeLessThanOrEqual(SHARE_COMMAND_TEXT_MAX_CHARS);
+      expect(countNativeApproximateGraphemes(text)).toBeLessThanOrEqual(SHARE_COMMAND_TEXT_MAX_CHARS);
       expect(utf8Encoder.encode(text).length).toBeLessThanOrEqual(SHARE_COMMAND_TEXT_MAX_BYTES);
       return text;
     }
@@ -173,6 +201,48 @@ describe("article-browser-actions", () => {
         expect(utf8Encoder.encode(text).length).toBeLessThanOrEqual(SHARE_COMMAND_TEXT_MAX_BYTES);
       },
     );
+
+    it.each(["title", "markdown"] as const)(
+      "keeps regional-indicator flags within the native approximate grapheme limit for %s copy",
+      async (format) => {
+        const url = "https://example.com/article?id=42";
+        const flag = "🇯🇵";
+        const title = flag.repeat(1200);
+        const full = format === "title" ? `${title} — ${url}` : `[${title}](${url})`;
+        expect(countNativeApproximateGraphemes(full)).toBeGreaterThan(SHARE_COMMAND_TEXT_MAX_CHARS);
+        expect(Array.from(graphemeSegmenter.segment(full)).length).toBeLessThanOrEqual(SHARE_COMMAND_TEXT_MAX_CHARS);
+
+        const text = await copyFormattedLink(url, format, title);
+
+        expect(text).not.toBe(url);
+        const fixed = format === "title" ? ` — ${url}` : `[](${url})`;
+        const maxFlags = Math.floor((SHARE_COMMAND_TEXT_MAX_CHARS - countNativeApproximateGraphemes(fixed) - 1) / 2);
+        const label = format === "title" ? text.slice(0, -` — ${url}`.length) : text.slice(1, -`](${url})`.length);
+        expect(label).toBe(`${flag.repeat(maxFlags)}…`);
+      },
+    );
+
+    it.each(["title", "markdown"] as const)(
+      "keeps flag, keycap, and ZWJ emoji sequences within every clipboard limit for %s copy",
+      async (format) => {
+        const url = "https://example.com/article?id=42";
+        const title = `🇯🇵1️⃣👨‍👩‍👧‍👦`.repeat(600);
+
+        const text = await copyFormattedLink(url, format, title);
+
+        expect(text).not.toBe(url);
+        expect(countNativeApproximateGraphemes(text)).toBeLessThanOrEqual(SHARE_COMMAND_TEXT_MAX_CHARS);
+      },
+    );
+
+    it("keeps the first escaped segment when only the non-ellipsis budget fits it", async () => {
+      const url = `https://example.com/${"a".repeat(2022)}`;
+      expect(url).toHaveLength(2042);
+
+      const text = await copyFormattedLink(url, "markdown", "[abcdef");
+
+      expect(text).toBe(`[\\[](${url})`);
+    });
 
     it.each(["title", "markdown"] as const)(
       "falls back to the bare URL when the URL leaves no label budget for %s copy",

@@ -140,13 +140,56 @@ function countTextGraphemes(value: string): number {
   return Array.from(clipboardGraphemeSegmenter.segment(value)).length;
 }
 
+// Mirrors the native approximate_grapheme_count in share_commands.rs so labels the
+// webview measures as short enough are not rejected by the Tauri clipboard command.
+function isNativeGraphemeExtendLike(codePoint: number): boolean {
+  return (
+    (codePoint >= 0x0300 && codePoint <= 0x036f) ||
+    (codePoint >= 0x1ab0 && codePoint <= 0x1aff) ||
+    (codePoint >= 0x1dc0 && codePoint <= 0x1dff) ||
+    (codePoint >= 0x20d0 && codePoint <= 0x20ff) ||
+    (codePoint >= 0xfe00 && codePoint <= 0xfe0f) ||
+    (codePoint >= 0xfe20 && codePoint <= 0xfe2f) ||
+    (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff)
+  );
+}
+
+function countNativeApproximateGraphemes(value: string): number {
+  let count = 0;
+  let joinsNext = false;
+  for (const character of value) {
+    const codePoint = character.codePointAt(0) ?? 0;
+    if (codePoint === 0x200d) {
+      joinsNext = count > 0;
+      continue;
+    }
+    if (joinsNext || isNativeGraphemeExtendLike(codePoint)) {
+      joinsNext = false;
+      continue;
+    }
+    joinsNext = false;
+    count += 1;
+  }
+  return count;
+}
+
 function measureUtf8Bytes(value: string): number {
   return clipboardTextEncoder.encode(value).length;
 }
 
 function fitsClipboardLimits(value: string): boolean {
   return (
-    countTextGraphemes(value) <= SHARE_COMMAND_TEXT_MAX_CHARS && measureUtf8Bytes(value) <= SHARE_COMMAND_TEXT_MAX_BYTES
+    countTextGraphemes(value) <= SHARE_COMMAND_TEXT_MAX_CHARS &&
+    countNativeApproximateGraphemes(value) <= SHARE_COMMAND_TEXT_MAX_CHARS &&
+    measureUtf8Bytes(value) <= SHARE_COMMAND_TEXT_MAX_BYTES
+  );
+}
+
+function fitsLabelBudget(value: string, maxGraphemes: number, maxBytes: number): boolean {
+  return (
+    countTextGraphemes(value) <= maxGraphemes &&
+    countNativeApproximateGraphemes(value) <= maxGraphemes &&
+    measureUtf8Bytes(value) <= maxBytes
   );
 }
 
@@ -169,7 +212,7 @@ function sanitizeArticleLabel(title: string): string {
   return stripControlCharacters(title.replaceAll(/[\t\r\n]+/g, " ")).trim();
 }
 
-function truncateLabelToBudget(
+function collectWithinBudget(
   rawLabel: string,
   maxGraphemes: number,
   maxBytes: number,
@@ -179,33 +222,39 @@ function truncateLabelToBudget(
     return null;
   }
 
-  const withEllipsis = maxGraphemes >= 2 && maxBytes >= 4;
-  const graphemeBudget = withEllipsis ? maxGraphemes - 1 : maxGraphemes;
-  const byteBudget = withEllipsis ? maxBytes - 3 : maxBytes;
-
   let result = "";
-  let usedGraphemes = 0;
-  let usedBytes = 0;
   for (const { segment } of clipboardGraphemeSegmenter.segment(rawLabel)) {
-    const transformed = transform(segment);
-    const segmentGraphemes = countTextGraphemes(transformed);
-    const segmentBytes = measureUtf8Bytes(transformed);
-    if (usedGraphemes + segmentGraphemes > graphemeBudget || usedBytes + segmentBytes > byteBudget) {
+    const candidate = `${result}${transform(segment)}`;
+    if (!fitsLabelBudget(candidate, maxGraphemes, maxBytes)) {
       break;
     }
-    result += transformed;
-    usedGraphemes += segmentGraphemes;
-    usedBytes += segmentBytes;
+    result = candidate;
   }
+  return result.length > 0 ? result : null;
+}
 
-  if (result.length === 0) {
-    return null;
+function truncateLabelToBudget(
+  rawLabel: string,
+  maxGraphemes: number,
+  maxBytes: number,
+  transform: (segment: string) => string,
+): string | null {
+  if (maxGraphemes >= 2 && maxBytes >= 4) {
+    const body = collectWithinBudget(rawLabel, maxGraphemes - 1, maxBytes - 3, transform);
+    if (body !== null) {
+      const trimmed = body.trimEnd();
+      return `${trimmed.length > 0 ? trimmed : body}${LABEL_TRUNCATION_ELLIPSIS}`;
+    }
   }
-  if (!withEllipsis) {
-    return result;
-  }
-  const trimmed = result.trimEnd();
-  return `${trimmed.length > 0 ? trimmed : result}${LABEL_TRUNCATION_ELLIPSIS}`;
+  return collectWithinBudget(rawLabel, maxGraphemes, maxBytes, transform);
+}
+
+function remainingLabelBudget(fixed: string): { maxGraphemes: number; maxBytes: number } {
+  const fixedGraphemes = Math.max(countTextGraphemes(fixed), countNativeApproximateGraphemes(fixed));
+  return {
+    maxGraphemes: SHARE_COMMAND_TEXT_MAX_CHARS - fixedGraphemes,
+    maxBytes: SHARE_COMMAND_TEXT_MAX_BYTES - measureUtf8Bytes(fixed),
+  };
 }
 
 function formatArticleLink(url: string, { format, title }: CopyArticleLinkOptions): string {
@@ -216,12 +265,8 @@ function formatArticleLink(url: string, { format, title }: CopyArticleLinkOption
     if (fitsClipboardLimits(full)) {
       return full;
     }
-    const truncated = truncateLabelToBudget(
-      label,
-      SHARE_COMMAND_TEXT_MAX_CHARS - countTextGraphemes(suffix),
-      SHARE_COMMAND_TEXT_MAX_BYTES - measureUtf8Bytes(suffix),
-      (segment) => segment,
-    );
+    const budget = remainingLabelBudget(suffix);
+    const truncated = truncateLabelToBudget(label, budget.maxGraphemes, budget.maxBytes, (segment) => segment);
     return truncated ? `${truncated}${suffix}` : url;
   }
   if (format === "markdown") {
@@ -231,13 +276,8 @@ function formatArticleLink(url: string, { format, title }: CopyArticleLinkOption
     if (fitsClipboardLimits(full)) {
       return full;
     }
-    const fixed = `[](${destination})`;
-    const truncated = truncateLabelToBudget(
-      rawText,
-      SHARE_COMMAND_TEXT_MAX_CHARS - countTextGraphemes(fixed),
-      SHARE_COMMAND_TEXT_MAX_BYTES - measureUtf8Bytes(fixed),
-      escapeMarkdownText,
-    );
+    const budget = remainingLabelBudget(`[](${destination})`);
+    const truncated = truncateLabelToBudget(rawText, budget.maxGraphemes, budget.maxBytes, escapeMarkdownText);
     return truncated ? `[${truncated}](${destination})` : url;
   }
   return url;
