@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
@@ -30,6 +30,45 @@ describe("SettingsLoadingActionButton", () => {
     expect(spinner).not.toBeNull();
     expect(spinner).toHaveAttribute("aria-hidden", "true");
     expect(screen.queryByText("Check")).not.toBeInTheDocument();
+  });
+
+  it("delays only the visual feedback and restarts the delay for each action", () => {
+    vi.useFakeTimers();
+    try {
+      const action = (loading: boolean) => (
+        <SettingsLoadingActionButton loading={loading} loadingDelayMs={200} loadingLabel="Backing up">
+          Back up now
+        </SettingsLoadingActionButton>
+      );
+      const { rerender, unmount } = render(action(false));
+      const button = screen.getByRole("button", { name: "Back up now" });
+
+      rerender(action(true));
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute("aria-busy", "true");
+      expect(button).toHaveAccessibleName("Back up now");
+      act(() => vi.advanceTimersByTime(100));
+      rerender(action(false));
+      expect(button).toBeEnabled();
+      expect(button).not.toHaveAttribute("aria-busy");
+
+      rerender(action(true));
+      act(() => vi.advanceTimersByTime(199));
+      expect(button).toHaveAccessibleName("Back up now");
+      act(() => vi.advanceTimersByTime(1));
+      expect(button).toHaveAccessibleName("Backing up");
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute("aria-busy", "true");
+
+      rerender(action(false));
+      expect(button).toHaveAccessibleName("Back up now");
+      rerender(action(true));
+      expect(button).toHaveAccessibleName("Back up now");
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the default label when no loading label is provided", () => {
