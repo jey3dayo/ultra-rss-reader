@@ -124,12 +124,7 @@ export function parseRustTestStamp(raw: string): RustTestStamp | undefined {
 }
 
 export function isRustTestStampCurrent(stamp: RustTestFingerprint | undefined, current: RustTestFingerprint): boolean {
-  return (
-    stamp !== undefined &&
-    stamp.inputsHash === current.inputsHash &&
-    stamp.rustcVersion === current.rustcVersion &&
-    stamp.headSha === current.headSha
-  );
+  return stamp !== undefined && stamp.inputsHash === current.inputsHash && stamp.rustcVersion === current.rustcVersion;
 }
 
 export function hasUncommittedRustTestInputChanges(repoRoot: string, inputFiles: readonly string[]): boolean {

@@ -110,13 +110,13 @@ describe("rust-test-stamp", () => {
     }
   });
 
-  it("accepts a stamp only when input hash, rustc version, and HEAD all match", () => {
+  it("accepts a stamp when input hash and rustc version match, regardless of HEAD", () => {
     const current: RustTestFingerprint = { inputsHash: "abc", rustcVersion: "rustc 1.0", headSha: "deadbeef" };
     const stamp: RustTestStamp = { version: 1, ...current };
     expect(isRustTestStampCurrent(stamp, current)).toBe(true);
     expect(isRustTestStampCurrent(stamp, { ...current, inputsHash: "def" })).toBe(false);
     expect(isRustTestStampCurrent(stamp, { ...current, rustcVersion: "rustc 2.0" })).toBe(false);
-    expect(isRustTestStampCurrent(stamp, { ...current, headSha: "cafef00d" })).toBe(false);
+    expect(isRustTestStampCurrent(stamp, { ...current, headSha: "cafef00d" })).toBe(true);
     expect(isRustTestStampCurrent(undefined, current)).toBe(false);
   });
 
