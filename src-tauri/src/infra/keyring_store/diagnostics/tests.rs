@@ -53,6 +53,7 @@ fn keyring_diagnostic_lines_carry_only_fixed_fields() {
     if child_scenario().is_some() {
         let error = keyring::Error::PlatformFailure(SENTINEL.into());
         log_keyring_error(CredentialKind::CloudflareAccess, KeyringOp::Save, &error);
+        log_keyring_error(CredentialKind::Raindrop, KeyringOp::Load, &error);
         log_keyring_access_failed(
             CredentialKind::FreshRssPassword,
             KeyringOp::Verify,
@@ -76,6 +77,7 @@ fn keyring_diagnostic_lines_carry_only_fixed_fields() {
         lines,
         [
             "event=keyring-access-failed credential_kind=cloudflare-access op=save failure_reason=platform",
+            "event=keyring-access-failed credential_kind=raindrop-token op=load failure_reason=platform",
             "event=keyring-access-failed credential_kind=freshrss-password op=verify failure_reason=mismatch",
             "event=keyring-read-gate-failed credential_kind=cloudflare-access mode=interactive failure_reason=caller-timeout",
             "event=keyring-credential-malformed credential_kind=cloudflare-access stage=json",

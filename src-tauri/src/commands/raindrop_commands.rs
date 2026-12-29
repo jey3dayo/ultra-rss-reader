@@ -1,5 +1,6 @@
 use super::dto::{AppError, AppErrorKind};
 use super::share_commands::normalize_reading_list_url;
+use crate::domain::error::DomainResult;
 use crate::infra::keyring_store::raindrop;
 use reqwest::{Client, StatusCode};
 use std::time::Duration;
@@ -23,7 +24,7 @@ fn save_error() -> AppError {
 
 // A canceled command must not release the lock while its blocking keyring call is still running.
 async fn locked_keyring<T: Send + 'static>(
-    operation: impl FnOnce() -> Result<T, ()> + Send + 'static,
+    operation: impl FnOnce() -> DomainResult<T> + Send + 'static,
 ) -> Result<(T, MutexGuard<'static, ()>), AppError> {
     let guard = TOKEN_ACCESS.lock().await;
     tokio::task::spawn_blocking(move || operation().map(|value| (value, guard)))
@@ -33,7 +34,7 @@ async fn locked_keyring<T: Send + 'static>(
 }
 
 async fn with_keyring<T: Send + 'static>(
-    operation: impl FnOnce() -> Result<T, ()> + Send + 'static,
+    operation: impl FnOnce() -> DomainResult<T> + Send + 'static,
 ) -> Result<T, AppError> {
     locked_keyring(operation).await.map(|(value, _)| value)
 }
@@ -129,14 +130,18 @@ pub async fn save_to_raindrop(url: String) -> Result<bool, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::error::DomainError;
 
     #[tokio::test]
     async fn cancellation_keeps_blocking_keyring_access_serialized() {
         let (started, ready) = tokio::sync::oneshot::channel();
         let (release, wait) = tokio::sync::oneshot::channel();
         let operation = tokio::spawn(with_keyring(move || {
-            started.send(()).map_err(|_| ())?;
-            wait.blocking_recv().map_err(|_| ())
+            started
+                .send(())
+                .map_err(|_| DomainError::Keychain("cancelled".into()))?;
+            wait.blocking_recv()
+                .map_err(|_| DomainError::Keychain("cancelled".into()))
         }));
         assert!(ready.await.is_ok());
         operation.abort();

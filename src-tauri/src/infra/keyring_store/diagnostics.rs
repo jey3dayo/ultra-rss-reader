@@ -7,14 +7,16 @@ use crate::domain::error::CredentialTarget;
 pub(crate) enum CredentialKind {
     FreshRssPassword,
     CloudflareAccess,
+    Raindrop,
 }
 
 impl CredentialKind {
     #[cfg(target_os = "macos")]
-    pub(crate) fn target(self) -> CredentialTarget {
+    pub(crate) fn target(self) -> Option<CredentialTarget> {
         match self {
-            Self::FreshRssPassword => CredentialTarget::Password,
-            Self::CloudflareAccess => CredentialTarget::CloudflareAccess,
+            Self::FreshRssPassword => Some(CredentialTarget::Password),
+            Self::CloudflareAccess => Some(CredentialTarget::CloudflareAccess),
+            Self::Raindrop => None,
         }
     }
 
@@ -22,6 +24,7 @@ impl CredentialKind {
         match self {
             Self::FreshRssPassword => "freshrss-password",
             Self::CloudflareAccess => "cloudflare-access",
+            Self::Raindrop => "raindrop-token",
         }
     }
 }
