@@ -6,7 +6,9 @@ import {
   UNSUPPORTED_HTTP_URL_MESSAGE,
   type UrlValidationKind,
 } from "@/lib/ui-errors";
-import { controlCharPattern, READING_LIST_URL_MAX_BYTES, textEncoder, whitespacePattern } from "./shared";
+import { controlCharPattern, SHARE_URL_MAX_BYTES, textEncoder, whitespacePattern } from "./shared";
+
+export const READING_LIST_URL_MAX_BYTES = SHARE_URL_MAX_BYTES;
 
 export function hasHttpUrlCredentials(value: string): boolean {
   try {
@@ -118,6 +120,21 @@ export const readingListUrlSchema = v.pipe(
   v.check((url) => !controlCharPattern.test(url), "Reading List URL must not contain control characters"),
   v.check((url) => !whitespacePattern.test(url), "Reading List URL must not contain whitespace"),
   v.check((url) => !hasHttpUrlCredentials(url), "Reading List URL must not contain credentials"),
+);
+
+export const shareUrlSchema = v.pipe(
+  userNavigationUrlSchema,
+  v.check(
+    (url) => textEncoder.encode(url).length <= SHARE_URL_MAX_BYTES,
+    `Share URL must be ${SHARE_URL_MAX_BYTES} UTF-8 bytes or less`,
+  ),
+  v.check((url) => !controlCharPattern.test(url), "Share URL must not contain control characters"),
+  v.check((url) => !hasHttpUrlCredentials(url), "Share URL must not contain credentials"),
+  v.transform((url) => new URL(url).href),
+  v.check(
+    (url) => textEncoder.encode(url).length <= SHARE_URL_MAX_BYTES,
+    `Share URL must be ${SHARE_URL_MAX_BYTES} UTF-8 bytes or less`,
+  ),
 );
 
 export function normalizeHttpCommandUrl(value: string): string | null {

@@ -122,6 +122,7 @@ export {
   reorderTagsArgs,
   resetFolderOrderArgs,
   revealExportedOpmlArgs,
+  saveToRaindropArgs,
   searchArticlesArgs,
   searchFeedTaggedArticlesArgs,
   setBrowserWebviewBoundsArgs,

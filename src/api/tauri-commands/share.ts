@@ -3,6 +3,7 @@ import {
   BooleanResponseSchema,
   copyToClipboardArgs,
   NullResponseSchema,
+  saveToRaindropArgs,
   setRaindropTokenArgs,
 } from "@/api/schemas";
 import { safeInvoke } from "./runtime";
@@ -29,6 +30,6 @@ export const removeRaindropToken = () =>
 export const saveToRaindrop = (url: string) =>
   safeInvoke(
     "save_to_raindrop",
-    { response: BooleanResponseSchema, args: addToReadingListArgs, redactErrorDetails: true },
+    { response: BooleanResponseSchema, args: saveToRaindropArgs, redactErrorDetails: true },
     { url },
   );

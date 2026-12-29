@@ -1,5 +1,5 @@
 use super::dto::{AppError, AppErrorKind};
-use super::share_commands::normalize_reading_list_url;
+use super::share_commands::normalize_share_url;
 use crate::domain::error::DomainResult;
 use crate::infra::keyring_store::raindrop;
 use reqwest::{Client, StatusCode};
@@ -150,7 +150,7 @@ async fn save_to_raindrop_with<F>(
 where
     F: FnOnce() -> DomainResult<Option<Zeroizing<String>>> + Send + 'static,
 {
-    let link = normalize_reading_list_url(url).ok_or_else(|| AppError::UserVisibleWithKind {
+    let link = normalize_share_url(url).ok_or_else(|| AppError::UserVisibleWithKind {
         kind: AppErrorKind::Validation,
         message: "Invalid Raindrop link.".into(),
     })?;
@@ -159,7 +159,7 @@ where
     let Some(token) = token else {
         return Ok(false);
     };
-    let response = save_request(client, endpoint, link, &token)
+    let response = save_request(client, endpoint, &link, &token)
         .send()
         .await
         .map_err(|_| save_error())?;
@@ -184,8 +184,82 @@ pub async fn save_to_raindrop(url: String) -> Result<bool, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::commands::share_commands::SHARE_URL_MAX_BYTES;
     use crate::domain::error::DomainError;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[tokio::test]
+    async fn save_normalizes_share_urls_with_external_browser_policy() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("POST", "/rest/v1/raindrop")
+            .match_header("Authorization", "Bearer dummy")
+            .match_body(mockito::Matcher::Json(serde_json::json!({
+                "link": "https://example.com/my%20article?q=a%20b",
+                "collection": {"$id": -1}
+            })))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(r#"{"result":true}"#)
+            .create_async()
+            .await;
+        let lock = Arc::new(RwLock::new(()));
+        let client = build_raindrop_client().expect("test HTTP client should build");
+
+        let result = save_to_raindrop_with(
+            &lock,
+            &client,
+            &mock_endpoint(&server, "/rest/v1/raindrop"),
+            "https://example.com/my article?q=a b",
+            stored_token(),
+        )
+        .await;
+
+        assert!(matches!(result, Ok(true)));
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn rejects_share_url_policy_violations_before_keyring_access() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("POST", "/rest/v1/raindrop")
+            .expect(0)
+            .create_async()
+            .await;
+        let lock = Arc::new(RwLock::new(()));
+        let client = build_raindrop_client().expect("test HTTP client should build");
+        let endpoint = mock_endpoint(&server, "/rest/v1/raindrop");
+        let over_limit = format!(
+            "https://example.com/{}x",
+            " ".repeat(SHARE_URL_MAX_BYTES - "https://example.com/x".len())
+        );
+
+        for url in [
+            "https://user:pass@example.com/a".to_string(),
+            "http://127.0.0.1/a".to_string(),
+            "https://example.com/a\tb".to_string(),
+            "mailto:reader@example.com".to_string(),
+            over_limit,
+        ] {
+            let result = save_to_raindrop_with(&lock, &client, &endpoint, &url, || {
+                Err(DomainError::Keychain("keyring should not be read".into()))
+            })
+            .await;
+
+            assert!(
+                matches!(
+                    result,
+                    Err(AppError::UserVisibleWithKind {
+                        kind: AppErrorKind::Validation,
+                        ..
+                    })
+                ),
+                "{url:?} should be rejected before keyring access"
+            );
+        }
+        mock.assert_async().await;
+    }
 
     fn stored_token() -> impl FnOnce() -> DomainResult<Option<Zeroizing<String>>> + Send + 'static {
         || Ok(Some(Zeroizing::new("dummy".to_string())))
