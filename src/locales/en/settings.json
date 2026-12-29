@@ -372,7 +372,7 @@
     "summary_attention": "Needs attention",
     "server_url_invalid": "Fix the FreshRSS server URL in account settings.",
     "status_label": "Status",
-    "folder_details": "Change folder and stop syncing",
+    "folder_details": "Sync folder details",
     "folder_sync_info_description": "Choose the same folder on every device using this FreshRSS account. Syncs automatically on startup, wake from sleep, regular sync completion, subscription refresh, and feed tag edits (including via MCP). While paused, edits on this device are not exchanged with other devices.",
     "folder_sync_info_aria_label": "Show folder sync details"
   },
@@ -690,12 +690,10 @@
     "open_folder_failed": "Could not open the folder. Check that it still exists.",
     "sync_heading": "Sync",
     "open_settings": "Open Sync and data settings",
-    "synced_data_heading": "Synced data",
-    "synced_data_feed_tags": "Feed tags",
     "synced_data_feed_tags_description": "Syncs feed tags and their feed assignments. Does not change FreshRSS subscriptions or categories.",
     "local_description": "Sync subscriptions and article state with operation files. Use a separate folder from feed tag sync.",
-    "folder_unset": "Not set",
-    "folder_sync_heading": "Folder sync"
+    "local_details": "Folder and manual sync",
+    "folder_sync_heading": "Sync between devices"
   },
   "data": {
     "heading": "Data management",
@@ -703,7 +701,8 @@
     "database_size": "Database size (KiB/MiB)",
     "database_size_loading": "Loading…",
     "database_size_error": "Unavailable",
-    "safety": "Backup and transfer",
+    "migration": "Data migration",
+    "individual_formats": "Import or export individual files (JSON, OPML)",
     "safety_summary": "Restore outside the app: quit it first and confirm the account and item count.",
     "safety_description": "Make sure you can roll back before changing data.",
     "safety_info_aria_label": "Show backup and restore steps",
@@ -762,7 +761,7 @@
     "backup_row_description": "Save a copy of the current database. Restore manually after quitting the app.",
     "settings_profile_transfer_description": "Transfer settings only (no articles or credentials). Contains server URLs and usernames; keep private.",
     "feed_tag_transfer_target": "Feed tags (JSON)",
-    "other": "Other",
+    "other": "Maintenance",
     "opml_target": "Subscription list (OPML)",
     "opml_row_description": "Export your subscriptions to an OPML file or import them from an OPML file.",
     "opml_account": "Subscription list account",
@@ -868,5 +867,18 @@
     }
   },
   "sync_warning_detail_more_one": "+{{count}} more issue",
-  "sync_warning_detail_more_other": "+{{count}} more issues"
+  "sync_warning_detail_more_other": "+{{count}} more issues",
+  "migrationBundle": {
+    "title": "Export migration files",
+    "account": "Subscription account",
+    "description": "Save the app settings profile for all accounts, plus subscriptions (OPML) and feed tags (JSON) for the selected account. Articles and stored credentials are excluded.",
+    "privacy": "Choose a private folder. Feed URLs are saved as-is, including any embedded tokens. Server URLs and usernames are also stored in plain text.",
+    "action": "Choose folder…",
+    "desktop": "Exporting migration files requires the desktop app.",
+    "empty": "Add a Local or FreshRSS account to export migration files.",
+    "cleanupFailed": "Export failed and temporary files could not be removed. Private data may remain in the folder you chose. Show hidden files and check for a folder starting with .urr- and ending in .partial.",
+    "failed": "Could not export migration files. Check the account and folder permissions and try again.",
+    "success": "Saved three files in {{folder}}.",
+    "cancelled": "Export canceled."
+  }
 }

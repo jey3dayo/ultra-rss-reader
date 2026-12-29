@@ -68,6 +68,7 @@ pub enum AppErrorKind {
     RateLimited,
     InvalidFeedTagTransferTarget,
     InvalidFeedTagFileExtension,
+    MigrationBundleCleanupFailed,
     FeedTagSyncLimit,
     FeedTagSyncDownloadPending,
     FeedTagSyncUnsupportedFolder,

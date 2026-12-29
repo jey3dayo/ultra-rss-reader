@@ -1,5 +1,13 @@
 type SettingsDirtyStateOwner =
-  "account" | "add-account" | "tag" | "feed-tag-transfer" | "shortcut" | "preferences" | "data" | "settings-profile";
+  | "account"
+  | "add-account"
+  | "tag"
+  | "feed-tag-transfer"
+  | "shortcut"
+  | "preferences"
+  | "data"
+  | "settings-profile"
+  | "migration-bundle";
 
 export type SettingsDirtyStateActions = { save: () => Promise<boolean>; discard: () => void };
 

@@ -40,6 +40,7 @@ export const TAURI_COMMAND_NAMES = [
   "run_feed_tag_sync",
   "export_feed_tags",
   "export_local_account_sync_operations",
+  "export_migration_bundle",
   "export_opml_to_file",
   "export_settings_profile",
   "export_settings_profile_to_file",

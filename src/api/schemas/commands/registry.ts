@@ -188,6 +188,7 @@ export const commandArgsSchemas = {
   create_or_update_browser_webview: createOrUpdateBrowserWebviewArgs,
   set_browser_webview_bounds: setBrowserWebviewBoundsArgs,
   import_opml: importOpmlArgs,
+  export_migration_bundle: exportFeedTagsArgs,
   export_opml_to_file: exportOpmlToFileArgs,
   reveal_exported_opml: revealExportedOpmlArgs,
   export_settings_profile_to_file: exportSettingsProfileToFileArgs,

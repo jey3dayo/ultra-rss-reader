@@ -408,6 +408,7 @@ pub fn run() {
             commands::sync_folder_commands::open_sync_folder,
             commands::preference_commands::get_preferences,
             commands::preference_commands::set_preference,
+            commands::settings_profile_commands::export_migration_bundle,
             commands::settings_profile_commands::export_settings_profile,
             commands::settings_profile_commands::export_settings_profile_to_file,
             commands::settings_profile_commands::import_settings_profile,

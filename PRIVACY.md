@@ -22,6 +22,8 @@ Ultra RSS Reader is a local-first desktop RSS reader. This policy describes what
 
 A manual export saves label names (including unused labels), UUIDs and assignments in a file you choose. It is not encrypted. Matching uses unsalted SHA-256 digests of feed URLs and, for FreshRSS, remote feed IDs and the server URL paired with your username. Someone with the file could check known URLs or account details against these digests. Keep the file private, including when transferring it between devices.
 
+When you export migration files together, the app writes the settings profile, subscription OPML, and subscription label JSON to a new folder at the destination you choose. These files can contain usernames, server addresses, and full feed URLs, including secrets embedded in URLs. Keep the folder private, especially if a cloud service copies it.
+
 ## Network access
 
 - The app fetches RSS/Atom feeds and web pages from the URLs you subscribe to or open.

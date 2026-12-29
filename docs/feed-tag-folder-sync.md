@@ -4,10 +4,11 @@
 
 Settings → Sync and data is the single entry point for backups, sync, and folder-based file operations. All of these live there, and account detail screens only link to it:
 
-- **Folder sync**: target account, feed tag sync folder, and status, with **Synced data: Feed tags** under it. Choose a private sync folder for feed tag sync. Select the same folder for the same FreshRSS account on each device. This does not change your FreshRSS subscriptions, categories, or server data.
-- **Local account sync**: a separate folder for local accounts, plus operation file import and export. Do not reuse the feed tag sync folder.
-- **Backup and transfer**: database backup, settings profile (JSON), subscription list (OPML), and feed tags (JSON).
-- **Other**: credential storage, database optimization, and logs (including opening the log directory).
+- **Device sync**: FreshRSS feed tag sync shows the target account and status. Open the folder details for the full path and folder controls. Select the same private folder for the same FreshRSS account on each device.
+- **Local account sync**: when a local account exists, use its own folder and open the details for manual operation file import and export.
+- **Backup**: save the current article database for recovery.
+- **Data migration**: export the migration files together or open the individual JSON and OPML controls to read or write one format.
+- **Maintenance**: expand the details for credential storage, database optimization, and the log directory.
 
 Consolidating these operations into this screen does not change storage formats or sync processing. Folder layouts, operation file formats, backup files, and JSON/OPML formats remain as described below and in their owning contracts.
 
@@ -31,18 +32,22 @@ Consolidating these operations into this screen does not change storage formats 
 - Choose the folder and run operation file import/export for local accounts from this section. The folder layout and operation file handling are unchanged.
 - Use it only for local accounts; do not point it at a feed tag sync folder.
 
-## Backup and transfer
+## Backup and data migration
 
 All entries here are manual operations and are available only from Settings → Sync and data. Folder sync never changes your subscriptions automatically.
 
 | Entry | Use |
 | --- | --- |
 | Database backup | Save the current database while the app is running. Restore it outside the app after quitting. |
-| Settings profile (JSON) | Move settings, account info, article tags, and mute keywords. Contains no articles or credentials, and is not a backup of the article library. |
+| Export migration files together | Choose one account and a private destination. The app creates a dated folder with an app-wide settings profile and the selected account’s OPML and feed tag JSON. |
+| Settings profile (JSON) | Move settings, account information, article tag names and colors, and mute keywords. For the article library and reading state, use a database backup. |
 | Subscription list (OPML) | Export or import subscriptions only. Use this for one-off manual subscription migration. Feed tags are not included. |
 | Feed tags (JSON) | Move feed tags and assignments across accounts, including feed tags without subscriptions. A subscription that does not exist locally is never created. |
 
 - OPML is for manual subscription list migration. Folder sync does not add, remove, or move subscriptions; use OPML export/import or add feeds in the app.
+- When moving to a new device with the same FreshRSS account, import the profile, sign in and sync subscriptions, then preview and import the feed tag JSON if needed. When moving to a different FreshRSS server, use that server’s OPML import to create the subscriptions before syncing them to the reader.
+- A migration export leaves the three files ready for their individual importers. Use a private destination because profiles and OPML can contain server addresses, usernames, and feed URLs, including credentials embedded in URLs.
+- An interruption can leave a hidden `.urr-*.partial` directory containing private export data in the selected destination. Use a completed dated export folder when transferring files.
 - Feed tags (JSON) is separate from folder sync and is a one-time manual transfer. Tag names are stored as readable text and hashes allow matching known URLs or accounts; keep the file private.
 
 ## Agent intake and local MCP

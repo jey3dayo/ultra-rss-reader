@@ -206,7 +206,7 @@ describe("Settings search from the command palette", () => {
     await user.click(await screen.findByRole("option", { name: "同期" }));
 
     const settings = await screen.findByRole("dialog", { name: "環境設定" });
-    const heading = within(settings).getByRole("heading", { name: "フォルダ同期" });
+    const heading = within(settings).getByRole("heading", { name: "デバイス間の同期" });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(heading).toHaveAttribute("data-settings-control", "sync-folder");
     expect(heading).toHaveClass("focus:ring-2", "focus:ring-focus-ring");
@@ -277,6 +277,8 @@ describe("Settings search from the command palette", () => {
         const settings = await screen.findByRole("dialog", { name: tSettings("preferences") });
         const heading = within(settings).getByRole("heading", { name: fixture.label });
         await waitFor(() => expect(heading).toHaveFocus());
+        expect(heading.closest("details")).toHaveAttribute("open");
+        expect(heading).toBeVisible();
         expect(heading.tagName).toBe("H3");
         expect(heading).toHaveAttribute("data-settings-control", fixture.control);
         expect(heading).toHaveClass("focus:ring-2", "focus:ring-focus-ring");

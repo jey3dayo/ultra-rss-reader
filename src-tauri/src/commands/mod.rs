@@ -56,6 +56,7 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         "get_database_info"
         | "vacuum_database"
         | "backup_database"
+        | "export_migration_bundle"
         | "export_feed_tags"
         | "preview_feed_tag_import"
         | "import_feed_tags"

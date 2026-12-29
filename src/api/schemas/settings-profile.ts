@@ -51,6 +51,13 @@ export const SettingsProfileSchema = s.strictObject({
 
 const nonnegativeCountSchema = v.pipe(v.number(), v.integer(), v.finite(), v.minValue(0));
 
+export const MigrationBundleSummarySchema = v.nullable(
+  s.strictObject({
+    folder: v.pipe(v.string(), v.regex(/^URR-[a-zA-Z0-9-]+$/u)),
+    omitted: nonnegativeCountSchema,
+  }),
+);
+
 export const SettingsProfileImportResultSchema = s.strictObject({
   accounts_created: nonnegativeCountSchema,
   accounts_updated: nonnegativeCountSchema,

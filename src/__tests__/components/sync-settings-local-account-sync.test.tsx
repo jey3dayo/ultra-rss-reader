@@ -178,9 +178,9 @@ describe("SyncSettings local account folder sync", () => {
   it("shows the local account section after folder sync and before backup and transfer with the separate folder warning", async () => {
     const { calls } = setupSync();
 
-    const syncHeading = await screen.findByRole("heading", { name: "Folder sync", level: 3 });
+    const syncHeading = await screen.findByRole("heading", { name: "Sync between devices", level: 3 });
     const heading = await screen.findByRole("heading", { name: "Local account sync" });
-    const backupHeading = screen.getByRole("heading", { name: "Backup and transfer" });
+    const backupHeading = screen.getByRole("heading", { name: "Backup" });
     expect(
       screen.getByText(
         "Sync subscriptions and article state with operation files. Use a separate folder from feed tag sync.",
@@ -206,7 +206,7 @@ describe("SyncSettings local account folder sync", () => {
       ],
     });
 
-    expect(await screen.findByRole("heading", { name: "Folder sync", level: 3 })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Sync between devices", level: 3 })).toBeVisible();
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: "Local account sync" })).not.toBeInTheDocument();
     });
@@ -244,6 +244,7 @@ describe("SyncSettings local account folder sync", () => {
     await waitFor(() => {
       expect(calls).toContainEqual({ cmd: "get_local_account_sync_settings", args: { accountId: "local-a" } });
     });
+    await user.click(await screen.findByText("Folder and manual sync"));
     expect(await within(getSection("Local account sync")).findByDisplayValue("/tmp/a")).toBeVisible();
   });
 
@@ -288,6 +289,7 @@ describe("SyncSettings local account folder sync", () => {
     });
     expect(within(section).getByRole("status")).toHaveTextContent("Paused");
 
+    await user.click(await screen.findByText("Folder and manual sync"));
     const folderInput = within(section).getByLabelText("Folder path");
     await user.clear(folderInput);
     await user.type(folderInput, "/tmp/NewFolder");
@@ -361,6 +363,8 @@ describe("SyncSettings local account folder sync", () => {
     await screen.findAllByText("Local fixture");
     const section = getSection("Local account sync");
     const path = await within(section).findByText(fullPath);
+    expect(path).not.toBeVisible();
+    await user.click(await screen.findByText("Folder and manual sync"));
     expect(path).toBeVisible();
     expect(path).toHaveClass("select-text");
     expect(within(section).getByRole("status")).toHaveTextContent("Paused");
@@ -403,6 +407,7 @@ describe("SyncSettings local account folder sync", () => {
     });
     await screen.findAllByText("Local fixture");
     const section = getSection("Local account sync");
+    await user.click(await screen.findByText("Folder and manual sync"));
     const folderInput = await within(section).findByLabelText("Folder path");
     await user.clear(folderInput);
     await user.type(folderInput, "/tmp/UnsavedFolder");
@@ -432,6 +437,7 @@ describe("SyncSettings local account folder sync", () => {
     const picker = within(section).getByRole("combobox", { name: "Account" });
     await waitFor(() => expect(picker).toBeEnabled());
 
+    await user.click(await screen.findByText("Folder and manual sync"));
     await user.click(await within(section).findByRole("button", { name: "Save folder" }));
 
     await waitFor(() => expect(within(section).getByRole("combobox", { name: "Account" })).toBeDisabled());
@@ -463,6 +469,7 @@ describe("SyncSettings local account folder sync", () => {
       ],
       settingsSyncAccountId: "local-a",
     });
+    await user.click(await screen.findByText("Folder and manual sync"));
     await screen.findByRole("button", { name: "Save folder" });
     const section = getSection("Local account sync");
 
@@ -478,6 +485,7 @@ describe("SyncSettings local account folder sync", () => {
     await user.click(within(section).getByRole("combobox", { name: "Account" }));
     await user.click(await screen.findByRole("option", { name: "Local B" }));
 
+    await user.click(await screen.findByText("Folder and manual sync"));
     await waitFor(() => {
       expect(within(getSection("Local account sync")).getByRole("button", { name: "Save folder" })).toBeEnabled();
     });

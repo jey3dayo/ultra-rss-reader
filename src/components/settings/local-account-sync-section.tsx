@@ -5,16 +5,10 @@ import type { AccountDto } from "@/api/tauri-commands";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
+import { SyncDetails } from "@/components/settings/shared/sync-details";
 import { SyncFolderLocation } from "@/components/settings/shared/sync-folder-location";
 import { SyncStatusSummary } from "@/components/settings/shared/sync-status-summary";
-import {
-  Input,
-  LabeledControlRow,
-  LabeledSelectRow,
-  LabeledSwitchRow,
-  SettingsInfoPopover,
-  SurfaceCard,
-} from "@/design-system";
+import { Input, LabeledSelectRow, LabeledSwitchRow, SettingsInfoPopover, SurfaceCard } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useUiStore } from "@/stores/ui-store";
 import { type LocalAccountSyncResult, useLocalAccountSync } from "./hooks/use-local-account-sync";
@@ -43,21 +37,8 @@ function LocalSyncSectionFrame({ children }: { children: ReactNode }) {
 }
 
 export function LocalAccountSyncSection() {
-  const { t } = useTranslation("settings");
-  const { t: tc } = useTranslation("common");
   const accounts = useAccounts();
-
-  if (!accounts.data) {
-    return (
-      <LocalSyncSectionFrame>
-        <p role="status" className="text-sm text-foreground-soft">
-          {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
-        </p>
-      </LocalSyncSectionFrame>
-    );
-  }
-
-  const items = accounts.data.filter(({ kind }) => kind === "Local");
+  const items = accounts.data?.filter(({ kind }) => kind === "Local") ?? [];
   if (items.length === 0) return null;
   return <LocalAccountSyncPicker items={items} />;
 }
@@ -143,64 +124,6 @@ function localSyncSummaryState({
   if (!savedFolderName) return "off";
   if (busy) return "working";
   return enabled ? "on" : "paused";
-}
-
-function LocalSyncSavedFolder({
-  accountId,
-  controls,
-  disabled,
-}: {
-  accountId: string;
-  controls: LocalAccountSyncResult;
-  disabled: boolean;
-}) {
-  const { t } = useTranslation("settings");
-  const savedFolderDisplay = controls.savedLocalSyncFolderPath ?? controls.savedLocalSyncFolderName;
-  if (!savedFolderDisplay) {
-    return (
-      <LabeledControlRow label={t("sync.folder_location")}>
-        <span className="text-sm text-foreground-soft">{t("sync.folder_unset")}</span>
-      </LabeledControlRow>
-    );
-  }
-  return (
-    <SyncFolderLocation
-      key={savedFolderDisplay}
-      accountId={accountId}
-      folderName={controls.savedLocalSyncFolderName}
-      folderPath={controls.savedLocalSyncFolderPath}
-      disabled={disabled}
-    />
-  );
-}
-
-function LocalSyncStatusRows({
-  controls,
-  state,
-}: {
-  controls: LocalAccountSyncResult;
-  state: LocalSyncSummaryState | null;
-}) {
-  const { t } = useTranslation("settings");
-  if (!state) return null;
-  return (
-    <>
-      <LabeledControlRow label={t("tag_sync.status_label")}>
-        <span
-          role="status"
-          className={state === "attention" ? "text-sm text-state-danger-foreground" : "text-sm text-foreground-soft"}
-        >
-          {t(`tag_sync.summary_${state}`)}
-        </span>
-      </LabeledControlRow>
-      {controls.localSyncStatus ? (
-        <SyncStatusSummary
-          lastSyncAt={controls.localSyncStatus.lastSyncAt}
-          outboxCount={controls.localSyncStatus.outboxCount}
-        />
-      ) : null}
-    </>
-  );
 }
 
 function LocalSyncFolderInput({
@@ -325,9 +248,7 @@ function LocalAccountSyncBody({
           {tc("loading")}
         </p>
       ) : null}
-      {controls.localSyncLoadState === "error" ? (
-        <LocalSyncStatusRows controls={controls} state={localSyncState} />
-      ) : null}
+      {localSyncState && <SyncStatusSummary state={localSyncState} activity={controls.localSyncStatus} />}
       {controls.localSyncLoadState === "ready" ? (
         <>
           <div data-testid="local-sync-enabled-toggle">
@@ -346,14 +267,22 @@ function LocalAccountSyncBody({
               disabled={localSyncDisabled || hasUnsavedFolderPath}
             />
           </div>
-          <LocalSyncSavedFolder accountId={accountId} controls={controls} disabled={localSyncDisabled} />
-          <LocalSyncStatusRows controls={controls} state={localSyncState} />
-          <LocalSyncFolderInput controls={controls} disabled={localSyncDisabled} saveDisabled={saveDisabled} />
-          <LocalSyncOperations
-            controls={controls}
-            disabled={manualDisabled}
-            hasUnsavedFolderPath={hasUnsavedFolderPath}
-          />
+          <SyncDetails label={t("sync.local_details")} reveal={!savedFolderPath}>
+            <SyncFolderLocation
+              key={savedFolderPath}
+              accountId={accountId}
+              folderName={controls.savedLocalSyncFolderName}
+              folderPath={controls.savedLocalSyncFolderPath}
+              disabled={localSyncDisabled}
+            />
+            <p className="text-sm text-foreground-soft">{t("account.local_sync_summary")}</p>
+            <LocalSyncFolderInput controls={controls} disabled={localSyncDisabled} saveDisabled={saveDisabled} />
+            <LocalSyncOperations
+              controls={controls}
+              disabled={manualDisabled}
+              hasUnsavedFolderPath={hasUnsavedFolderPath}
+            />
+          </SyncDetails>
         </>
       ) : null}
     </div>

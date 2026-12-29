@@ -50,12 +50,13 @@ function findRequestedControl(root: HTMLElement | null, id: string): HTMLElement
   if (
     control == null ||
     control.matches(":disabled,[aria-disabled=true],[data-disabled]") ||
-    control.closest("[hidden],[inert]") ||
-    control.checkVisibility?.({ checkVisibilityCSS: true }) === false
+    control.closest("[hidden],[inert]")
   ) {
     return null;
   }
-  return control;
+  const details = control.closest("details");
+  if (details) details.open = true;
+  return control.checkVisibility?.({ checkVisibilityCSS: true }) === false ? null : control;
 }
 
 const HIDDEN_SCROLLBAR_CLASS = "[&>[data-slot='scroll-area-scrollbar']]:hidden";

@@ -34,6 +34,7 @@ pub(crate) use crate::repository::mute_keyword::MuteKeywordRepository;
 pub(crate) use crate::repository::preference::PreferenceRepository;
 #[cfg(test)]
 pub(crate) use crate::repository::tag::TagRepository;
+use crate::service::migration_bundle::{failed, MigrationBundle, MigrationBundleSummary};
 use crate::service::settings_profile::export;
 #[cfg(test)]
 pub(crate) use crate::service::settings_profile::export::{
@@ -53,6 +54,29 @@ pub(crate) use crate::service::settings_profile::types::{
     SettingsProfile, SettingsProfileAccount, SettingsProfileMuteKeyword, SettingsProfileTag,
     SETTINGS_PROFILE_CONTENT_TYPE, SETTINGS_PROFILE_IMPORT_MAX_BYTES, SETTINGS_PROFILE_VERSION,
 };
+use tauri_plugin_dialog::DialogExt;
+
+#[tauri::command]
+pub async fn export_migration_bundle(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    account_id: String,
+) -> Result<Option<MigrationBundleSummary>, AppError> {
+    let database = state.db.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(folder) = app.dialog().file().blocking_pick_folder() else {
+            return Ok(None);
+        };
+        let parent = folder.into_path().map_err(|_| failed())?;
+        let bundle = {
+            let db = crate::commands::try_lock_db(&database)?;
+            MigrationBundle::collect(&db, account_id)?
+        };
+        bundle.save(&parent).map(Some)
+    })
+    .await
+    .map_err(|_| failed())?
+}
 
 #[tauri::command]
 pub fn export_settings_profile(state: State<'_, AppState>) -> Result<String, AppError> {

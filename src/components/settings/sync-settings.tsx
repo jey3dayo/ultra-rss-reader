@@ -13,11 +13,16 @@ import { useOpenLogDir } from "@/components/settings/hooks/use-open-log-dir";
 import { useRegisterSettingsDirtyState } from "@/components/settings/hooks/use-settings-dirty-state-registry";
 import { useSettingsProfileController } from "@/components/settings/hooks/use-settings-profile-controller";
 import { LocalAccountSyncSection } from "@/components/settings/local-account-sync-section";
+import { MigrationBundleExport } from "@/components/settings/migration-bundle-export";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
+import {
+  SETTINGS_INFO_SURFACE_CLASS,
+  SETTINGS_SECTION_PADDING_CLASS,
+} from "@/components/settings/shared/settings-surface";
+import { SyncDetails } from "@/components/settings/shared/sync-details";
 import { FOCUSABLE_HEADING_CLASS_NAME, PHRASE_AWARE_TEXT_CLASS_NAME } from "@/constants";
 import {
   ConfirmDialogView,
@@ -67,6 +72,8 @@ export function SyncSettings({ focusCredentialStorage = false, onCredentialStora
 
   useEffect(() => {
     if (!focusCredentialStorage) return;
+    const details = credentialStorageRef.current?.closest("details");
+    if (details) details.open = true;
     if (credentialStorage.loadErrorMessage || (credentialStorage.loaded && !credentialStorage.configurable)) {
       onCredentialStorageFocused?.();
       return;
@@ -105,7 +112,8 @@ export function SyncSettings({ focusCredentialStorage = false, onCredentialStora
       <div className="grid gap-4">
         <FolderSyncSection />
         <LocalAccountSyncSection />
-        <BackupAndTransferSection controller={controller} profile={profile} />
+        <BackupSection controller={controller} />
+        <MigrationSection profile={profile} />
         <OtherSettingsSection
           controller={controller}
           credentialStorage={credentialStorage}
@@ -133,14 +141,6 @@ function FolderSyncSection() {
       className={SETTINGS_SECTION_PADDING_CLASS}
     >
       <FolderSyncAccountSettings />
-      <div className="mt-4 border-t border-border pt-4">
-        <h4 className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, "mb-3")}>{t("sync.synced_data_heading")}</h4>
-        <LabeledControlRow
-          label={t("sync.synced_data_feed_tags")}
-          description={t("sync.synced_data_feed_tags_description")}
-          className="py-0 lg:grid-cols-1 lg:gap-y-0"
-        />
-      </div>
     </SettingsSection>
   );
 }
@@ -186,6 +186,7 @@ function FolderSyncAccountSettings() {
           onChange={setAccountId}
         />
       )}
+      <p className="text-sm text-foreground-soft">{t("sync.synced_data_feed_tags_description")}</p>
       <AccountFeedTagSync key={current.id} account={current} />
     </div>
   );
@@ -212,24 +213,11 @@ function AccountFeedTagSync({ account }: { account: AccountDto }) {
   return <FeedTagSyncSection accountId={account.id} />;
 }
 
-function BackupAndTransferSection({
-  controller,
-  profile,
-}: {
-  controller: DataSettingsController;
-  profile: SettingsProfileController;
-}) {
+function BackupSection({ controller }: { controller: DataSettingsController }) {
   const { t } = useTranslation("settings");
-  const { t: tc } = useTranslation("common");
-  const accounts = useAccounts();
-  const items = accounts.data?.filter(({ kind }) => kind === "Local" || kind === "FreshRss") ?? [];
-  const hasItems = items.length > 0;
   const backupUnavailable = controller.backingUp || controller.vacuuming;
-  const firstRunIntent = useUiStore((state) => state.settingsFirstRunIntent);
-  const focusOpmlAccountId = firstRunIntent?.phase === "focus-opml" ? firstRunIntent.accountId : null;
-
   return (
-    <SettingsSection heading={t("data.safety")} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
+    <SettingsSection heading={t("data.backup")} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
       <LabeledControlRow
         label={t("data.backup_target_database")}
         description={t("data.backup_row_description")}
@@ -257,61 +245,75 @@ function BackupAndTransferSection({
         )}
       </LabeledControlRow>
       <SettingsErrorAlert message={controller.actionFailures?.backup} />
+    </SettingsSection>
+  );
+}
 
-      <div className="pt-4">
+function MigrationSection({ profile }: { profile: SettingsProfileController }) {
+  const { t } = useTranslation("settings");
+  const { t: tc } = useTranslation("common");
+  const accounts = useAccounts();
+  const items = accounts.data?.filter(({ kind }) => kind === "Local" || kind === "FreshRss") ?? [];
+  const hasItems = items.length > 0;
+  const firstRunIntent = useUiStore((state) => state.settingsFirstRunIntent);
+  const focusOpmlAccountId = firstRunIntent?.phase === "focus-opml" ? firstRunIntent.accountId : null;
+
+  return (
+    <SettingsSection heading={t("data.migration")} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
+      <MigrationBundleExport />
+      <SyncDetails label={t("data.individual_formats")}>
         <SettingsProfileRow profile={profile} />
-      </div>
-
-      <div className="mt-4 border-t border-border pt-4">
-        <h3
-          data-settings-control="opml-transfer"
-          tabIndex={-1}
-          className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, FOCUSABLE_HEADING_CLASS_NAME)}
-        >
-          {t("data.opml_target")}
-        </h3>
-        <p className="mb-4 text-sm leading-[1.5] text-foreground-soft">{t("data.opml_row_description")}</p>
-        {!accounts.data ? (
-          <p role="status" className="text-sm text-foreground-soft">
-            {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
-          </p>
-        ) : hasItems ? (
-          <OpmlTransferPicker items={items} focusAccountId={focusOpmlAccountId} />
-        ) : (
-          <p role="status" className="text-sm text-foreground-soft">
-            {t("labels.no_account")}
-          </p>
-        )}
-      </div>
-
-      <div className="mt-4 border-t border-border pt-4">
-        <div className="flex items-center gap-1.5">
+        <div className="mt-4 border-t border-border pt-4">
           <h3
-            data-settings-control="feed-tag-transfer"
+            data-settings-control="opml-transfer"
             tabIndex={-1}
-            className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, "mb-0", FOCUSABLE_HEADING_CLASS_NAME)}
+            className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, FOCUSABLE_HEADING_CLASS_NAME)}
           >
-            {t("data.feed_tag_transfer_target")}
+            {t("data.opml_target")}
           </h3>
-          <SettingsInfoPopover
-            title={t("data.feed_tag_transfer_target")}
-            content={t("feed_tag_file.note")}
-            ariaLabel={t("feed_tag_file.info_aria_label")}
-          />
+          <p className="mb-4 text-sm leading-[1.5] text-foreground-soft">{t("data.opml_row_description")}</p>
+          {!accounts.data ? (
+            <p role="status" className="text-sm text-foreground-soft">
+              {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
+            </p>
+          ) : hasItems ? (
+            <OpmlTransferPicker items={items} focusAccountId={focusOpmlAccountId} />
+          ) : (
+            <p role="status" className="text-sm text-foreground-soft">
+              {t("labels.no_account")}
+            </p>
+          )}
         </div>
-        <p className="mb-4 text-sm leading-[1.5] text-foreground-soft">{t("feed_tag_file.summary")}</p>
-        {!accounts.data ? (
-          <p role="status" className="text-sm text-foreground-soft">
-            {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
-          </p>
-        ) : hasItems ? (
-          <ManualFeedTagTransferPicker items={items} />
-        ) : (
-          <p role="status" className="text-sm text-foreground-soft">
-            {t("labels.no_account")}
-          </p>
-        )}
-      </div>
+
+        <div className="mt-4 border-t border-border pt-4">
+          <div className="flex items-center gap-1.5">
+            <h3
+              data-settings-control="feed-tag-transfer"
+              tabIndex={-1}
+              className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, "mb-0", FOCUSABLE_HEADING_CLASS_NAME)}
+            >
+              {t("data.feed_tag_transfer_target")}
+            </h3>
+            <SettingsInfoPopover
+              title={t("data.feed_tag_transfer_target")}
+              content={t("feed_tag_file.note")}
+              ariaLabel={t("feed_tag_file.info_aria_label")}
+            />
+          </div>
+          <p className="mb-4 text-sm leading-[1.5] text-foreground-soft">{t("feed_tag_file.summary")}</p>
+          {!accounts.data ? (
+            <p role="status" className="text-sm text-foreground-soft">
+              {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
+            </p>
+          ) : hasItems ? (
+            <ManualFeedTagTransferPicker items={items} />
+          ) : (
+            <p role="status" className="text-sm text-foreground-soft">
+              {t("labels.no_account")}
+            </p>
+          )}
+        </div>
+      </SyncDetails>
     </SettingsSection>
   );
 }
@@ -439,6 +441,8 @@ function OpmlTransferRow({
     if (!focusImport || unavailable) return;
     const button = importButtonRef.current;
     if (!button) return;
+    const details = button.closest("details");
+    if (details) details.open = true;
     button.scrollIntoView?.({ block: "center" });
     button.focus();
     const ui = useUiStore.getState();
@@ -603,67 +607,77 @@ function OtherSettingsSection({
   const logActionLabel = openingLogDir ? t("history_and_logs.opening_log_dir") : t("history_and_logs.open_log_dir");
 
   return (
-    <SettingsSection heading={t("data.other")} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
-      <div ref={credentialStorageRef}>
-        <CredentialStorageRow credentialStorage={credentialStorage} />
-      </div>
-      <LabeledControlRow
-        label={t("data.optimize_row")}
-        description={vacuumDescriptionText}
-        labelAccessory={
-          <SettingsInfoPopover
-            title={t("data.optimize_row")}
-            content={t("data.vacuum_description")}
-            ariaLabel={t("data.vacuum_info_aria_label")}
-          />
-        }
-        className={ACTION_ROW_CLASS_NAME}
-      >
-        {({ descriptionId }) => (
-          <div className="flex flex-wrap items-center gap-3 lg:justify-end">
-            <span
-              className="text-sm text-foreground-soft"
-              data-database-size-status={controller.databaseSizeStatus}
-              role="status"
-              aria-live="polite"
-            >
-              {databaseSizeDisplayValue}
-            </span>
-            <SettingsLoadingActionButton
-              aria-describedby={descriptionId}
-              size="standalone"
-              disabled={vacuumActionUnavailable}
-              loading={controller.vacuuming}
-              loadingLabel={t("data.vacuuming")}
-              onClick={() => void controller.handleVacuum()}
-            >
-              {controller.vacuuming ? t("data.vacuuming") : t("data.vacuum")}
-            </SettingsLoadingActionButton>
-          </div>
+    <section aria-label={t("data.other")} className={cn(SETTINGS_INFO_SURFACE_CLASS, SETTINGS_SECTION_PADDING_CLASS)}>
+      <SyncDetails
+        label={t("data.other")}
+        reveal={Boolean(
+          credentialStorage.errorMessage ||
+            credentialStorage.cleanupNotice ||
+            controller.actionFailures?.vacuum ||
+            openLogDirError,
         )}
-      </LabeledControlRow>
-      <SettingsErrorAlert message={controller.actionFailures?.vacuum} />
-      <LabeledControlRow
-        label={t("history_and_logs.logs")}
-        description={t("history_and_logs.open_log_dir_description")}
-        className={ACTION_ROW_CLASS_NAME}
       >
-        <SettingsLoadingActionButton
-          size="standalone"
-          disabled={openingLogDir}
-          loading={openingLogDir}
-          loadingLabel={logActionLabel}
-          onClick={() => void handleOpenLogDir()}
+        <div ref={credentialStorageRef}>
+          <CredentialStorageRow credentialStorage={credentialStorage} />
+        </div>
+        <LabeledControlRow
+          label={t("data.optimize_row")}
+          description={vacuumDescriptionText}
+          labelAccessory={
+            <SettingsInfoPopover
+              title={t("data.optimize_row")}
+              content={t("data.vacuum_description")}
+              ariaLabel={t("data.vacuum_info_aria_label")}
+            />
+          }
+          className={ACTION_ROW_CLASS_NAME}
         >
-          {logActionLabel}
-        </SettingsLoadingActionButton>
-      </LabeledControlRow>
-      {openLogDirError ? (
-        <p role="alert" className="mt-2.5 text-sm leading-[1.5] text-state-danger-foreground">
-          {openLogDirError}
-        </p>
-      ) : null}
-    </SettingsSection>
+          {({ descriptionId }) => (
+            <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+              <span
+                className="text-sm text-foreground-soft"
+                data-database-size-status={controller.databaseSizeStatus}
+                role="status"
+                aria-live="polite"
+              >
+                {databaseSizeDisplayValue}
+              </span>
+              <SettingsLoadingActionButton
+                aria-describedby={descriptionId}
+                size="standalone"
+                disabled={vacuumActionUnavailable}
+                loading={controller.vacuuming}
+                loadingLabel={t("data.vacuuming")}
+                onClick={() => void controller.handleVacuum()}
+              >
+                {controller.vacuuming ? t("data.vacuuming") : t("data.vacuum")}
+              </SettingsLoadingActionButton>
+            </div>
+          )}
+        </LabeledControlRow>
+        <SettingsErrorAlert message={controller.actionFailures?.vacuum} />
+        <LabeledControlRow
+          label={t("history_and_logs.logs")}
+          description={t("history_and_logs.open_log_dir_description")}
+          className={ACTION_ROW_CLASS_NAME}
+        >
+          <SettingsLoadingActionButton
+            size="standalone"
+            disabled={openingLogDir}
+            loading={openingLogDir}
+            loadingLabel={logActionLabel}
+            onClick={() => void handleOpenLogDir()}
+          >
+            {logActionLabel}
+          </SettingsLoadingActionButton>
+        </LabeledControlRow>
+        {openLogDirError ? (
+          <p role="alert" className="mt-2.5 text-sm leading-[1.5] text-state-danger-foreground">
+            {openLogDirError}
+          </p>
+        ) : null}
+      </SyncDetails>
+    </section>
   );
 }
 

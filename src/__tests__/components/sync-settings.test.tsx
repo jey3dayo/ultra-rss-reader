@@ -138,9 +138,9 @@ describe("SyncSettings", () => {
     await user.click(within(nav).getByRole("button", { name: "同期とデータ" }));
 
     expect(within(dialog).getByRole("heading", { name: "同期とデータ" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "フォルダ同期", level: 3 })).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "バックアップと移行" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "その他" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "デバイス間の同期", level: 3 })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "バックアップ" })).toBeInTheDocument();
+    expect(within(dialog).getByText("メンテナンス").closest("details")).not.toHaveAttribute("open");
     expect(within(dialog).getByText("同期フォルダとデータのバックアップ・移行を管理します。")).toBeInTheDocument();
     expect(within(dialog).queryByRole("heading", { name: "手動ファイル移行（JSON）" })).not.toBeInTheDocument();
   });
@@ -193,9 +193,9 @@ describe("SyncSettings", () => {
     await user.click(within(nav).getByRole("button", { name: "Sync and data" }));
 
     expect(within(dialog).getByRole("heading", { name: "Sync and data" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "Folder sync", level: 3 })).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "Backup and transfer" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "Other" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Sync between devices", level: 3 })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Data migration" })).toBeInTheDocument();
+    expect(within(dialog).getByText("Maintenance").closest("details")).not.toHaveAttribute("open");
     expect(within(dialog).getByText("Manage sync folders, backups, and data transfer.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("heading", { name: "Manual file transfer (JSON)" })).not.toBeInTheDocument();
   });
@@ -282,19 +282,20 @@ describe("SyncSettings", () => {
         { id: "remote", name: "FreshRSS fixture", kind: "FreshRss", serverUrl: "https://reader.example.test" },
       ],
     });
-    const folderSection = (await screen.findByRole("heading", { name: "Folder sync", level: 3 })).closest("section");
+    const folderSection = (await screen.findByRole("heading", { name: "Sync between devices", level: 3 })).closest(
+      "section",
+    );
     if (!folderSection) throw new Error("expected Folder sync section");
     expect(await within(folderSection).findByText("Not set up")).toBeVisible();
     expect(within(folderSection).queryByRole("combobox", { name: "Account" })).not.toBeInTheDocument();
     expect(within(folderSection).queryByText("Local fixture")).not.toBeInTheDocument();
-    expect(within(folderSection).getByRole("heading", { name: "Synced data" })).toBeVisible();
-    expect(within(folderSection).getByText("Feed tags")).toBeVisible();
+    expect(within(folderSection).getByText(/not encrypted/)).toBeVisible();
     expect(
       within(folderSection).getByText(
         "Syncs feed tags and their feed assignments. Does not change FreshRSS subscriptions or categories.",
       ),
     ).toBeVisible();
-    expect(screen.getByRole("combobox", { name: "Target account" })).toBeInTheDocument();
+    expect(screen.getByText(/Import or export individual files/).closest("details")).not.toHaveAttribute("open");
     expect(calls).toContainEqual({ cmd: "get_feed_tag_sync", args: { accountId: "remote" } });
     await user.click(within(folderSection).getByRole("button", { name: "Choose folder" }));
     await waitFor(() =>
@@ -425,6 +426,8 @@ describe("SyncSettings", () => {
     });
     expect((await screen.findAllByText("Paused")).length).toBeGreaterThan(0);
     const path = await screen.findByText(fullPath);
+    expect(path).not.toBeVisible();
+    await user.click(screen.getByText("Sync folder details"));
     expect(path).toBeVisible();
     expect(path).toHaveClass("select-text");
     await user.click(screen.getByRole("button", { name: "Open folder" }));
@@ -445,7 +448,7 @@ describe("SyncSettings", () => {
         report: { conflicts: [], local_conflicts: [], unmatched: 0 },
       }),
     });
-    const summary = await screen.findByText("Change folder and stop syncing");
+    const summary = await screen.findByText("Sync folder details");
     const details = summary.closest("details");
     if (!details) throw new Error("expected the folder actions to be inside details");
     expect(details).not.toHaveAttribute("open");
@@ -464,20 +467,29 @@ describe("SyncSettings", () => {
         report: { conflicts: [], local_conflicts: [], unmatched: 0 },
       }),
     });
-    const summary = await screen.findByText("Change folder and stop syncing");
+    const summary = await screen.findByText("Sync folder details");
     const details = summary.closest("details");
     if (!details) throw new Error("expected the folder actions to be inside details");
     expect(details).toHaveAttribute("open");
   });
 
-  it("renders one backup and transfer section with database, settings profile, OPML, and feed tag JSON rows in order", async () => {
+  it("keeps backup separate and reveals individual migration formats on demand", async () => {
     await i18n.changeLanguage("en");
     setupSync();
-    const backup = await screen.findByRole("heading", { name: "Backup and transfer" });
-    const section = backup.closest("section");
-    if (!section) throw new Error("expected backup section");
-    const database = within(section).getByText("Database backup");
-    expect(within(section).getByRole("button", { name: "Back up now" })).toBeVisible();
+    const backup = (await screen.findByRole("heading", { name: "Backup" })).closest("section");
+    if (!backup) throw new Error("expected backup section");
+    const database = within(backup).getByText("Database backup");
+    expect(within(backup).getByRole("button", { name: "Back up now" })).toBeVisible();
+    const section = screen.getByRole("heading", { name: "Data migration" }).closest("section");
+    if (!section) throw new Error("expected migration section");
+    expect(within(section).getByText("Settings profile (JSON)")).not.toBeVisible();
+    const user = userEvent.setup();
+    const summary = within(section)
+      .getByText(/Import or export individual files/)
+      .closest("summary");
+    if (!summary) throw new Error("expected migration disclosure");
+    await user.click(summary);
+    expect(summary.closest("details")).toHaveAttribute("open");
     const profile = within(section).getByText("Settings profile (JSON)");
     expect(
       within(section).getByText(
@@ -494,15 +506,17 @@ describe("SyncSettings", () => {
     expect(database.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(profile.compareDocumentPosition(opml) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(opml.compareDocumentPosition(feedTags) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByRole("heading", { name: "Backup and transfer" })).toHaveLength(1);
+    expect(screen.getAllByRole("heading", { name: "Data migration" })).toHaveLength(1);
   });
   it("runs database backup and log directory actions from Sync and data", async () => {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
     const { calls } = setupSync();
-    await screen.findByRole("heading", { name: "Backup and transfer" });
+    await screen.findByRole("heading", { name: "Data migration" });
     await user.click(screen.getByRole("button", { name: "Back up now" }));
     await waitFor(() => expect(calls).toContainEqual({ cmd: "backup_database", args: {} }));
+    expect(screen.getByText("Open log directory")).not.toBeVisible();
+    await user.click(screen.getByText("Maintenance"));
     await user.click(screen.getByRole("button", { name: "Open log directory" }));
     await waitFor(() => expect(calls).toContainEqual({ cmd: "open_log_dir", args: {} }));
     expect(useUiStore.getState().toastMessage?.message).toBe("Database backed up");
@@ -511,6 +525,7 @@ describe("SyncSettings", () => {
   it("does not start the plaintext migration until the confirmation is accepted", async () => {
     const user = userEvent.setup();
     const { calls } = setupSync();
+    await user.click(screen.getByText("メンテナンス"));
     const combobox = await screen.findByRole("combobox", { name: "認証情報の保存先" });
     expect(combobox).toHaveTextContent("OS標準のキーチェーン（推奨）");
 
@@ -537,6 +552,7 @@ describe("SyncSettings", () => {
   it("does not migrate when the plaintext confirmation is dismissed with Escape", async () => {
     const user = userEvent.setup();
     const { calls } = setupSync();
+    await user.click(screen.getByText("メンテナンス"));
     const combobox = await screen.findByRole("combobox", { name: "認証情報の保存先" });
 
     await user.click(combobox);
@@ -558,6 +574,7 @@ describe("SyncSettings", () => {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
     const { calls } = setupSync();
+    await user.click(screen.getByText("Maintenance"));
     const combobox = await screen.findByRole("combobox", { name: "Credential storage" });
 
     await user.click(combobox);
@@ -589,6 +606,7 @@ describe("SyncSettings", () => {
         throw new Error("keyring unavailable");
       },
     });
+    await user.click(screen.getByText("メンテナンス"));
     const combobox = await screen.findByRole("combobox", { name: "認証情報の保存先" });
 
     await user.click(combobox);
@@ -611,6 +629,7 @@ describe("SyncSettings", () => {
     setupSync({
       setCredentialStorage: (storage) => ({ storage, configurable: true, cleanup_incomplete: true }),
     });
+    await user.click(screen.getByText("メンテナンス"));
     const combobox = await screen.findByRole("combobox", { name: "認証情報の保存先" });
 
     await user.click(combobox);
@@ -636,6 +655,7 @@ describe("SyncSettings", () => {
   it("shows the local-file credential warning only when local file storage is selected", async () => {
     await i18n.changeLanguage("en");
     setupSync({ credentialStorage: { storage: "os_keychain", configurable: true } });
+    await userEvent.setup().click(screen.getByText("Maintenance"));
     await screen.findByRole("combobox", { name: "Credential storage" });
     expect(screen.queryByText(/Credentials are stored unencrypted/)).not.toBeInTheDocument();
     expect(screen.getByText("Choose where credentials for all accounts are stored.")).toBeVisible();
@@ -644,6 +664,7 @@ describe("SyncSettings", () => {
   it("shows the local-file credential warning when local file storage is selected", async () => {
     await i18n.changeLanguage("en");
     setupSync({ credentialStorage: { storage: "local_file", configurable: true } });
+    await userEvent.setup().click(screen.getByText("Maintenance"));
     await screen.findByRole("combobox", { name: "Credential storage" });
     expect(
       screen.getByText(
@@ -656,6 +677,7 @@ describe("SyncSettings", () => {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
     setupSync();
+    await userEvent.setup().click(screen.getByText("Maintenance"));
     await screen.findByRole("combobox", { name: "Credential storage" });
     await user.click(screen.getByRole("button", { name: "Show credential storage details" }));
     expect(
@@ -669,7 +691,7 @@ describe("SyncSettings", () => {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
     setupSync();
-    await screen.findByRole("heading", { name: "Folder sync", level: 3 });
+    await screen.findByRole("heading", { name: "Sync between devices", level: 3 });
     await user.click(screen.getByRole("button", { name: "Show folder sync details" }));
     expect(
       screen.getByText(
@@ -682,6 +704,7 @@ describe("SyncSettings", () => {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
     setupSync();
+    await user.click(screen.getByText(/Import or export individual files/));
     await screen.findByRole("heading", { name: "Feed tags (JSON)" });
     await user.click(screen.getByRole("button", { name: "Show feed tag JSON transfer details" }));
     expect(
@@ -706,6 +729,8 @@ describe("SyncSettings", () => {
     });
     expect((await screen.findAllByText("On")).length).toBeGreaterThan(0);
     expect(JSON.stringify(calls)).not.toContain(fullPath);
-    expect(await screen.findByText(fullPath)).toBeVisible();
+    expect(await screen.findByText(fullPath)).not.toBeVisible();
+    await userEvent.setup().click(screen.getByText("Sync folder details"));
+    expect(screen.getByText(fullPath)).toBeVisible();
   });
 });

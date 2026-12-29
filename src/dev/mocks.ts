@@ -378,6 +378,9 @@ export function setupDevMocks(
         parseBrowserMockArgs("reveal_exported_opml", rawIpcPayload);
         return null;
 
+      case "export_migration_bundle":
+        parseBrowserMockArgs("export_migration_bundle", rawIpcPayload);
+        throw { type: "UserVisible", message: i18n.t("settings:migrationBundle.desktop") } satisfies AppError;
       case "export_feed_tags":
         parseBrowserMockArgs("export_feed_tags", rawIpcPayload);
         throw desktopOnlyTagFiles();

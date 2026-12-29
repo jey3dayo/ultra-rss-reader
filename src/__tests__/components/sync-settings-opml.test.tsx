@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
@@ -71,15 +71,16 @@ function setupSync({
   });
   setupTauriMocks(recorder.handler);
   const { wrapper } = createQueryWrapper();
+  const firstRun = useUiStore.getState().settingsFirstRunIntent;
   render(<SyncSettings />, { wrapper });
+  if (!firstRun) fireEvent.click(screen.getByText(/Import or export individual files/));
   return { calls: recorder.calls };
 }
 
-function getBackupSection(): HTMLElement {
-  const heading = screen.getByRole("heading", { name: "Backup and transfer" });
-  const section = heading.closest("section");
-  if (!section) throw new Error("expected backup section");
-  return section;
+function getIndividualFormats(): HTMLElement {
+  const details = screen.getByText(/Import or export individual files/).closest("details");
+  if (!details) throw new Error("expected individual file disclosure");
+  return details;
 }
 
 afterEach(() => {
@@ -92,11 +93,12 @@ describe("SyncSettings OPML transfer", () => {
   it("imports an OPML file into the selected Local account and shows the result in the row", async () => {
     const user = userEvent.setup();
     const { calls } = setupSync();
-    const section = await waitFor(getBackupSection);
-    expect(within(section).getByTestId("opml-import-input")).toHaveAttribute("tabindex", "-1");
+    const section = getIndividualFormats();
+    const input = await within(section).findByTestId("opml-import-input");
+    expect(input).toHaveAttribute("tabindex", "-1");
     const file = new File(['<opml version="2.0"><body /></opml>'], "feeds.opml", { type: "text/xml" });
 
-    await user.upload(within(section).getByTestId("opml-import-input"), file);
+    await user.upload(input, file);
 
     await waitFor(() => {
       expect(calls).toContainEqual({
@@ -112,9 +114,9 @@ describe("SyncSettings OPML transfer", () => {
     const user = userEvent.setup();
     showSaveDialogMock.mockResolvedValue("/tmp/FreshRSS-feeds.opml");
     const { calls } = setupSync();
-    const section = await waitFor(getBackupSection);
+    const section = getIndividualFormats();
 
-    await user.click(within(section).getByRole("combobox", { name: "Subscription list account" }));
+    await user.click(await within(section).findByRole("combobox", { name: "Subscription list account" }));
     await user.click(await screen.findByRole("option", { name: "FreshRSS fixture" }));
     await user.click(within(section).getByRole("button", { name: "Export OPML" }));
 
@@ -137,10 +139,10 @@ describe("SyncSettings OPML transfer", () => {
         throw { type: "UserVisible", message: "Invalid OPML" };
       },
     });
-    const section = await waitFor(getBackupSection);
+    const section = getIndividualFormats();
     const file = new File(["not opml"], "broken.opml", { type: "text/xml" });
 
-    await user.upload(within(section).getByTestId("opml-import-input"), file);
+    await user.upload(await within(section).findByTestId("opml-import-input"), file);
 
     expect(await within(section).findByRole("alert")).toHaveTextContent("Failed to import OPML: Invalid OPML");
   });
@@ -149,11 +151,11 @@ describe("SyncSettings OPML transfer", () => {
     const user = userEvent.setup();
     const pending = createDeferred<unknown>();
     setupSync({ importOpml: () => pending.promise });
-    const section = await waitFor(getBackupSection);
-    const picker = within(section).getByRole("combobox", { name: "Subscription list account" });
+    const section = getIndividualFormats();
+    const picker = await within(section).findByRole("combobox", { name: "Subscription list account" });
     const file = new File(["<opml />"], "feeds.opml", { type: "text/xml" });
 
-    await user.upload(within(section).getByTestId("opml-import-input"), file);
+    await user.upload(await within(section).findByTestId("opml-import-input"), file);
 
     await waitFor(() => expect(picker).toBeDisabled());
     expect(within(section).getByRole("button", { name: "Importing OPML…" })).toBeDisabled();
@@ -170,12 +172,13 @@ describe("SyncSettings OPML transfer", () => {
     });
     const { calls } = setupSync();
 
-    const section = await waitFor(getBackupSection);
+    const section = getIndividualFormats();
     await waitFor(() => expect(useUiStore.getState().settingsFirstRunIntent).toBeNull());
-    expect(within(section).getByRole("combobox", { name: "Subscription list account" })).toHaveTextContent(
+    expect(await within(section).findByRole("combobox", { name: "Subscription list account" })).toHaveTextContent(
       "Local fixture",
     );
     await waitFor(() => expect(within(section).getByRole("button", { name: "Import OPML" })).toHaveFocus());
+    expect(within(section).getByRole("button", { name: "Import OPML" })).toBeVisible();
     expect(calls.some(({ cmd }) => cmd === "import_opml")).toBe(false);
   });
 });
