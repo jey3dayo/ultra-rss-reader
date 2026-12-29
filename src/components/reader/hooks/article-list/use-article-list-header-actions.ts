@@ -48,7 +48,10 @@ export function useArticleListHeaderActions({
 
     switch (selection.type) {
       case "all": {
-        if (!feedTagRead) return;
+        if (!feedTagRead) {
+          showToast(t("mark_all_read_unavailable_in_view"));
+          return;
+        }
         const { accountId, tagId, count } = feedTagRead;
         confirmMarkAllRead({
           count,
@@ -91,6 +94,6 @@ export function useArticleListHeaderActions({
 
   return {
     handleMarkAllRead,
-    markAllReadDisabled: unsupportedSelection || (selection.type === "all" && !feedTagRead),
+    markAllReadDisabled: unsupportedSelection || (selection.type === "all" && (!feedTagRead || feedTagRead.count <= 0)),
   };
 }
