@@ -1,4 +1,5 @@
 import { Result } from "@praha/byethrow";
+import { SHARE_COMMAND_TEXT_MAX_BYTES, SHARE_COMMAND_TEXT_MAX_CHARS } from "@/api/schemas/commands";
 import { type AppError, addToReadingList, openInBrowser } from "@/api/tauri-commands";
 import {
   type ArticleActionError,
@@ -129,13 +130,115 @@ type CopyArticleLinkOptions = ArticleToastActionParams & {
   title?: string | null;
 };
 
+const clipboardGraphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const clipboardTextEncoder = new TextEncoder();
+const MARKDOWN_TEXT_ESCAPE_PATTERN = /[\\[\]*_`~<>&]/g;
+const MARKDOWN_DESTINATION_ESCAPE_PATTERN = /[\\()<>&]/g;
+const LABEL_TRUNCATION_ELLIPSIS = "…";
+
+function countTextGraphemes(value: string): number {
+  return Array.from(clipboardGraphemeSegmenter.segment(value)).length;
+}
+
+function measureUtf8Bytes(value: string): number {
+  return clipboardTextEncoder.encode(value).length;
+}
+
+function fitsClipboardLimits(value: string): boolean {
+  return (
+    countTextGraphemes(value) <= SHARE_COMMAND_TEXT_MAX_CHARS && measureUtf8Bytes(value) <= SHARE_COMMAND_TEXT_MAX_BYTES
+  );
+}
+
+function escapeMarkdownText(value: string): string {
+  return value.replaceAll(MARKDOWN_TEXT_ESCAPE_PATTERN, "\\$&");
+}
+
+function stripControlCharacters(value: string): string {
+  let result = "";
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code >= 0x20 && (code < 0x7f || code > 0x9f)) {
+      result += character;
+    }
+  }
+  return result;
+}
+
+function sanitizeArticleLabel(title: string): string {
+  return stripControlCharacters(title.replaceAll(/[\t\r\n]+/g, " ")).trim();
+}
+
+function truncateLabelToBudget(
+  rawLabel: string,
+  maxGraphemes: number,
+  maxBytes: number,
+  transform: (segment: string) => string,
+): string | null {
+  if (maxGraphemes <= 0 || maxBytes <= 0) {
+    return null;
+  }
+
+  const withEllipsis = maxGraphemes >= 2 && maxBytes >= 4;
+  const graphemeBudget = withEllipsis ? maxGraphemes - 1 : maxGraphemes;
+  const byteBudget = withEllipsis ? maxBytes - 3 : maxBytes;
+
+  let result = "";
+  let usedGraphemes = 0;
+  let usedBytes = 0;
+  for (const { segment } of clipboardGraphemeSegmenter.segment(rawLabel)) {
+    const transformed = transform(segment);
+    const segmentGraphemes = countTextGraphemes(transformed);
+    const segmentBytes = measureUtf8Bytes(transformed);
+    if (usedGraphemes + segmentGraphemes > graphemeBudget || usedBytes + segmentBytes > byteBudget) {
+      break;
+    }
+    result += transformed;
+    usedGraphemes += segmentGraphemes;
+    usedBytes += segmentBytes;
+  }
+
+  if (result.length === 0) {
+    return null;
+  }
+  if (!withEllipsis) {
+    return result;
+  }
+  const trimmed = result.trimEnd();
+  return `${trimmed.length > 0 ? trimmed : result}${LABEL_TRUNCATION_ELLIPSIS}`;
+}
+
 function formatArticleLink(url: string, { format, title }: CopyArticleLinkOptions): string {
-  const label = title?.trim().replaceAll(/[\t\r\n]+/g, " ");
-  if (format === "title" && label) return `${label} — ${url}`;
+  const label = title ? sanitizeArticleLabel(title) : undefined;
+  if (format === "title" && label) {
+    const suffix = ` — ${url}`;
+    const full = `${label}${suffix}`;
+    if (fitsClipboardLimits(full)) {
+      return full;
+    }
+    const truncated = truncateLabelToBudget(
+      label,
+      SHARE_COMMAND_TEXT_MAX_CHARS - countTextGraphemes(suffix),
+      SHARE_COMMAND_TEXT_MAX_BYTES - measureUtf8Bytes(suffix),
+      (segment) => segment,
+    );
+    return truncated ? `${truncated}${suffix}` : url;
+  }
   if (format === "markdown") {
-    const text = (label || url).replaceAll(/[\\[\]*_`~<>&]/g, "\\$&");
-    const destination = url.replaceAll(/[\\()<>&]/g, "\\$&").replaceAll(" ", "%20");
-    return `[${text}](${destination})`;
+    const destination = url.replaceAll(MARKDOWN_DESTINATION_ESCAPE_PATTERN, "\\$&").replaceAll(" ", "%20");
+    const rawText = label || url;
+    const full = `[${escapeMarkdownText(rawText)}](${destination})`;
+    if (fitsClipboardLimits(full)) {
+      return full;
+    }
+    const fixed = `[](${destination})`;
+    const truncated = truncateLabelToBudget(
+      rawText,
+      SHARE_COMMAND_TEXT_MAX_CHARS - countTextGraphemes(fixed),
+      SHARE_COMMAND_TEXT_MAX_BYTES - measureUtf8Bytes(fixed),
+      escapeMarkdownText,
+    );
+    return truncated ? `[${truncated}](${destination})` : url;
   }
   return url;
 }
