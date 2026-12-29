@@ -17,9 +17,10 @@ export type RustTestStamp = RustTestFingerprint & { version: 1 };
 
 // Roots whose contents Rust tests may read: src-tauri sources, manifests, SQL
 // migrations, capabilities, config JSON, include_str! fixtures, and docs embedded
-// by tests. `target/`, `gen/`, and app icons are build artifacts, not test inputs.
+// by tests. App icons are inputs too: generate_context! embeds them when the lib
+// compiles. `target/` and `gen/` are build artifacts, not test inputs.
 const INPUT_ROOTS = ["src-tauri", "tests/fixtures", "docs"] as const;
-const EXCLUDED_DIRECTORY_NAMES = new Set(["target", "gen", "icons"]);
+const EXCLUDED_DIRECTORY_NAMES = new Set(["target", "gen"]);
 
 export function isRustTestInputFile(relativePath: string): boolean {
   const normalizedPath = relativePath.split(sep).join("/");

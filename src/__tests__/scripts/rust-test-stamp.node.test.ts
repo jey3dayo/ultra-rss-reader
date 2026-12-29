@@ -70,6 +70,7 @@ describe("rust-test-stamp", () => {
       "src-tauri/Cargo.lock",
       "src-tauri/Cargo.toml",
       "src-tauri/capabilities/default.json",
+      "src-tauri/icons/icon.png",
       "src-tauri/migrations/V1__initial.sql",
       "src-tauri/src/lib.rs",
       "src-tauri/tauri.conf.json",
@@ -84,7 +85,7 @@ describe("rust-test-stamp", () => {
     expect(isRustTestInputFile("docs/incident-runbook.md")).toBe(true);
     expect(isRustTestInputFile("src-tauri/target/debug/lib.rs")).toBe(false);
     expect(isRustTestInputFile("src-tauri/gen/schemas/lib.rs")).toBe(false);
-    expect(isRustTestInputFile("src-tauri/icons/icon.png")).toBe(false);
+    expect(isRustTestInputFile("src-tauri/icons/icon.png")).toBe(true);
     expect(isRustTestInputFile("Cargo.lock")).toBe(false);
     expect(isRustTestInputFile("src/lib.rs")).toBe(false);
   });
