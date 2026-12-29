@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
-import { SHARE_COMMAND_TEXT_MAX_CHARS } from "@/api/schemas/commands";
+import { safeParse } from "valibot";
+import { SHARE_COMMAND_TEXT_MAX_CHARS, saveToRaindropArgs } from "@/api/schemas/commands";
 import { type ArticleDto, openExternalUrl, saveToRaindrop } from "@/api/tauri-commands";
 import { normalizeArticleExternalBrowserUrl } from "@/lib/articles/article-actions";
 
@@ -76,17 +77,11 @@ export async function openArticleEmailShare(article: ArticleDto): Promise<void> 
 const pendingRaindropLinks = new Set<string>();
 
 export async function saveArticleToRaindrop(url: string) {
-  const normalizedResult = normalizeArticleExternalBrowserUrl(url);
-  if (Result.isFailure(normalizedResult)) {
+  const parsed = safeParse(saveToRaindropArgs, { url });
+  if (!parsed.success) {
     return "failed";
   }
-
-  let normalizedUrl: string;
-  try {
-    normalizedUrl = new URL(Result.unwrap(normalizedResult)).href;
-  } catch {
-    return "failed";
-  }
+  const normalizedUrl = parsed.output.url;
 
   if (pendingRaindropLinks.has(normalizedUrl)) return;
   pendingRaindropLinks.add(normalizedUrl);
