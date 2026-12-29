@@ -37,7 +37,7 @@ The Publisher value and the rest of the Product Identity are in `msix/Package.ap
 | --- | --- | --- |
 | `src-tauri/tauri.store.conf.json` | Merged over `tauri.conf.json` with `--config` | Turns off updater artifacts and replaces the updater config with an empty one |
 | `msix/Package.appxmanifest`, `msix/Assets/` | Generated once by `winapp manifest generate`, then committed | MSIX identity, version, capabilities, and tile assets |
-| `.github/workflows/store-msix.yml` | Successful tag-push Release workflow completion, published stable GitHub Release, or manual `workflow_dispatch` | Builds and uploads the `store-msix` artifact. For an eligible release, calls `scripts/release/submit-store.ps1` to submit through the Store API |
+| `.github/workflows/store-msix.yml` | Successful tag-push Release workflow completion, published stable GitHub Release, or manual `workflow_dispatch` | Builds and uploads the `store-msix` artifact. Builds with the `local-mcp-preview,local-mcp-direct` Cargo features and packs the `urr-mcp` companion alongside the main exe. For an eligible release, calls `scripts/release/submit-store.ps1` to submit through the Store API |
 
 The manifest lives under `msix/` instead of the repository root because `Assets/` would collide with the existing `assets/` directory on case-insensitive file systems.
 
@@ -51,7 +51,7 @@ A repo-contracts test (`keeps store config updater disabled via empty config ins
 
 ### WebView2Loader.dll is not needed in the package
 
-The MSIX contains only the exe, `Assets/`, and the PRI file. `WebView2Loader.dll` is produced in `src-tauri/target/release/` but is not packed, and this is correct: `webview2-com` links the loader statically (`WebView2LoaderStatic.lib`). The main window and the child Web Preview webview both work in the packaged app. Do not add the DLL to the package on a review bot's suggestion.
+The MSIX contains the main exe and the local MCP companion `urr-mcp.exe` alongside it, plus `Assets/` and the PRI file. `WebView2Loader.dll` is produced in `src-tauri/target/release/` but is not packed, and this is correct: `webview2-com` links the loader statically (`WebView2LoaderStatic.lib`). The main window and the child Web Preview webview both work in the packaged app. Do not add the DLL to the package on a review bot's suggestion.
 
 `src-tauri/build_support/webview2_loader.rs` still has to find the DLL for the non-Store build. Cargo 1.100 changed the build-cache layout from `build/<pkg-hash>/out/` to `build/<package>/<hash>/out/`, and the helper searches both.
 
@@ -135,6 +135,12 @@ These are accepted as known constraints for now. When triaging a Windows data pr
 Checked on a sideloaded package: feed sync, SQLite writes, reading existing credentials from Windows Credential Manager, opening links in the default browser, Web Preview, and the disabled update menu item.
 
 Not yet verified: saving a new credential from inside the package, and launching on a machine without the WebView2 runtime.
+
+### Local MCP in the Store package
+
+The Store build compiles the `local-mcp-preview,local-mcp-direct` Cargo features and includes the `urr-mcp.exe` companion in the package, so **Settings → MCP** offers the same account picker, access switches, and copy-settings controls as the direct build. The workflow verifies that the produced MSIX contains `urr-mcp.exe`, but the runtime behavior inside the package has not yet been verified on a Windows real device. Before Store submission, sideload the package and verify with a real local MCP client that Credential Manager pairing works from inside the package, the companion executes from the WindowsApps path, and read, preview, apply, and replay all work.
+
+Direct and Store builds also share the local MCP pairing service name (`ultra-rss-reader-local-mcp`) when both are built with `local-mcp-direct`. Do not run both builds with local MCP enabled at the same time; the pairing entry is shared, so one build can replace or revoke the other's pairing.
 
 ### Command palette update action
 

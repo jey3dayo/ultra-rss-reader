@@ -162,7 +162,11 @@ jobs:
 
       - name: Build store executable
         shell: bash
-        run: pnpm tauri build --no-bundle --config src-tauri/tauri.store.conf.json --ci
+        run: pnpm tauri build --no-bundle --config src-tauri/tauri.store.conf.json --ci --features local-mcp-preview,local-mcp-direct
+
+      - name: Build local MCP companion
+        shell: bash
+        run: cargo build --manifest-path src-tauri/Cargo.toml --locked --release --features local-mcp-preview,local-mcp-direct --bin urr-mcp
 
       - uses: microsoft/setup-WinAppCli@v0.3
         with:
@@ -174,7 +178,20 @@ jobs:
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path dist-msix | Out-Null
           Copy-Item src-tauri\target\release\ultra-rss-reader.exe dist-msix\
+          Copy-Item src-tauri\target\release\urr-mcp.exe dist-msix\
           winapp pack .\dist-msix --manifest msix\Package.appxmanifest --output .\ultra-rss-reader.msix
+
+      - name: Validate produced MSIX contains local MCP companion
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = Get-Item .\ultra-rss-reader.msix -ErrorAction SilentlyContinue
+          if (-not $package) { throw "winapp pack did not produce the expected .msix package." }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($package.FullName)
+          try {
+            if (-not $archive.GetEntry("urr-mcp.exe")) { throw "Produced MSIX does not contain urr-mcp.exe." }
+          } finally { $archive.Dispose() }
 
       - name: Validate produced MSIX version
         if: steps.intent.outputs.release_tag != ''

@@ -247,19 +247,27 @@ it("reports a clipboard rejection and allows retrying the same client configurat
   expect(attempts[1]).toEqual(attempts[0]);
 });
 
-it("shows local MCP unavailable on Store installations without exposing agent request controls", async () => {
+it("renders the normal account picker, switches, and copy controls on Store installations", async () => {
   vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
-  const { calls } = setup();
-  expect(await screen.findByRole("heading", { name: "Local MCP is unavailable in this version" })).toHaveAttribute(
-    "data-settings-control",
-    "mcp-account",
-  );
-  expect(screen.getByText(/Microsoft Store version does not support local MCP/)).toBeVisible();
-  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-  expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-  expect(screen.queryByText(/Add a FreshRSS or Local account/)).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Copy connection settings" })).not.toBeInTheDocument();
-  expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access" || cmd === "list_accounts")).toBe(false);
+  const { calls } = setup({ initialReadGranted: true });
+  expect(await screen.findByRole("heading", { name: "MCP" })).toHaveAttribute("data-settings-control", "mcp-account");
+  expect(await screen.findByRole("combobox")).toBeVisible();
+  expect(screen.getByRole("switch", { name: "Allow MCP clients on this device to read" })).toBeVisible();
+  expect(screen.getByRole("switch", { name: organize })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Copy connection settings" })).toBeVisible();
+  expect(calls.some(({ cmd }) => cmd === "list_accounts")).toBe(true);
+  expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access")).toBe(true);
+});
+
+it("renders the normal local MCP controls on Store installations with only a local account", async () => {
+  vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
+  const { calls } = setup({ localOnly: true });
+  expect(await screen.findByRole("heading", { name: "MCP" })).toHaveAttribute("data-settings-control", "mcp-account");
+  expect(await screen.findByRole("switch", { name: "Allow MCP clients on this device to read" })).toBeVisible();
+  expect(screen.getByRole("switch", { name: organize })).toBeVisible();
+  expect(screen.queryByText(/Microsoft Store version does not support local MCP/)).not.toBeInTheDocument();
+  expect(calls.some(({ cmd }) => cmd === "list_accounts")).toBe(true);
+  expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access")).toBe(true);
 });
 
 it("retries an MCP status error on the MCP screen", async () => {
@@ -328,26 +336,15 @@ it("explains a missing companion while keeping the read permission visible", asy
   expect(screen.queryByRole("switch", { name: "Agent requests" })).not.toBeInTheDocument();
 });
 
-it("explains Store limitations even with only a local account", async () => {
-  vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
-  const { calls } = setup({ localOnly: true });
-  expect(await screen.findByRole("heading", { name: "Local MCP is unavailable in this version" })).toBeVisible();
-  expect(screen.getByText(/Microsoft Store version does not support local MCP/)).toBeVisible();
-  expect(screen.queryByText(/Add a FreshRSS or Local account to use local MCP/)).not.toBeInTheDocument();
-  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-  expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-  expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access" || cmd === "list_accounts")).toBe(false);
-});
-
-it("explains Store limitations without an account prompt when no FreshRSS account exists", async () => {
+it("shows the normal account prompt on Store installations when no MCP account exists", async () => {
   vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
   const { calls } = setup({ noAccounts: true });
-  expect(await screen.findByRole("heading", { name: "Local MCP is unavailable in this version" })).toBeVisible();
-  expect(screen.getByText(/Microsoft Store version does not support local MCP/)).toBeVisible();
-  expect(screen.queryByText(/Add a FreshRSS or Local account to use local MCP/)).not.toBeInTheDocument();
+  expect(await screen.findByText("Add a FreshRSS or Local account to use local MCP.")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "MCP" })).toHaveAttribute("data-settings-control", "mcp-account");
   expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-  expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access" || cmd === "list_accounts")).toBe(false);
+  expect(screen.queryByText(/Microsoft Store version does not support local MCP/)).not.toBeInTheDocument();
+  expect(calls.some(({ cmd }) => cmd === "list_accounts")).toBe(true);
 });
 
 it.each([
