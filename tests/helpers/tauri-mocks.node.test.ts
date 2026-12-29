@@ -65,6 +65,7 @@ const INTENTIONALLY_UNHANDLED_DEFAULT_MOCK_COMMANDS = [
   "delete_feed_tag",
   "discover_feeds",
   "download_update",
+  "export_migration_bundle",
   "export_opml_to_file",
   "export_settings_profile",
   "get_article_tags",
