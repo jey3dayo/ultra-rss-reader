@@ -18,6 +18,7 @@ import {
   hasHttpUrlCredentials,
   isValidSupportedExternalUrl,
   readingListUrlSchema,
+  shareUrlSchema,
   userNavigationUrlSchema,
 } from "./url";
 
@@ -135,6 +136,10 @@ export const openInBrowserArgs = s.object({
 
 export const addToReadingListArgs = s.object({
   url: readingListUrlSchema,
+});
+
+export const saveToRaindropArgs = s.object({
+  url: shareUrlSchema,
 });
 
 export const setRaindropTokenArgs = s.object({

@@ -9,7 +9,32 @@ const READING_LIST_COMMAND_ERROR: &str = "Failed to add to Reading List. Try aga
 const CLIPBOARD_TEXT_ERROR: &str = "Invalid clipboard text";
 pub(crate) const CLIPBOARD_TEXT_MAX_CHARS: usize = 2048;
 pub(crate) const CLIPBOARD_TEXT_MAX_BYTES: usize = CLIPBOARD_TEXT_MAX_CHARS * 4;
-pub(crate) const READING_LIST_URL_MAX_BYTES: usize = 16 * 1024;
+pub(crate) const SHARE_URL_MAX_BYTES: usize = 16 * 1024;
+pub(crate) const READING_LIST_URL_MAX_BYTES: usize = SHARE_URL_MAX_BYTES;
+
+pub(super) fn normalize_share_url(url: &str) -> Option<String> {
+    let trimmed = url.trim();
+    let lower = trimmed.to_lowercase();
+    if trimmed.len() > SHARE_URL_MAX_BYTES
+        || trimmed.chars().any(char::is_control)
+        || !(lower.starts_with("http://") || lower.starts_with("https://"))
+    {
+        return None;
+    }
+
+    let parsed = reqwest::Url::parse(trimmed).ok()?;
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return None;
+    }
+    if validate_user_navigation_url(&parsed).is_err() {
+        return None;
+    }
+    if parsed.as_str().len() > SHARE_URL_MAX_BYTES {
+        return None;
+    }
+
+    Some(parsed.into())
+}
 
 pub(super) fn normalize_reading_list_url(url: &str) -> Option<&str> {
     let trimmed = url.trim();
@@ -200,12 +225,70 @@ pub async fn add_to_reading_list(_url: String) -> Result<(), AppError> {
 #[cfg(test)]
 mod tests {
     use super::{
-        clipboard_write_error, normalize_reading_list_url, reading_list_command_error,
-        reading_list_launch_error, reading_list_script, redacted_reading_list_diagnostic_text,
-        validate_clipboard_text, CLIPBOARD_TEXT_ERROR, CLIPBOARD_TEXT_MAX_BYTES,
-        CLIPBOARD_TEXT_MAX_CHARS, READING_LIST_COMMAND_ERROR, READING_LIST_URL_ERROR,
-        READING_LIST_URL_MAX_BYTES,
+        clipboard_write_error, normalize_reading_list_url, normalize_share_url,
+        reading_list_command_error, reading_list_launch_error, reading_list_script,
+        redacted_reading_list_diagnostic_text, validate_clipboard_text, CLIPBOARD_TEXT_ERROR,
+        CLIPBOARD_TEXT_MAX_BYTES, CLIPBOARD_TEXT_MAX_CHARS, READING_LIST_COMMAND_ERROR,
+        READING_LIST_URL_ERROR, READING_LIST_URL_MAX_BYTES, SHARE_URL_MAX_BYTES,
     };
+
+    #[test]
+    fn normalizes_share_urls_with_external_browser_policy() {
+        assert_eq!(
+            normalize_share_url("https://example.com/my article?q=a b"),
+            Some("https://example.com/my%20article?q=a%20b".to_string())
+        );
+        assert_eq!(
+            normalize_share_url(" https://example.com/article "),
+            Some("https://example.com/article".to_string())
+        );
+
+        let max_url = format!(
+            "https://example.com/article?token={}",
+            "x".repeat(SHARE_URL_MAX_BYTES - "https://example.com/article?token=".len())
+        );
+        assert_eq!(normalize_share_url(&max_url), Some(max_url));
+
+        let spaced_max_url = format!(
+            "https://example.com/{}x",
+            " ".repeat(SHARE_URL_MAX_BYTES - "https://example.com/x".len())
+        );
+        assert_eq!(spaced_max_url.len(), SHARE_URL_MAX_BYTES);
+        assert!(normalize_share_url(&spaced_max_url).is_none());
+    }
+
+    #[test]
+    fn rejects_share_urls_with_credentials_private_hosts_control_chars_or_unsupported_schemes() {
+        for url in [
+            "https://user:pass@example.com/a",
+            "https://user@example.com/a",
+            "http://127.0.0.1/a",
+            "http://localhost/a",
+            "http://10.0.0.1/a",
+            "https://example.com/a\tb",
+            "https://example.com/a\nb",
+            "https://example.com/a\rb",
+            "https://example.com/a\u{0000}b",
+            "mailto:reader@example.com",
+            "javascript:alert(1)",
+            "file:///tmp/article.html",
+            "",
+        ] {
+            assert!(
+                normalize_share_url(url).is_none(),
+                "{url} should be rejected as a share URL"
+            );
+        }
+    }
+
+    #[test]
+    fn keeps_reading_list_url_whitespace_policy_separate_from_share_urls() {
+        assert_eq!(
+            normalize_share_url("https://example.com/my article"),
+            Some("https://example.com/my%20article".to_string())
+        );
+        assert!(normalize_reading_list_url("https://example.com/my article").is_none());
+    }
 
     #[test]
     fn builds_reading_list_script_for_http_urls() {

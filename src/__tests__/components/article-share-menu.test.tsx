@@ -109,6 +109,25 @@ describe("ArticleShareMenu", () => {
     );
   });
 
+  it("normalizes article URLs with spaces before saving to Raindrop", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(chrome, "hasTauriRuntime").mockReturnValue(true);
+    const save = vi.spyOn(commands, "saveToRaindrop").mockResolvedValue(Result.succeed(true));
+    const showToast = vi.fn();
+    renderShareMenu({
+      article: { ...article, url: "https://example.com/my article" },
+      showToast,
+    });
+
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    const item = await screen.findByRole("menuitem", { name: i18n.t("reader:raindrop.save") });
+    await user.click(item);
+
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledWith("https://example.com/my%20article");
+    });
+  });
+
   beforeEach(() => {
     addArticleToReadingListMock.mockReset();
     copyArticleLinkMock.mockReset();

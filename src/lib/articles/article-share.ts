@@ -76,16 +76,28 @@ export async function openArticleEmailShare(article: ArticleDto): Promise<void> 
 const pendingRaindropLinks = new Set<string>();
 
 export async function saveArticleToRaindrop(url: string) {
-  if (pendingRaindropLinks.has(url)) return;
-  pendingRaindropLinks.add(url);
+  const normalizedResult = normalizeArticleExternalBrowserUrl(url);
+  if (Result.isFailure(normalizedResult)) {
+    return "failed";
+  }
+
+  let normalizedUrl: string;
   try {
-    const result = await saveToRaindrop(url);
+    normalizedUrl = new URL(Result.unwrap(normalizedResult)).href;
+  } catch {
+    return "failed";
+  }
+
+  if (pendingRaindropLinks.has(normalizedUrl)) return;
+  pendingRaindropLinks.add(normalizedUrl);
+  try {
+    const result = await saveToRaindrop(normalizedUrl);
     if (Result.isFailure(result)) {
       const { kind } = Result.unwrapError(result);
       return kind === "auth" || kind === "keychain" || kind === "rate_limited" ? kind : "failed";
     }
     return Result.unwrap(result) ? "saved" : "missing";
   } finally {
-    pendingRaindropLinks.delete(url);
+    pendingRaindropLinks.delete(normalizedUrl);
   }
 }
