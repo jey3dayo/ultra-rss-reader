@@ -443,6 +443,26 @@ describe("CommandPalette", () => {
     expect(screen.getByRole("option", { name: /Mark all as read/ })).toBeInTheDocument();
   });
 
+  it("shows Mark all as read for a standalone feed tag selection", async () => {
+    useUiStore.setState({ selection: { type: "all", feedTagIds: ["work"] } });
+
+    render(<CommandPalette />, { wrapper: createWrapper() });
+
+    expect(await screen.findByRole("option", { name: /Mark all as read/ })).toBeInTheDocument();
+  });
+
+  it.each([
+    { type: "all" as const, feedTagIds: ["work", "news"] },
+    { type: "folder" as const, folderId: "folder-1", feedTagIds: ["work"] },
+  ])("hides Mark all as read for a filtered selection %j", async (selection) => {
+    useUiStore.setState({ selection });
+
+    render(<CommandPalette />, { wrapper: createWrapper() });
+
+    expect(await screen.findByRole("option", { name: /Sync/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Mark all as read/ })).not.toBeInTheDocument();
+  });
+
   it("guards unavailable action dispatches from command handlers", () => {
     const executeAction = vi.spyOn(actions, "executeAction").mockImplementation(() => {});
     const closePalette = vi.fn();

@@ -122,8 +122,12 @@ export function useArticleListController(): UseArticleListViewPropsResult {
       feedNameMap,
       selectedFeed,
       feedTagRead:
-        selectedTag && tagUnread.data && !tagUnread.isError
-          ? { accountId: selectedTag.account_id, tagId: selectedTag.id, count: tagUnread.data }
+        selectedTag && (selectedTag.feed_ids.length === 0 || (!tagUnread.isError && typeof tagUnread.data === "number"))
+          ? {
+              accountId: selectedTag.account_id,
+              tagId: selectedTag.id,
+              count: selectedTag.feed_ids.length === 0 ? 0 : (tagUnread.data ?? 0),
+            }
           : undefined,
       effectiveViewMode,
       fetchNextPage: searchScopeControls.broadened ? undefined : fetchNextPage,
