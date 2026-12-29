@@ -12,6 +12,7 @@ paths:
 - keyring 保存は DB 保存より先に行う（fail fast: keyring が使えない環境で不整合を防ぐ）
 - アカウント削除時は keyring エントリも削除する（`delete_password` は NotFound を無視する）
 - keyring のパスワード操作（get / set / delete）の失敗は `DomainError::CredentialStore` に、それ以外（ロック取得、保存モード、OS keyring バックエンド、移行など）は `DomainError::Keychain` にマッピングする
+- `infra/keyring_store/raindrop.rs` も共有境界（guard / dev バイパス / diagnostics / readback 検証）を経由して Raindrop.io personal token を扱う
 
 ## Dev モード（OS keyring バイパス）
 
@@ -20,10 +21,13 @@ paths:
 - `mise run app:dev` は `mise.toml` で `DEV_CREDENTIALS=1` を設定するため自動的に有効
 - `mise run app:dev:native-keyring`、`mise run app:dev:signed`、および本番ビルド（`mise run app:build`）では無効（設定で選択されたストレージモードを使用）
 - dev credentials ファイルはリポジトリ外に保存されるため `.gitignore` 不要
+- この場合の Raindrop.io personal token は名前空間キー `raindrop:personal-token` で同じ dev ストアに保存される
 
 ## ローカルファイルモード
 
 設定で「ローカルファイル」を選ぶと、FreshRSS パスワードと Cloudflare Access 資格情報は OS keyring ではなくアプリのデータフォルダ内の `credentials.json` に平文で保存される（Unix では 0600）。既定は OS keyring のまま。選択状態は `credential-storage.json` のマーカーで保持する（`infra/keyring_store/storage_mode.rs`）。
+
+Raindrop.io personal token は例外で、[PRIVACY.md](../../PRIVACY.md) の契約によりローカルファイルモードでも `credentials.json` には移さず OS keyring に固定する。`DEV_CREDENTIALS=1` の開発ビルドでは上記の dev ストアへバイパスする。
 
 ## 根拠
 
