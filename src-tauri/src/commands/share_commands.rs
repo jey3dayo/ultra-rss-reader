@@ -10,6 +10,7 @@ const CLIPBOARD_TEXT_ERROR: &str = "Invalid clipboard text";
 pub(crate) const CLIPBOARD_TEXT_MAX_CHARS: usize = 2048;
 pub(crate) const CLIPBOARD_TEXT_MAX_BYTES: usize = CLIPBOARD_TEXT_MAX_CHARS * 4;
 pub(crate) const SHARE_URL_MAX_BYTES: usize = 16 * 1024;
+#[cfg(any(target_os = "macos", test))]
 pub(crate) const READING_LIST_URL_MAX_BYTES: usize = SHARE_URL_MAX_BYTES;
 
 pub(super) fn normalize_share_url(url: &str) -> Option<String> {
@@ -36,6 +37,7 @@ pub(super) fn normalize_share_url(url: &str) -> Option<String> {
     Some(parsed.into())
 }
 
+#[cfg(any(target_os = "macos", test))]
 pub(super) fn normalize_reading_list_url(url: &str) -> Option<&str> {
     let trimmed = url.trim();
     let lower = trimmed.to_lowercase();
