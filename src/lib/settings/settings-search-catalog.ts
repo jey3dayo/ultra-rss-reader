@@ -41,7 +41,7 @@ const settingsSearchCatalog = {
   "hide-empty-feed-tags": {
     category: "general",
     labelKey: "general.hide_empty_feed_tags",
-    synonyms: ["hide empty feed tags", "空のフィードタグ"],
+    synonyms: ["hide empty feed tags", "unread", "no unread", "空のフィードタグ", "未読", "未読0件"],
   },
   "hide-empty-article-tags": {
     category: "general",
