@@ -10,6 +10,8 @@ import { useArticleCommands } from "@/components/reader/hooks/article/use-articl
 import { useArticleListSources } from "@/components/reader/hooks/article-list/use-article-list-sources";
 import { SidebarFeedTags } from "@/components/reader/reader-feed-tags";
 import { READING_POSITION_VERSION, STORAGE_KEYS } from "@/constants/storage";
+import { executeAction } from "@/lib/actions";
+import i18n from "@/lib/i18n";
 import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
@@ -237,6 +239,55 @@ describe("reader labels", () => {
         args: { accountId: tag.account_id, tagId: tag.id },
       }),
     );
+  });
+
+  it("shows the unavailable toast when the standalone feed tag unread count fails to load", async () => {
+    useUiStore.getState().selectFeedTag(tag.account_id, tag.id);
+    useUiStore.getState().setViewMode("unread");
+    const recorder = createTauriMockCallRecorder((cmd) => {
+      if (cmd === "list_feed_tags") return [tag];
+      if (cmd === "list_feed_tagged_articles") return [article];
+      if (cmd === "count_feed_tagged_unread_articles") throw new Error("count failed");
+      return undefined;
+    });
+    setupTauriMocks(recorder.handler);
+    const { wrapper } = createQueryWrapper();
+    render(<ArticleList />, { wrapper });
+
+    const markAll = await screen.findByRole("button", { name: "Mark all as read" });
+    await waitFor(() => expect(markAll).toBeDisabled());
+    await waitFor(() =>
+      expect(recorder.calls.some(({ cmd }) => cmd === "count_feed_tagged_unread_articles")).toBe(true),
+    );
+    act(() => executeAction("mark-all-read"));
+    await waitFor(() =>
+      expect(useUiStore.getState().toastMessage?.message).toBe(i18n.t("reader:mark_all_read_unavailable_in_view")),
+    );
+    expect(recorder.calls.some(({ cmd }) => cmd === "mark_feed_tag_read")).toBe(false);
+  });
+
+  it("keeps mark all as read disabled and quiet when the standalone feed tag has no unread articles", async () => {
+    useUiStore.getState().selectFeedTag(tag.account_id, tag.id);
+    useUiStore.getState().setViewMode("unread");
+    const recorder = createTauriMockCallRecorder((cmd) => {
+      if (cmd === "list_feed_tags") return [tag];
+      if (cmd === "list_feed_tagged_articles") return [];
+      if (cmd === "count_feed_tagged_unread_articles") return 0;
+      return undefined;
+    });
+    setupTauriMocks(recorder.handler);
+    const { wrapper } = createQueryWrapper();
+    render(<ArticleList />, { wrapper });
+
+    const markAll = await screen.findByRole("button", { name: "Mark all as read" });
+    await waitFor(() =>
+      expect(recorder.calls.some(({ cmd }) => cmd === "count_feed_tagged_unread_articles")).toBe(true),
+    );
+    await waitFor(() => expect(markAll).toBeDisabled());
+    act(() => executeAction("mark-all-read"));
+    expect(useUiStore.getState().toastMessage).toBeNull();
+    expect(useUiStore.getState().confirmDialog.open).toBe(false);
+    expect(recorder.calls.some(({ cmd }) => cmd === "mark_feed_tag_read")).toBe(false);
   });
 
   it("marks all articles of a feed tag as read from its context menu", async () => {

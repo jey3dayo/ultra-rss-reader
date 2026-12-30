@@ -12,7 +12,7 @@ import { executeAction } from "@/lib/actions";
 import { type AppAction, isAppAction, isAppActionAvailable } from "@/lib/app-actions";
 import { createCommandPaletteHistoryValue } from "@/lib/command-palette/command-history";
 import { addToHistory } from "@/lib/command-palette/command-history-storage";
-import { hasFeedTagFilter } from "@/lib/reader/reader-query";
+import { hasFeedTagFilter, standaloneFeedTagId } from "@/lib/reader/reader-query";
 import { getSettingsSearchActionTarget } from "@/lib/settings/settings-search-catalog";
 import { getErrorMessage } from "@/lib/ui/errors";
 import type { ToastData } from "@/lib/ui/toast.types";
@@ -170,7 +170,7 @@ export function useCommandPaletteHandlers({
   }
 
   function isPaletteAppActionAllowed(action: AppAction, uiState: UiState): boolean {
-    if (action === "mark-all-read" && hasFeedTagFilter(uiState.selection)) {
+    if (action === "mark-all-read" && hasFeedTagFilter(uiState.selection) && !standaloneFeedTagId(uiState.selection)) {
       return false;
     }
 

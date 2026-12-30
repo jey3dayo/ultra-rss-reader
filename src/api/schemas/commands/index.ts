@@ -28,11 +28,11 @@ export {
   type OldUnreadScopeKind,
   OPML_IMPORT_CONTENT_MAX_BYTES,
   PREFERENCE_VALUE_MAX_BYTES,
-  READING_LIST_URL_MAX_BYTES,
   SHARE_COMMAND_TEXT_MAX_BYTES,
   SHARE_COMMAND_TEXT_MAX_CHARS,
+  SHARE_URL_MAX_BYTES,
   TAG_COLOR_VALIDATION_MESSAGE,
   TAG_NAME_MAX_CHARS,
 } from "./shared";
 export * from "./tag";
-export { normalizeHttpCommandUrl } from "./url";
+export { normalizeHttpCommandUrl, READING_LIST_URL_MAX_BYTES } from "./url";
