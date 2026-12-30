@@ -13,6 +13,7 @@ export const CONTEXT_MENU_ACTION_IDS = {
   articleCreateTag: "article-create-tag",
   articleOpenBrowser: "article-open-browser",
   articleOpenFeedSite: "article-open-feed-site",
+  articleOpenSourceFeed: "article-open-source-feed",
   articleSourceFeedEdit: "article-source-feed-edit",
   articleSaveToRaindrop: "article-save-to-raindrop",
   articleShareEmail: "article-share-email",

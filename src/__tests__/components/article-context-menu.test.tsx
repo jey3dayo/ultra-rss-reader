@@ -187,6 +187,7 @@ describe("ArticleContextMenu", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "Article row" }));
 
     await waitFor(() => {
+      expect(screen.queryByRole("menuitem", { name: "Open source feed articles" })).toBeNull();
       expect(screen.queryByRole("menuitem", { name: "Edit source feed…" })).toBeNull();
     });
   });
@@ -283,6 +284,69 @@ describe("ArticleContextMenu", () => {
 
     expect(await screen.findByRole("menuitem", { name: "Open in external browser" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Open feed site" })).toBeNull();
+  });
+
+  it("opens the right-clicked article's source feed from a mixed-feed list without opening the external browser", async () => {
+    const calls: MockTauriCommandCall[] = [];
+    setupTauriMocks((cmd, args) => {
+      calls.push({ cmd, args });
+
+      switch (cmd) {
+        case "open_in_browser":
+          return null;
+        default:
+          return undefined;
+      }
+    });
+    useUiStore.getState().selectArticle(sampleArticles[0].id);
+
+    render(
+      <>
+        <ArticleContextMenu article={sampleArticles[0]} sourceFeed={sampleFeeds[0]}>
+          <button type="button">First feed row</button>
+        </ArticleContextMenu>
+        <ArticleContextMenu article={sampleArticles[2]} sourceFeed={sampleFeeds[1]}>
+          <button type="button">Second feed row</button>
+        </ArticleContextMenu>
+      </>,
+      { wrapper: createWrapper() },
+    );
+
+    const user = userEvent.setup();
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Second feed row" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Open source feed articles" }));
+
+    await waitFor(() => {
+      expect(useUiStore.getState()).toMatchObject({
+        selection: { type: "feed", feedId: sampleFeeds[1].id },
+        selectedArticleId: null,
+        contentMode: "empty",
+      });
+    });
+    expect(calls.filter(({ cmd }) => cmd === "open_in_browser")).toEqual([]);
+  });
+
+  it("offers source feed navigation when the source feed has no site URL", async () => {
+    render(
+      <ArticleContextMenu article={sampleArticles[0]} sourceFeed={{ ...sampleFeeds[0], site_url: "" }}>
+        <button type="button">Article row</button>
+      </ArticleContextMenu>,
+      { wrapper: createWrapper() },
+    );
+
+    const user = userEvent.setup();
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Article row" }));
+    expect(screen.queryByRole("menuitem", { name: "Open feed site" })).toBeNull();
+    expect(await screen.findByRole("menuitem", { name: "Edit source feed…" })).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitem", { name: "Open source feed articles" }));
+
+    await waitFor(() => {
+      expect(useUiStore.getState()).toMatchObject({
+        selection: { type: "feed", feedId: sampleFeeds[0].id },
+        selectedArticleId: null,
+        contentMode: "empty",
+      });
+    });
   });
 
   it("does not offer to open the feed site when the source feed site URL contains credentials", async () => {
