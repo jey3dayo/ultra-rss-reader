@@ -101,6 +101,26 @@ describe("ReleaseNotesDialog", () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
+  it("keeps one header rhythm and a symmetric back button hit area", async () => {
+    setupTauriMocks((cmd) => {
+      if (cmd === "get_release_notes") return { body: "- Current" };
+      if (cmd === "get_release_history") return { releases: [{ version: "1.2.3", body: null }], has_more: false };
+      return null;
+    });
+    const user = userEvent.setup();
+    renderReleaseNotes();
+    await user.click(screen.getByRole("button", { name: "Release notes" }));
+    const dialog = await screen.findByRole("dialog", { name: "Release notes for v1.2.3" });
+    const header = dialog.querySelector('[data-slot="dialog-header"]');
+    const backButton = within(dialog).getByRole("button", { name: "Back to version history" });
+
+    expect(header).toHaveClass("gap-1", "py-4", "sm:py-4.5");
+    expect(header).not.toHaveClass("pt-2.5", "pb-3.5");
+    expect(backButton).toHaveClass("px-2.5", "py-2");
+    expect(backButton).not.toHaveClass("-ml-2");
+    expect(within(dialog).getByRole("heading", { name: "Release notes for v1.2.3" })).toHaveClass("pl-2.5");
+  });
+
   it("uses purchaser-facing notes for Store builds both directly and from history", async () => {
     vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
     const warning = "This version changes the database format. You cannot downgrade after updating.";

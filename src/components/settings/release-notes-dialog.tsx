@@ -102,18 +102,13 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
         }}
         showCloseButton={false}
       >
-        <DialogHeader
-          className={cn(
-            "items-start border-b border-border/70 px-4 text-left sm:px-6",
-            hasBackAction ? "gap-0.5 pt-2.5 pb-3.5 sm:gap-1.5 sm:pt-3.5 sm:pb-4" : "gap-1 py-4 sm:py-4.5",
-          )}
-        >
+        <DialogHeader className="items-start gap-1 border-b border-border/70 px-4 py-4 text-left sm:px-6 sm:py-4.5">
           {hasBackAction && (
             <Button
               ref={historyButton}
               variant="ghost"
               size="sm"
-              className="-ml-2 px-2"
+              className="px-2.5 py-2"
               aria-label={showHistory ? undefined : t("updater.release_notes_dialog.back_to_history")}
               onClick={toggleReleaseHistory}
             >
@@ -131,7 +126,10 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
             </Button>
           )}
           <DialogTitle
-            className="flex min-w-0 items-center gap-2 text-base leading-snug font-semibold tracking-[-0.015em] tabular-nums [overflow-wrap:anywhere] sm:text-[1.125rem]"
+            className={cn(
+              "flex min-w-0 items-center gap-2 text-base leading-snug font-semibold tracking-[-0.015em] tabular-nums [overflow-wrap:anywhere] sm:text-[1.125rem]",
+              hasBackAction && "pl-2.5",
+            )}
             aria-live="polite"
           >
             {showHistory && <History aria-hidden="true" className="h-5 w-6 shrink-0 text-foreground-soft" />}

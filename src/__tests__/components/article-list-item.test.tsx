@@ -874,4 +874,26 @@ describe("ArticleListItem", () => {
     expect(screen.getByText("Tech Blog")).toHaveClass("text-foreground-soft");
     expect(screen.getByText("A hello world article")).toHaveClass("text-foreground-soft");
   });
+
+  it("keeps the unread dot out of the accessibility tree", () => {
+    const { container } = render(
+      <ArticleListItem
+        article={{ ...sampleArticles[0], is_read: false, is_starred: false }}
+        isSelected={false}
+        isActivePane={false}
+        isRecentlyRead={false}
+        dimArchived="true"
+        textPreview="true"
+        imagePreviews="off"
+        selectionStyle="modern"
+        feedName="Tech Blog"
+        onSelect={() => {}}
+      />,
+      { wrapper: createWrapper() },
+    );
+
+    const unreadDot = container.querySelector("span.size-2");
+    expect(unreadDot).not.toBeNull();
+    expect(unreadDot).toHaveAttribute("aria-hidden", "true");
+  });
 });

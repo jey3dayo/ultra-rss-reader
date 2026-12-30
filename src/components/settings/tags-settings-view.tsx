@@ -15,7 +15,6 @@ import { SettingsErrorCard } from "@/components/settings/shared/settings-error-c
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import {
   SETTINGS_DETAIL_MAX_WIDTH_CLASS,
-  SETTINGS_DIVIDER_CLASS,
   SETTINGS_LIST_ROW_CLASS,
 } from "@/components/settings/shared/settings-surface";
 import { FeedTagIcon, SurfaceCard } from "@/design-system";
@@ -194,12 +193,16 @@ export function TagsSettingsView({
       alignTitleToCardContent
       outerTestId="tags-settings-root"
     >
-      <div role="status" aria-live="polite" className="sr-only">
-        {liveRegionMessage}
-      </div>
       <div className="space-y-5">
         {before}
         {createForm}
+        <p
+          role="status"
+          aria-live="polite"
+          className="min-h-5 text-(length:--font-size-sm) leading-[1.4] text-foreground-soft"
+        >
+          {liveRegionMessage}
+        </p>
         <SettingsSection
           heading={savedHeading}
           headingAccessory={
@@ -243,7 +246,10 @@ export function TagsSettingsView({
           ) : tags.length === 0 ? (
             <p className="text-sm text-foreground-soft">{emptyState}</p>
           ) : (
-            <ul ref={listRef} className="@container/managed-tags m-0 list-none p-0">
+            <ul
+              ref={listRef}
+              className="@container/managed-tags m-0 list-none divide-y divide-[color:var(--settings-shell-divider-border)] p-0"
+            >
               {tags.map((tag, index) => (
                 <TagSettingsRow
                   key={tag.id}
@@ -296,7 +302,7 @@ function TagReorderFailureBanner({
       tone="danger"
       padding="compact"
       role="alert"
-      className="mb-2.5 flex flex-wrap items-center justify-between gap-3"
+      className="mb-2.5 flex flex-wrap items-center gap-3"
     >
       <p className="min-w-0 flex-1 text-sm leading-[1.5]">
         {canRetry ? t("tag_manage.reorder_failed", { message: failure.message }) : t("tag_manage.reorder_stale")}
@@ -309,6 +315,7 @@ function TagReorderFailureBanner({
           tone="content"
           disabled={retryDisabled}
           onClick={onRetry}
+          className="ml-auto shrink-0"
         >
           {t("tag_manage.retry")}
         </SettingsActionButton>
@@ -320,6 +327,7 @@ function TagReorderFailureBanner({
           tone="content"
           disabled={refreshDisabled}
           onClick={onRefresh}
+          className="ml-auto shrink-0"
         >
           {t("tag_manage.reload")}
         </SettingsActionButton>
@@ -368,9 +376,8 @@ function TagSettingsRow({
       data-tag-reorder-target="true"
       data-tag-reorder-row={tag.id}
       className={cn(
-        "relative motion-contextual-surface flex items-center justify-between gap-2 border-b last:border-b-0",
+        "relative motion-contextual-surface flex items-center justify-between gap-2",
         SETTINGS_LIST_ROW_CLASS,
-        SETTINGS_DIVIDER_CLASS,
         draggedId === tag.id && "opacity-60",
       )}
     >

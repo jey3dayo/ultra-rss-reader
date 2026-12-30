@@ -178,7 +178,7 @@ export function SubscriptionRowGrid({
     <div className={SUBSCRIPTIONS_ROW_GRID_CLASS_NAME}>
       <span
         className={cn(
-          "row-span-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border shadow-[inset_0_1px_0_rgba(255,255,255,0.32)] transition-[background-color,border-color,opacity] duration-200 ease-standard motion-reduce:transition-none @[40rem]:row-span-1",
+          "row-span-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border shadow-active-inset-highlight transition-[background-color,border-color,opacity] duration-200 ease-standard motion-reduce:transition-none @[40rem]:row-span-1",
           selected ? "bg-surface-1 text-foreground" : "bg-surface-2/88 text-foreground",
         )}
         style={{

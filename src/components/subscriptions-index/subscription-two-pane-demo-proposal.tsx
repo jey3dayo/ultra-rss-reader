@@ -72,7 +72,7 @@ export function ProposalListRow({
         ? "border-[color:var(--subscriptions-list-divider)] bg-[color:var(--subscriptions-list-row-hover)]"
         : visualState === "focus"
           ? "border-border-strong bg-surface-2/80 ring-2 ring-focus-ring"
-          : "border-transparent bg-transparent hover:border-[color:var(--subscriptions-list-divider)] hover:bg-[color:var(--subscriptions-list-row-hover)]";
+          : "border-transparent bg-transparent hover:border-[color:var(--subscriptions-list-divider)] hover:bg-subscriptions-list-row-hover";
   const statusChip = resolveRowStatusChip(demoRow);
   const { row, tags } = demoRow;
 
@@ -157,7 +157,7 @@ function ProposalGroupSection({
           aria-expanded={expanded}
           aria-controls={bodyId}
           onClick={() => onToggleGroup(group.key)}
-          className="flex min-h-9 w-full items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-left text-foreground-soft transition-colors duration-150 hover:bg-[color:var(--subscriptions-list-row-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none"
+          className="flex min-h-9 w-full items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-left text-foreground-soft transition-colors duration-150 hover:bg-subscriptions-list-row-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none"
         >
           <ChevronDown
             aria-hidden="true"

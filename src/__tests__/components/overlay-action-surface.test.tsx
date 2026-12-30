@@ -87,6 +87,8 @@ describe("OverlayActionSurface", () => {
     expect(screen.getByTestId("subtle-action").className).toContain(
       "has-[:disabled]:hover:bg-overlay-action-surface-subtle",
     );
-    expect(screen.getByTestId("chrome-action").className).toContain("has-[:disabled]:hover:text-foreground-soft");
+    expect(screen.getByTestId("chrome-action").className).toContain("has-[:disabled]:text-foreground-muted");
+    expect(screen.getByTestId("chrome-action").className).toContain("has-[:disabled]:hover:text-foreground-muted");
+    expect(screen.getByTestId("chrome-action").className).toContain("motion-pressable-surface");
   });
 });

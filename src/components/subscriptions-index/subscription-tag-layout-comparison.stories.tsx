@@ -291,7 +291,7 @@ function AlternativeRowGrid({
     <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 @[28rem]:grid-cols-[auto_minmax(0,1fr)_8.5rem_5.5rem]">
       <span
         className={cn(
-          "row-span-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border shadow-[inset_0_1px_0_rgba(255,255,255,0.32)] transition-[background-color,border-color,opacity] duration-200 ease-standard motion-reduce:transition-none @[28rem]:row-span-1",
+          "row-span-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border shadow-active-inset-highlight transition-[background-color,border-color,opacity] duration-200 ease-standard motion-reduce:transition-none @[28rem]:row-span-1",
           selected ? "bg-surface-1 text-foreground" : "bg-surface-2/88 text-foreground",
         )}
         style={{

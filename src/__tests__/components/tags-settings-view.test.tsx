@@ -33,6 +33,17 @@ describe("TagsSettingsView", () => {
     expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
   });
 
+  it("keeps a visible status line and owns row dividers on the list", () => {
+    const tag = { id: "tag-later", name: "Later", color: "#cf7868" };
+    render(<TagsSettingsView {...labels} tags={[tag]} onEdit={vi.fn()} onDelete={vi.fn()} />);
+
+    const status = screen.getByRole("status");
+    expect(status).toHaveClass("min-h-5", "text-(length:--font-size-sm)");
+    expect(status).not.toHaveClass("sr-only");
+    expect(screen.getByRole("list")).toHaveClass("divide-y", "divide-[color:var(--settings-shell-divider-border)]");
+    expect(screen.getByTestId("tags-settings-row-tag-later")).not.toHaveClass("border-b");
+  });
+
   it("lets users edit or delete an existing legacy tag", async () => {
     const user = userEvent.setup();
     const onEdit = vi.fn();
@@ -242,6 +253,8 @@ describe("TagsSettingsView reordering", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("Failed to save the order: Tag list is out of date. Try again.");
     expect(alert.closest("section")).toContainElement(screen.getByTestId("tags-settings-row-tag-1"));
+    expect(within(alert).getByRole("button", { name: "Retry" })).toHaveClass("ml-auto", "shrink-0");
+    expect(alert).not.toHaveClass("justify-between");
     await user.click(within(alert).getByRole("button", { name: "Retry" }));
     expect(onRetryReorder).toHaveBeenCalledWith(failure.orderedIds);
 

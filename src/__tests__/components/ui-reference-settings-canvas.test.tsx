@@ -533,8 +533,12 @@ describe("UI Reference canvases", () => {
     expect(screen.getByRole("button", { name: "Design2" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: "フォルダなし1" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByTestId("reference-workspace-action-cluster")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Keep selected" })).toHaveClass("rounded-md", "min-w-[7.5rem]");
-    expect(screen.getByRole("button", { name: "Delete selected" })).toHaveClass("rounded-md", "min-w-[7.5rem]");
+    expect(screen.getByRole("button", { name: "Keep selected" })).toHaveClass("rounded-md", "min-w-30", "sm:min-w-34");
+    expect(screen.getByRole("button", { name: "Delete selected" })).toHaveClass(
+      "rounded-md",
+      "min-w-30",
+      "sm:min-w-34",
+    );
     expect(screen.getByTestId("reference-detail-panel-frame")).toBeInTheDocument();
     expect(screen.getAllByText("AUTOMATON").length).toBeGreaterThan(0);
     expect(screen.getByTestId("reference-workspace-two-pane-frame")).toHaveClass("rounded-md");

@@ -195,6 +195,7 @@ describe("SubscriptionsListPane bulk selection", () => {
 
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByText("まとめて選択")).toHaveClass("motion-reduce:transition-none");
 
     await user.click(screen.getByRole("button", { name: "まとめて選択" }));
 

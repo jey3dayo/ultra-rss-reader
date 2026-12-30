@@ -158,6 +158,8 @@ describe("SidebarHeaderView", () => {
     const syncButton = screen.getByRole("button", { name: "Sync feeds" });
     const icon = syncButton.querySelector("svg");
 
+    expect(icon).toHaveClass("lucide-clock");
+    expect(syncButton).toHaveClass("motion-pressable-surface");
     fireEvent.click(syncButton);
     expect(onSync).toHaveBeenCalledTimes(1);
     expect(icon).not.toHaveClass("animate-spin");

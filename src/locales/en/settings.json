@@ -303,6 +303,7 @@
     "copy": "Copy connection settings",
     "copied": "Copied",
     "copy_failed": "Copy failed. Copy the settings below manually.",
+    "config_label": "MCP connection settings",
     "unavailable": "The local MCP service could not start.",
     "blocked": "Unavailable for this account",
     "standalone": "Allow MCP clients on this device to read",

@@ -31,7 +31,7 @@ type WorkspaceHeaderProps = {
 const MAC_OVERLAY_DRAG_REGION_WIDTH = 72;
 
 const workspaceHeaderActionClassName =
-  "rounded-md border-0 bg-transparent font-sans text-[0.8rem] font-normal text-foreground-soft shadow-none hover:bg-transparent hover:text-foreground";
+  "rounded-md font-sans text-(length:--font-size-sm) font-normal text-foreground-soft hover:bg-[var(--workspace-header-action-surface)] hover:text-foreground active:bg-[var(--workspace-header-action-surface)]";
 
 type WorkspaceHeaderActionButtonProps = Omit<ComponentProps<typeof Button>, "size" | "variant"> & {
   presentation?: "icon" | "text";

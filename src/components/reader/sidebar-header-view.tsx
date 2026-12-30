@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { Plus, RefreshCw } from "lucide-react";
+import { Clock, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useReducer, useRef } from "react";
 import { IconToolbarButton } from "@/design-system";
 
@@ -70,7 +70,8 @@ export function SidebarHeaderView({
   const isSyncCoolingDown = syncState.status === "cooldown";
   const isAddFeedDisabled = actionAvailability?.addFeed === "disabled";
   const feedbackSpinTimerRef = useRef<number | null>(null);
-  const headerActionButtonClassName = "hover:bg-transparent hover:text-sidebar-foreground md:px-0";
+  const headerActionButtonClassName =
+    "hover:bg-transparent hover:text-sidebar-foreground active:bg-transparent active:text-sidebar-foreground md:px-0";
   const mobileHeaderActionButtonClassName = "h-11 min-w-11 gap-1.5 px-3 text-xs font-medium";
 
   useEffect(() => {
@@ -123,12 +124,17 @@ export function SidebarHeaderView({
           className={cn(
             headerActionButtonClassName,
             isMobile && mobileHeaderActionButtonClassName,
-            isSyncCoolingDown && "opacity-70",
+            isSyncCoolingDown && "text-[var(--sidebar-foreground-muted)] hover:text-[var(--sidebar-foreground-muted)]",
           )}
         >
-          <RefreshCw
-            className={cn("size-4", (isSyncing || isFeedbackSpinning) && "animate-spin motion-reduce:animate-none")}
-          />
+          {isSyncCoolingDown ? (
+            <Clock aria-hidden="true" className="size-4" />
+          ) : (
+            <RefreshCw
+              aria-hidden="true"
+              className={cn("size-4", (isSyncing || isFeedbackSpinning) && "animate-spin motion-reduce:animate-none")}
+            />
+          )}
           {isMobile && <span>{syncButtonText}</span>}
         </IconToolbarButton>
         <IconToolbarButton

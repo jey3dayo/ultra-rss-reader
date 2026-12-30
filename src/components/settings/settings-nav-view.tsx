@@ -30,7 +30,7 @@ export function SettingsNavView<TItemId extends string = SettingsNavItemId>({
   return (
     <nav
       aria-label={ariaLabel}
-      className="flex flex-wrap gap-2 overflow-visible px-3 py-2.5 sm:block sm:space-y-0.5 sm:p-2 sm:pb-3"
+      className="flex flex-wrap gap-x-2 gap-y-0.5 overflow-visible px-3 py-2.5 sm:block sm:space-y-0.5 sm:p-2 sm:pb-3"
     >
       {items.map((item) => (
         <NavRowButton
@@ -42,15 +42,13 @@ export function SettingsNavView<TItemId extends string = SettingsNavItemId>({
           className={cn(
             "relative w-auto max-w-full shrink-0 items-center overflow-hidden rounded-md px-2.5 py-1.5 text-(length:--font-size-sm) font-medium leading-[1.25] focus-visible:ring-2 focus-visible:ring-focus-ring sm:w-full",
             item.isActive &&
-              "bg-surface-selected text-sidebar-accent-foreground shadow-[var(--sidebar-selection-inset-shadow)] before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-border-strong",
+              "bg-surface-selected text-sidebar-accent-foreground shadow-[var(--sidebar-selection-inset-shadow)] before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary/85",
           )}
           leading={
             <span
               className={cn(
                 "flex size-5 items-center justify-center transition-colors duration-150 ease-standard motion-reduce:transition-none",
-                item.isActive
-                  ? "text-[var(--sidebar-selection-muted)]"
-                  : "text-sidebar-foreground/44 group-hover:text-sidebar-foreground/64",
+                item.isActive ? "text-[var(--sidebar-selection-muted)]" : "text-sidebar-foreground/64",
               )}
             >
               {item.icon}
