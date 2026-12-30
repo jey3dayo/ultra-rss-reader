@@ -370,7 +370,7 @@ describe("sync-result-feedback", () => {
       }),
     ).toEqual({
       kind: "warnings",
-      accounts: "FreshRSS (feed), FreshRSS (credentials), Scheduler (auto-retry)",
+      accounts: "FreshRSS (feed), FreshRSS (credentials), Scheduler (retryable)",
       requiresAccountSettings: true,
       accountSettingsAccountId: "acc-1",
       detail: null,
@@ -411,6 +411,29 @@ describe("sync-result-feedback", () => {
       accounts: "FreshRSS (feed), FreshRSS (credentials)",
       accountName: "FreshRSS",
       accountSettingsAccountId: "acc-1",
+    });
+  });
+
+  it("labels a manual retryable failure as retryable without promising a scheduled retry", () => {
+    expect(
+      summarizeSyncResult({
+        synced: true,
+        total: 1,
+        succeeded: 0,
+        failed: [
+          {
+            account_id: "acc-1",
+            account_name: "FreshRSS",
+            action_owner: "scheduler",
+            message: "Network error",
+          },
+        ],
+        warnings: [],
+      }),
+    ).toEqual({
+      kind: "partial-failure",
+      accounts: "FreshRSS (retryable)",
+      accountName: "FreshRSS",
     });
   });
 
