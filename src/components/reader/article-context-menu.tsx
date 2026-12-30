@@ -1,9 +1,10 @@
 import { cn } from "cn";
+import type { TFunction } from "i18next";
 import type { ReactNode, RefObject } from "react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ArticleDto, FeedDto } from "@/api/tauri-commands";
-import { useArticleCommands } from "@/components/reader/hooks/article/use-article-commands";
+import { type ArticleCommands, useArticleCommands } from "@/components/reader/hooks/article/use-article-commands";
 import { ContextMenu } from "@/design-system/context-menu";
 import { openReaderDialog } from "@/lib/reader/open-reader-dialog";
 import { useUiStore } from "@/stores/ui-store";
@@ -16,6 +17,8 @@ import { useContextMenuTargetSnapshot } from "./context-menu-target";
 import { FeedEditDialog } from "./feed-edit-dialog";
 import { FeedLabelMenu } from "./feed-label-menu";
 
+type ShowToast = ReturnType<typeof useUiStore.getState>["showToast"];
+
 type ArticleContextMenuProps = {
   menuBoundaryRef?: RefObject<HTMLElement | null>;
   article: ArticleDto;
@@ -24,6 +27,136 @@ type ArticleContextMenuProps = {
   triggerClassName?: string;
 };
 
+function resolveFeedSiteUrl(sourceFeed?: FeedDto): string | null {
+  return sourceFeed ? resolveExternalBrowserUrl(sourceFeed.site_url) : null;
+}
+
+function buildArticleLinkMenuProps({
+  article,
+  t,
+  commands,
+  showToast,
+}: {
+  article: ArticleDto;
+  t: TFunction<"reader">;
+  commands: ArticleCommands;
+  showToast: ShowToast;
+}) {
+  if (!article.url) {
+    return {};
+  }
+
+  return {
+    openInBrowserLabel: t("open_article_in_browser"),
+    copyArticleLinkLabel: t("copy_article_link"),
+    onOpenInBrowser: commands.openInExternalBrowser,
+    onCopyArticleLink: createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.articleCopyLink, commands.copyLink, {
+      showToast,
+    }),
+  };
+}
+
+function buildFeedSiteMenuProps({
+  feedSiteUrl,
+  t,
+  showToast,
+}: {
+  feedSiteUrl: string | null;
+  t: TFunction<"reader">;
+  showToast: ShowToast;
+}) {
+  if (!feedSiteUrl) {
+    return {};
+  }
+
+  return {
+    openFeedSiteLabel: t("open_feed_site"),
+    onOpenFeedSite: createMenuActionHandler(
+      CONTEXT_MENU_ACTION_IDS.articleOpenFeedSite,
+      () => {
+        void openArticleInExternalBrowser(feedSiteUrl, showToast);
+      },
+      { showToast },
+    ),
+  };
+}
+
+function buildSourceFeedMenuProps({
+  sourceFeed,
+  t,
+  selectFeedFromCurrentContext,
+  showToast,
+  onOpenFeedEdit,
+}: {
+  sourceFeed?: FeedDto;
+  t: TFunction<"reader">;
+  selectFeedFromCurrentContext: (feedId: string) => void;
+  showToast: ShowToast;
+  onOpenFeedEdit: (feed: FeedDto) => void;
+}) {
+  if (!sourceFeed) {
+    return {};
+  }
+
+  return {
+    feedTagsMenu: <FeedLabelMenu feed={sourceFeed} onManage={() => onOpenFeedEdit(sourceFeed)} />,
+    openSourceFeedLabel: t("open_source_feed_articles"),
+    onOpenSourceFeed: createMenuActionHandler(
+      CONTEXT_MENU_ACTION_IDS.articleOpenSourceFeed,
+      () => selectFeedFromCurrentContext(sourceFeed.id),
+      { showToast },
+    ),
+    editSourceFeedLabel: t("edit_source_feed_ellipsis"),
+    onEditSourceFeed: createMenuActionHandler(
+      CONTEXT_MENU_ACTION_IDS.articleSourceFeedEdit,
+      () => onOpenFeedEdit(sourceFeed),
+      { showToast },
+    ),
+  };
+}
+
+type ArticleContextMenuContentProps = {
+  menuBoundaryRef?: RefObject<HTMLElement | null>;
+  targetArticle: ArticleDto;
+  targetSourceFeed?: FeedDto;
+  onOpenTagCreate: () => void;
+  onOpenFeedEdit: (feed: FeedDto) => void;
+};
+
+function ArticleContextMenuContent({
+  menuBoundaryRef,
+  targetArticle,
+  targetSourceFeed,
+  onOpenTagCreate,
+  onOpenFeedEdit,
+}: ArticleContextMenuContentProps) {
+  const { t } = useTranslation("reader");
+  const showToast = useUiStore((s) => s.showToast);
+  const selectFeedFromCurrentContext = useUiStore((s) => s.selectFeedFromCurrentContext);
+  const commands = useArticleCommands(targetArticle);
+  const feedSiteUrl = resolveFeedSiteUrl(targetSourceFeed);
+
+  return (
+    <ArticleContextMenuView
+      menuBoundaryRef={menuBoundaryRef}
+      toggleReadLabel={targetArticle.is_read ? t("mark_as_unread") : t("mark_as_read")}
+      toggleStarLabel={targetArticle.is_starred ? t("unstar") : t("star")}
+      onToggleRead={commands.toggleRead}
+      onToggleStar={commands.toggleStar}
+      tagsMenu={<ArticleTagMenu article={targetArticle} onCreateNew={onOpenTagCreate} />}
+      {...buildArticleLinkMenuProps({ article: targetArticle, t, commands, showToast })}
+      {...buildFeedSiteMenuProps({ feedSiteUrl, t, showToast })}
+      {...buildSourceFeedMenuProps({
+        sourceFeed: targetSourceFeed,
+        t,
+        selectFeedFromCurrentContext,
+        showToast,
+        onOpenFeedEdit,
+      })}
+    />
+  );
+}
+
 export function ArticleContextMenu({
   article,
   sourceFeed,
@@ -31,18 +164,13 @@ export function ArticleContextMenu({
   triggerClassName,
   menuBoundaryRef,
 }: ArticleContextMenuProps) {
-  const { t } = useTranslation("reader");
   const contextMenuSource = useMemo(() => ({ article, sourceFeed }), [article, sourceFeed]);
   const { contextMenuTarget, captureTarget, captureKeyboardTarget, clearTarget } =
     useContextMenuTargetSnapshot(contextMenuSource);
   const targetArticle = contextMenuTarget.article;
   const targetSourceFeed = contextMenuTarget.sourceFeed;
-  const feedSiteUrl = targetSourceFeed ? resolveExternalBrowserUrl(targetSourceFeed.site_url) : null;
   const [feedEditTarget, setFeedEditTarget] = useState<FeedDto | null>(null);
   const [tagCreateTarget, setTagCreateTarget] = useState<ArticleDto | null>(null);
-  const showToast = useUiStore((s) => s.showToast);
-  const selectFeedFromCurrentContext = useUiStore((s) => s.selectFeedFromCurrentContext);
-  const commands = useArticleCommands(targetArticle);
 
   return (
     <ContextMenu.Root onOpenChange={(open) => !open && clearTarget()}>
@@ -61,66 +189,12 @@ export function ArticleContextMenu({
       >
         {children}
       </ContextMenu.Trigger>
-      <ArticleContextMenuView
+      <ArticleContextMenuContent
         menuBoundaryRef={menuBoundaryRef}
-        toggleReadLabel={targetArticle.is_read ? t("mark_as_unread") : t("mark_as_read")}
-        toggleStarLabel={targetArticle.is_starred ? t("unstar") : t("star")}
-        openInBrowserLabel={targetArticle.url ? t("open_article_in_browser") : undefined}
-        copyArticleLinkLabel={targetArticle.url ? t("copy_article_link") : undefined}
-        openFeedSiteLabel={feedSiteUrl ? t("open_feed_site") : undefined}
-        onToggleRead={commands.toggleRead}
-        onToggleStar={commands.toggleStar}
-        onOpenInBrowser={targetArticle.url ? commands.openInExternalBrowser : undefined}
-        onCopyArticleLink={
-          targetArticle.url
-            ? createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.articleCopyLink, commands.copyLink, { showToast })
-            : undefined
-        }
-        onOpenFeedSite={
-          feedSiteUrl
-            ? createMenuActionHandler(
-                CONTEXT_MENU_ACTION_IDS.articleOpenFeedSite,
-                () => {
-                  void openArticleInExternalBrowser(feedSiteUrl, showToast);
-                },
-                { showToast },
-              )
-            : undefined
-        }
-        tagsMenu={
-          <ArticleTagMenu
-            article={targetArticle}
-            onCreateNew={() => openReaderDialog(() => setTagCreateTarget(targetArticle))}
-          />
-        }
-        feedTagsMenu={
-          targetSourceFeed ? (
-            <FeedLabelMenu
-              feed={targetSourceFeed}
-              onManage={() => openReaderDialog(() => setFeedEditTarget(targetSourceFeed))}
-            />
-          ) : undefined
-        }
-        openSourceFeedLabel={targetSourceFeed ? t("open_source_feed_articles") : undefined}
-        onOpenSourceFeed={
-          targetSourceFeed
-            ? createMenuActionHandler(
-                CONTEXT_MENU_ACTION_IDS.articleOpenSourceFeed,
-                () => selectFeedFromCurrentContext(targetSourceFeed.id),
-                { showToast },
-              )
-            : undefined
-        }
-        editSourceFeedLabel={targetSourceFeed ? t("edit_source_feed_ellipsis") : undefined}
-        onEditSourceFeed={
-          targetSourceFeed
-            ? createMenuActionHandler(
-                CONTEXT_MENU_ACTION_IDS.articleSourceFeedEdit,
-                () => openReaderDialog(() => setFeedEditTarget(targetSourceFeed)),
-                { showToast },
-              )
-            : undefined
-        }
+        targetArticle={targetArticle}
+        targetSourceFeed={targetSourceFeed}
+        onOpenTagCreate={() => openReaderDialog(() => setTagCreateTarget(targetArticle))}
+        onOpenFeedEdit={(feed) => openReaderDialog(() => setFeedEditTarget(feed))}
       />
       {feedEditTarget ? (
         <FeedEditDialog
