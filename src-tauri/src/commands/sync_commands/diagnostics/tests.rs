@@ -35,6 +35,25 @@ fn sync_and_feed_failure_lines_carry_only_fixed_fields() {
             Some(elapsed),
         );
         log_sync_panic(SyncTrigger::Background, &ProviderKind::FreshRss);
+        let rate_limited = AppError::RetryableWithMetadata {
+            message: format!(
+                "Rate limit error: HTTP 429 Too Many Requests; retry_after_seconds={SENTINEL}"
+            ),
+            retry_after_seconds: Some(120),
+        };
+        log_sync_failure(
+            SyncTrigger::ManualAccount,
+            &ProviderKind::FreshRss,
+            &rate_limited,
+        );
+        let plain_retryable = AppError::Retryable {
+            message: SENTINEL.to_string(),
+        };
+        log_sync_failure(
+            SyncTrigger::ManualAccount,
+            &ProviderKind::FreshRss,
+            &plain_retryable,
+        );
         return;
     }
 
@@ -50,6 +69,8 @@ fn sync_and_feed_failure_lines_carry_only_fixed_fields() {
             "event=feed-fetch-failed provider=local host_class=public error_kind=keychain reason=other diagnostic_id=8cb8465f-9d0c-429e-83f8-a7d511597be6",
             "event=feed-fetch-failed provider=local host_class=public error_kind=retryable reason=network diagnostic_id=6de44083-6f8f-4b01-8d7e-ba0c652c5956 timeout=response_headers elapsed_ms=60123",
             "event=sync-failed trigger=background provider=freshrss error_kind=panic",
+            "event=sync-failed trigger=manual-account provider=freshrss error_kind=retryable retry_after_seconds=120",
+            "event=sync-failed trigger=manual-account provider=freshrss error_kind=retryable",
         ]
     );
     assert!(lines.iter().all(|line| !line.contains("sentinel")));
