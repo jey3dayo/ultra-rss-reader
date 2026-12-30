@@ -77,6 +77,7 @@ export function useArticleListPresentation({
     selectedFeed,
     effectiveViewMode,
   } = source;
+  const broadenedSearch = scopeControls?.broadened ?? false;
   const {
     content: { filteredArticles, groupedArticles, isLoadingArticles, fetchNextPage, hasNextPage, isFetchingNextPage },
     ...viewState
@@ -88,6 +89,7 @@ export function useArticleListPresentation({
     showSearch,
     trimmedDebouncedQuery,
     isSearching,
+    isBroadenedSearch: broadenedSearch,
     content: source,
     isArticlesError: source.isArticlesError,
     articlesError: source.articlesError,
@@ -122,7 +124,6 @@ export function useArticleListPresentation({
     setWebPreviewSessionMode,
   });
   const { handleMarkAllRead: markAllRead, ...headerControls } = headerController;
-  const broadenedSearch = scopeControls?.broadened ?? false;
   const handleMarkAllRead = useCallback(() => {
     if (!broadenedSearch) markAllRead();
   }, [broadenedSearch, markAllRead]);
@@ -180,7 +181,7 @@ export function useArticleListPresentation({
     listRef,
     viewportRef,
     handleListKeyDownCapture,
-    isLoadingArticles: broadenedSearch && trimmedDebouncedQuery.length > 0 ? false : isLoadingArticles,
+    displayState: viewState.displayState,
     trimmedDebouncedQuery,
     contentMotionKey,
     articleGroups,
@@ -195,6 +196,7 @@ export function useArticleListPresentation({
     effectiveViewMode,
     setViewMode,
     ...headerControls,
-    ...viewState,
+    footerModes: viewState.footerModes,
+    footerDisabledModes: viewState.footerDisabledModes,
   });
 }

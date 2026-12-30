@@ -1,25 +1,7 @@
 import { useMemo } from "react";
 import type { ViewMode } from "@/lib/reader/view-mode.types";
-import { classifyAppRecoveryCategory } from "@/lib/ui-errors";
 import type { UseArticleListViewStateParams, UseArticleListViewStateResult } from "./article-list-controller.types";
-import type { ArticleListSetupState } from "./use-article-list-body-props";
-
-function resolveSetupEmptyState({
-  isSearchEmptyState,
-  filteredArticleCount,
-  failureState,
-  selectedAccountId,
-  feedCount,
-}: Pick<UseArticleListViewStateParams, "selectedAccountId" | "feedCount"> & {
-  filteredArticleCount: number;
-  isSearchEmptyState: boolean;
-  failureState: ArticleListSetupState | null;
-}): ArticleListSetupState {
-  if (isSearchEmptyState || filteredArticleCount > 0) return "none";
-  if (failureState) return failureState;
-  if (selectedAccountId !== null && feedCount === 0) return "no-feeds";
-  return "none";
-}
+import { resolveArticleListDisplayState } from "./article-list-display-state";
 
 export function useArticleListViewState({
   selection,
@@ -29,6 +11,7 @@ export function useArticleListViewState({
   showSearch,
   trimmedDebouncedQuery,
   isSearching,
+  isBroadenedSearch,
   content,
   isArticlesError,
   articlesError,
@@ -51,39 +34,32 @@ export function useArticleListViewState({
     return [];
   }, [selection]);
 
-  if (isFirstRun) {
-    return {
-      footerModes,
-      footerDisabledModes,
-      content: { filteredArticles: [], groupedArticles: {}, isLoadingArticles: false },
-      isSearchLoading: false,
-      isSearchEmptyState: false,
-      setupEmptyState: "no-accounts",
-    };
-  }
-
-  const filteredArticleCount = content.filteredArticles.length;
-  const isActiveSearch = showSearch && trimmedDebouncedQuery.length > 0;
-  const isActiveQueryError = isActiveSearch ? isSearchError : isArticlesError;
-  const activeQueryError = isActiveSearch ? searchError : articlesError;
-  const recoveryCategory = activeQueryError ? classifyAppRecoveryCategory(activeQueryError) : "unknown";
-  const failureState = recoveryCategory === "storage" ? "unknown" : recoveryCategory;
-  const isSearchLoading = isActiveSearch && isSearching;
-  const isSearchEmptyState = isActiveSearch && !isSearchLoading && !isActiveQueryError && filteredArticleCount === 0;
-  const setupEmptyState = resolveSetupEmptyState({
-    isSearchEmptyState,
-    filteredArticleCount,
-    failureState: isActiveQueryError ? failureState : null,
+  const displayState = resolveArticleListDisplayState({
+    isFirstRun,
     selectedAccountId,
     feedCount,
+    showSearch,
+    trimmedDebouncedQuery,
+    isSearching,
+    isLoadingArticles: content.isLoadingArticles,
+    isBroadenedSearch,
+    filteredArticleCount: content.filteredArticles.length,
+    isArticlesError,
+    articlesError,
+    isSearchError,
+    searchError,
   });
 
   return {
-    content,
+    content:
+      displayState.phase === "first-run"
+        ? { filteredArticles: [], groupedArticles: {}, isLoadingArticles: false }
+        : content,
     footerModes,
     footerDisabledModes,
-    isSearchLoading,
-    isSearchEmptyState,
-    setupEmptyState,
+    displayState,
+    isSearchLoading: displayState.isSearchLoading,
+    isSearchEmptyState: displayState.isSearchEmptyState,
+    setupEmptyState: displayState.setupEmptyState,
   };
 }

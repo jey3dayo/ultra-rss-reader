@@ -6,6 +6,7 @@ import { sampleFeedSeeds } from "@tests/helpers/reader-fixtures";
 import { createRef, useRef, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ArticleListHeader } from "@/components/reader/article-list-header";
+import { resolveArticleListDisplayState } from "@/components/reader/hooks/article-list/article-list-display-state";
 import { useArticleListGlobalEvents } from "@/components/reader/hooks/article-list/use-article-list-global-events";
 import { useArticleListHeaderActions } from "@/components/reader/hooks/article-list/use-article-list-header-actions";
 import {
@@ -27,6 +28,21 @@ vi.mock("@/hooks/use-articles", async (importOriginal) => ({
   useMarkFeedRead: () => ({ mutate: markFeedReadMutateMock }),
   useMarkFolderRead: () => ({ mutate: markFolderReadMutateMock }),
 }));
+
+const emptyArticleListDisplayState = resolveArticleListDisplayState({
+  isFirstRun: false,
+  selectedAccountId: null,
+  feedCount: 1,
+  showSearch: false,
+  trimmedDebouncedQuery: "",
+  isSearching: false,
+  isLoadingArticles: false,
+  filteredArticleCount: 0,
+  isArticlesError: false,
+  articlesError: null,
+  isSearchError: false,
+  searchError: null,
+});
 
 const articleListHeaderLabels = {
   markAllReadLabel: "Mark all as read",
@@ -381,10 +397,7 @@ describe("ArticleListHeader", () => {
         listRef,
         viewportRef,
         handleListKeyDownCapture: vi.fn(),
-        isLoadingArticles: false,
-        isSearchLoading: false,
-        isSearchEmptyState: false,
-        setupEmptyState: "none",
+        displayState: emptyArticleListDisplayState,
         trimmedDebouncedQuery: "",
         contentMotionKey: "all|all|browse",
         articleGroups: [],
@@ -451,10 +464,7 @@ describe("ArticleListHeader", () => {
         listRef,
         viewportRef,
         handleListKeyDownCapture: vi.fn(),
-        isLoadingArticles: false,
-        isSearchLoading: false,
-        isSearchEmptyState: false,
-        setupEmptyState: "none",
+        displayState: emptyArticleListDisplayState,
         trimmedDebouncedQuery: "",
         contentMotionKey: "smart:unread|all|browse",
         articleGroups: [],
