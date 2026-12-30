@@ -2,9 +2,7 @@ import type { TFunction } from "i18next";
 import { isPaneVisible, resolveVisiblePane } from "@/hooks/use-layout";
 import { type UiStoreState, useUiStore } from "@/stores/ui-store";
 import type { ArticleListBodyProps } from "../../article-list-body";
-
-type ArticleListFailureState = "permission" | "auth" | "network" | "schema" | "unknown";
-export type ArticleListSetupState = "none" | "no-accounts" | "no-feeds" | ArticleListFailureState;
+import type { ArticleListDisplayState, ArticleListEmptyStateKind } from "./article-list-display-state";
 
 type ArticleListBodyEmptyStateProps = Pick<
   ArticleListBodyProps,
@@ -17,10 +15,7 @@ type UseArticleListBodyPropsParams = {
   listRef: ArticleListBodyProps["listRef"];
   viewportRef: ArticleListBodyProps["viewportRef"];
   handleListKeyDownCapture: ArticleListBodyProps["onListKeyDownCapture"];
-  isLoadingArticles: boolean;
-  isSearchLoading: boolean;
-  isSearchEmptyState: boolean;
-  setupEmptyState: ArticleListSetupState;
+  displayState: ArticleListDisplayState;
   trimmedDebouncedQuery: string;
   contentMotionKey: ArticleListBodyProps["contentMotionKey"];
   articleGroups: ArticleListBodyProps["groups"];
@@ -38,25 +33,23 @@ type UseArticleListBodyPropsParams = {
 
 type BuildArticleListBodyEmptyStateParams = Pick<
   UseArticleListBodyPropsParams,
-  "t" | "isSearchEmptyState" | "setupEmptyState" | "trimmedDebouncedQuery" | "onBroadenSearch" | "onManageSelectedFeed"
+  "t" | "trimmedDebouncedQuery" | "onBroadenSearch" | "onManageSelectedFeed"
 > & {
+  emptyStateKind: ArticleListEmptyStateKind;
   onAddFeed?: () => void;
   showStartChoices?: boolean;
 };
 
 export function buildArticleListBodyEmptyState({
   t,
-  isSearchEmptyState,
-  setupEmptyState,
+  emptyStateKind,
   trimmedDebouncedQuery,
   onBroadenSearch,
   onManageSelectedFeed = null,
   onAddFeed,
   showStartChoices = false,
 }: BuildArticleListBodyEmptyStateParams): ArticleListBodyEmptyStateProps {
-  const kind = isSearchEmptyState && setupEmptyState !== "no-accounts" ? "search" : setupEmptyState;
-
-  switch (kind) {
+  switch (emptyStateKind) {
     case "search":
       return {
         emptyStateVariant: "default",
@@ -93,8 +86,8 @@ export function buildArticleListBodyEmptyState({
     case "unknown":
       return {
         emptyStateVariant: "setup",
-        emptyMessage: t(`article_list_setup_${kind}_title`),
-        emptyDescription: t(`article_list_setup_${kind}_description`),
+        emptyMessage: t(`article_list_setup_${emptyStateKind}_title`),
+        emptyDescription: t(`article_list_setup_${emptyStateKind}_description`),
         emptyActionLabel: undefined,
         onEmptyAction: undefined,
       };
@@ -117,10 +110,7 @@ export function useArticleListBodyProps({
   listRef,
   viewportRef,
   handleListKeyDownCapture,
-  isLoadingArticles,
-  isSearchLoading,
-  isSearchEmptyState,
-  setupEmptyState,
+  displayState,
   trimmedDebouncedQuery,
   contentMotionKey,
   articleGroups,
@@ -139,8 +129,7 @@ export function useArticleListBodyProps({
   const openAddFeedDialog = useUiStore((state) => state.openAddFeedDialog);
   const emptyStateProps = buildArticleListBodyEmptyState({
     t,
-    isSearchEmptyState,
-    setupEmptyState,
+    emptyStateKind: displayState.emptyStateKind,
     trimmedDebouncedQuery,
     onBroadenSearch,
     onManageSelectedFeed,
@@ -153,9 +142,9 @@ export function useArticleListBodyProps({
     listRef,
     viewportRef,
     onListKeyDownCapture: handleListKeyDownCapture,
-    isLoading: isLoadingArticles || isSearchLoading,
-    keepContentMountedWhileLoading: isSearchLoading,
-    keepContentMotionMountedWhileEmpty: isSearchEmptyState,
+    isLoading: displayState.phase === "search-loading" || displayState.phase === "loading",
+    keepContentMountedWhileLoading: displayState.phase === "search-loading",
+    keepContentMotionMountedWhileEmpty: displayState.phase === "search-empty",
     loadingMessage: tc("loading"),
     ...emptyStateProps,
     groups: articleGroups,

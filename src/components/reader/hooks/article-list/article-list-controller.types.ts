@@ -15,7 +15,7 @@ import type { ArticleListBodyProps } from "../../article-list-body";
 import type { ArticleListFooterProps } from "../../article-list-footer";
 import type { ArticleListHeaderProps } from "../../article-list-header";
 import type { FeedEditDialogProps } from "../../feed-edit-dialog.types";
-import type { ArticleListSetupState } from "./use-article-list-body-props";
+import type { ArticleListDisplayState, ArticleListSetupState } from "./article-list-display-state";
 
 export type ArticleListSelection = ReaderQuerySelection;
 
@@ -63,6 +63,7 @@ export type UseArticleListViewStateParams = {
   showSearch: boolean;
   trimmedDebouncedQuery: string;
   isSearching: boolean;
+  isBroadenedSearch?: boolean;
   content: ArticleListContent;
   isArticlesError: boolean;
   articlesError: AppError | null;
@@ -74,6 +75,7 @@ export type UseArticleListViewStateResult = {
   content: ArticleListContent;
   footerModes: ReadonlyArray<ViewMode>;
   footerDisabledModes: ReadonlyArray<ViewMode>;
+  displayState: ArticleListDisplayState;
   isSearchLoading: boolean;
   isSearchEmptyState: boolean;
   setupEmptyState: ArticleListSetupState;
@@ -97,7 +99,7 @@ export type UseArticleListViewPropsParams = {
   listRef: RefObject<HTMLDivElement | null>;
   viewportRef: RefObject<HTMLDivElement | null>;
   handleListKeyDownCapture: (event: KeyboardEvent<HTMLDivElement>) => void;
-  isLoadingArticles: boolean;
+  displayState: ArticleListDisplayState;
   trimmedDebouncedQuery: string;
   contentMotionKey: ArticleListBodyProps["contentMotionKey"];
   articleGroups: ArticleGroupsViewGroup[];
@@ -115,10 +117,7 @@ export type UseArticleListViewPropsParams = {
   UseArticleListHeaderControlsResult,
   "showSidebarButton" | "sidebarButtonLabel" | "sidebarButtonText" | "isSidebarVisible" | "handleSidebarToggle"
 > &
-  Pick<
-    UseArticleListViewStateResult,
-    "footerModes" | "footerDisabledModes" | "isSearchLoading" | "isSearchEmptyState" | "setupEmptyState"
-  >;
+  Pick<UseArticleListViewStateResult, "footerModes" | "footerDisabledModes" | "displayState">;
 
 type ArticleListPresentationTranslators = {
   t: TFunction<"reader">;

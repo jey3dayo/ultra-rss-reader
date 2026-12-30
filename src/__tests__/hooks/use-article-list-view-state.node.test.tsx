@@ -119,6 +119,20 @@ describe("useArticleListViewState", () => {
     expect(result.current.isSearchLoading).toBe(true);
     expect(result.current.isSearchEmptyState).toBe(false);
     expect(result.current.setupEmptyState).toBe("none");
+    expect(result.current.displayState.phase).toBe("search-loading");
+  });
+
+  it("exposes primary loading over an empty list through the display state", () => {
+    const { result } = renderHook(() =>
+      useArticleListViewState(
+        createParams({
+          content: { filteredArticles: [], groupedArticles: {}, isLoadingArticles: true },
+        }),
+      ),
+    );
+
+    expect(result.current.displayState.phase).toBe("loading");
+    expect(result.current.setupEmptyState).toBe("none");
   });
 });
 

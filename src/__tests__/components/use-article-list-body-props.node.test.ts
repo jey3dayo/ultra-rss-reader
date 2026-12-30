@@ -11,8 +11,7 @@ describe("buildArticleListBodyEmptyState", () => {
   it("keeps both start choices in the compact list even with a search term", () => {
     const props = buildArticleListBodyEmptyState({
       t,
-      isSearchEmptyState: true,
-      setupEmptyState: "no-accounts",
+      emptyStateKind: "no-accounts",
       trimmedDebouncedQuery: "rss",
 
       showStartChoices: selectShowListStartChoices({
@@ -30,8 +29,7 @@ describe("buildArticleListBodyEmptyState", () => {
     const onBroadenSearch = vi.fn();
     const props = buildArticleListBodyEmptyState({
       t,
-      isSearchEmptyState: true,
-      setupEmptyState: "no-feeds",
+      emptyStateKind: "search",
       trimmedDebouncedQuery: "rss",
       onBroadenSearch,
     });
@@ -57,8 +55,7 @@ describe("buildArticleListBodyEmptyState", () => {
     (layoutMode, focusedPane, selectedAccountId, variant) => {
       const props = buildArticleListBodyEmptyState({
         t,
-        isSearchEmptyState: false,
-        setupEmptyState: "no-accounts",
+        emptyStateKind: "no-accounts",
         trimmedDebouncedQuery: "",
 
         showStartChoices: selectShowListStartChoices({ layoutMode, focusedPane, selectedAccountId }),
@@ -75,8 +72,7 @@ describe("buildArticleListBodyEmptyState", () => {
     const onAddFeed = vi.fn();
     const props = buildArticleListBodyEmptyState({
       t,
-      isSearchEmptyState: false,
-      setupEmptyState: "no-feeds",
+      emptyStateKind: "no-feeds",
       trimmedDebouncedQuery: "",
 
       onAddFeed,
@@ -94,8 +90,7 @@ describe("buildArticleListBodyEmptyState", () => {
   it("uses the default article empty state when setup is complete", () => {
     const props = buildArticleListBodyEmptyState({
       t,
-      isSearchEmptyState: false,
-      setupEmptyState: "none",
+      emptyStateKind: "none",
       trimmedDebouncedQuery: "",
     });
 
@@ -113,8 +108,7 @@ describe("buildArticleListBodyEmptyState", () => {
 
     const props = buildArticleListBodyEmptyState({
       t,
-      isSearchEmptyState: false,
-      setupEmptyState: "none",
+      emptyStateKind: "none",
       trimmedDebouncedQuery: "",
 
       onManageSelectedFeed,
@@ -137,8 +131,7 @@ describe("buildArticleListBodyEmptyState", () => {
   ] as const)("uses failure copy instead of true empty copy for %s failures", (failureState, message, description) => {
     const props = buildArticleListBodyEmptyState({
       t,
-      isSearchEmptyState: false,
-      setupEmptyState: failureState,
+      emptyStateKind: failureState,
       trimmedDebouncedQuery: "",
     });
 
