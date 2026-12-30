@@ -73,17 +73,43 @@ fn sync_failure_diagnostic(
     trigger: SyncTrigger,
     provider: &ProviderKind,
     error_kind: &str,
+    retry_after_seconds: Option<u64>,
 ) -> String {
+    let retry_after = retry_after_seconds.map_or_else(String::new, |seconds| {
+        format!(" retry_after_seconds={seconds}")
+    });
     format!(
-        "event=sync-failed trigger={} provider={} error_kind={}",
+        "event=sync-failed trigger={} provider={} error_kind={}{}",
         trigger.label(),
         provider.diagnostic_label(),
-        error_kind
+        error_kind,
+        retry_after
     )
 }
 
 pub(crate) fn log_sync_failure(trigger: SyncTrigger, provider: &ProviderKind, error: &AppError) {
-    log::warn!(target: "sync", "{}", sync_failure_diagnostic(trigger, provider, error.diagnostic_kind()));
+    let retry_after_seconds = match error {
+        AppError::RetryableWithMetadata {
+            retry_after_seconds,
+            ..
+        } => *retry_after_seconds,
+        AppError::Retryable { .. }
+        | AppError::UserVisible { .. }
+        | AppError::UserVisibleWithKind { .. }
+        | AppError::UserVisibleDatabaseMigration { .. }
+        | AppError::UserVisibleCredentialRollback { .. }
+        | AppError::CredentialStore { .. } => None,
+    };
+    log::warn!(
+        target: "sync",
+        "{}",
+        sync_failure_diagnostic(
+            trigger,
+            provider,
+            error.diagnostic_kind(),
+            retry_after_seconds
+        )
+    );
 }
 
 pub(crate) fn log_background_sync_outcome(
@@ -195,7 +221,11 @@ pub(crate) fn log_sync_warning(
 }
 
 pub(crate) fn log_sync_panic(trigger: SyncTrigger, provider: &ProviderKind) {
-    log::warn!(target: "sync", "{}", sync_failure_diagnostic(trigger, provider, "panic"));
+    log::warn!(
+        target: "sync",
+        "{}",
+        sync_failure_diagnostic(trigger, provider, "panic", None)
+    );
 }
 
 /// Keep provider feed diagnostics to the host class allowed by the privacy policy.
