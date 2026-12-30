@@ -9,13 +9,11 @@ import { ArticleList } from "@/components/reader/article-list";
 import { useArticleCommands } from "@/components/reader/hooks/article/use-article-commands";
 import { useArticleListSources } from "@/components/reader/hooks/article-list/use-article-list-sources";
 import { SidebarFeedTags } from "@/components/reader/reader-feed-tags";
-import { READING_POSITION_VERSION, STORAGE_KEYS } from "@/constants/storage";
 import { executeAction } from "@/lib/actions";
 import i18n from "@/lib/i18n";
 import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
-import { readReadingPosition } from "@/lib/reader/reading-position-storage";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -123,33 +121,6 @@ describe("reader labels", () => {
     store().selectFeedTag("acc-1", "work");
     expect(store().selection).toEqual({ type: "all" });
     expect(store().selectionHistory.entries).toHaveLength(1);
-  });
-
-  it.each([
-    [{ type: "all", feedTagIds: ["work", "design"] }, { type: "all" }],
-    [{ ...folder, feedTagIds: ["work"] }, folder],
-    [
-      { type: "all", feedTagIds: ["work"] },
-      { type: "all", feedTagIds: ["work"] },
-    ],
-  ])("restores saved %j only when its label is visible in the sidebar", (selection, expected) => {
-    localStorage.setItem(
-      STORAGE_KEYS.readingPosition,
-      JSON.stringify({
-        version: READING_POSITION_VERSION,
-        accountId: "acc-1",
-        articleId: "article-1",
-        selection,
-        viewMode: "unread",
-        retained: false,
-        anchor: { block: 0, fingerprint: 0, fraction: 0, gap: 0 },
-      }),
-    );
-    try {
-      expect(readReadingPosition()?.selection).toEqual(expected);
-    } finally {
-      localStorage.removeItem(STORAGE_KEYS.readingPosition);
-    }
   });
 
   it("keeps the sidebar label scope during a failed refresh and exposes recovery after deletion", async () => {

@@ -205,7 +205,7 @@ function fetchTaggedPage(scope: FeedTaggedArticleScope, mode: ReaderFilter, offs
   return listFeedTaggedArticles({ scope, mode, offset, limit: READER_ARTICLE_PAGE_SIZE }).then(Result.unwrap());
 }
 
-export function accountArticlesQueryOptions(
+function accountArticlesQueryOptions(
   accountId: string | null,
   options?: ArticleQueryOptions & { feedTagScope?: FeedTaggedArticleScope },
 ) {
@@ -236,7 +236,7 @@ export function useAccountArticles(
   return useInfiniteArticleQuery(accountArticlesQueryOptions(accountId, options));
 }
 
-export function folderArticlesQueryOptions(
+function folderArticlesQueryOptions(
   folderId: string | null,
   options?: { mode?: ReaderFilter; feedTagScope?: FeedTaggedArticleScope },
 ) {
@@ -267,7 +267,7 @@ export function useFolderArticles(
   return useInfiniteArticleQuery(folderArticlesQueryOptions(folderId, options));
 }
 
-export function recentArticlesQueryOptions(accountId: string | null, options?: { mode?: ReaderFilter }) {
+function recentArticlesQueryOptions(accountId: string | null, options?: { mode?: ReaderFilter }) {
   const mode = options?.mode ?? "all";
   const normalizedAccountId = normalizeManualArticleQueryId(accountId);
 

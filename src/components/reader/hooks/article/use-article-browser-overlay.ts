@@ -105,7 +105,6 @@ export function useArticleBrowserOverlay({
     setBrowserOverlayOpenPreference,
     setBrowserOverlayClosedPreference,
   } = useArticleBrowserOverlayDisplay({
-    articleId,
     articleUrl,
     feed,
   });

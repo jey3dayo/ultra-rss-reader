@@ -12,7 +12,6 @@ import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
 type UseArticleBrowserOverlayDisplayParams = {
-  articleId: string;
   articleUrl: string | null;
   feed?: FeedDto;
 };
@@ -26,13 +25,11 @@ type UseArticleBrowserOverlayDisplayResult = {
 };
 
 export function useArticleBrowserOverlayDisplay({
-  articleId,
   articleUrl,
   feed,
 }: UseArticleBrowserOverlayDisplayParams): UseArticleBrowserOverlayDisplayResult {
   const prefs = usePreferencesStore((s) => s.prefs);
   const webPreviewSessionMode = useUiStore((s) => s.webPreviewSessionMode);
-  const resumeInReader = useUiStore((s) => s.readingResume?.articleId === articleId && s.contentMode === "reader");
   const setWebPreviewSessionMode = useUiStore((s) => s.setWebPreviewSessionMode);
 
   const appDefaultDisplayModes = useMemo(() => resolveAppDefaultDisplayModes(prefs), [prefs]);
@@ -40,9 +37,9 @@ export function useArticleBrowserOverlayDisplay({
   const temporaryOverride = useMemo(
     () => ({
       readerMode: null,
-      webPreviewMode: webPreviewSessionModeToOverride(resumeInReader ? "forced-off" : webPreviewSessionMode),
+      webPreviewMode: webPreviewSessionModeToOverride(webPreviewSessionMode),
     }),
-    [resumeInReader, webPreviewSessionMode],
+    [webPreviewSessionMode],
   );
 
   const requestedDisplay = useMemo(

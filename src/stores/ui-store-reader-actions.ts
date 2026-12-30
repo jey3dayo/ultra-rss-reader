@@ -28,7 +28,6 @@ type UiStoreReaderSliceActions = UiStoreReaderActions & Pick<UiStoreState, "setH
 
 function getResetArticleReaderScrollState() {
   return {
-    readingResume: null,
     articleReaderScrollPositions: new Map<string, number>(),
   };
 }
@@ -49,7 +48,6 @@ type ReaderScopeResetState = Pick<
   | "pendingBrowserCloseActionQueue"
   | "recentlyReadIds"
   | "retainedArticleIds"
-  | "readingResume"
   | "articleReaderScrollPositions"
 > &
   Partial<Pick<UiState, "viewMode" | "expandedFolderIds">>;
@@ -107,7 +105,6 @@ type AccountSelectionResetState = Pick<
   | "pendingBrowserCloseActionQueue"
   | "recentlyReadIds"
   | "retainedArticleIds"
-  | "readingResume"
   | "articleReaderScrollPositions"
 >;
 
@@ -145,14 +142,6 @@ function getContextAwareScopeViewMode(state: Pick<UiState, "selection" | "viewMo
   return state.viewMode === "starred" || (state.selection.type === "smart" && state.selection.kind === "starred")
     ? "starred"
     : "unread";
-}
-
-function withoutResumedArticle(state: UiStoreState) {
-  if (!state.readingResume?.retained || !state.retainedArticleIds.has(state.readingResume.articleId))
-    return state.retainedArticleIds;
-  const retained = new Set(state.retainedArticleIds);
-  retained.delete(state.readingResume.articleId);
-  return retained;
 }
 
 function getSmartViewMode(kind: Extract<UiStoreReaderSelection, { type: "smart" }>["kind"]): UiState["viewMode"] {
@@ -368,44 +357,6 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
             : {}),
         };
       }),
-    resumeReading: (position, folderId) =>
-      set((state) => {
-        if (
-          state.selectedAccountId !== position.accountId ||
-          state.subscriptionsWorkspace ||
-          state.browserCloseInFlight
-        ) {
-          return state;
-        }
-        const { selection, articleId, viewMode } = position;
-        return {
-          ...getReaderScopeResetState(state, selection, {
-            viewMode,
-            ...(folderId && { expandedFolderIds: new Set(state.expandedFolderIds).add(folderId) }),
-          }),
-          ...(selection.type === "feed" ||
-          selection.type === "folder" ||
-          (selection.type === "all" && selection.feedTagIds?.length)
-            ? { isFeedsSectionOpen: true }
-            : {}),
-          ...(selection.type === "tag" ? { isTagsSectionOpen: true } : {}),
-          ...((selection.type === "all" || selection.type === "folder") && selection.feedTagIds?.length
-            ? { isFeedTagsSectionOpen: true }
-            : {}),
-          sidebarOpen: state.layoutMode === "wide" && state.sidebarOpen,
-          selectedArticleId: articleId,
-          readingResume: position,
-          articleEngagement: "reading",
-          contentMode: "reader",
-          focusedPane: "content",
-          articleNavigationDirection: null,
-          retainedArticleIds: getRetainedArticleIdsAfterSelectingArticle({
-            articleId,
-            viewMode,
-            currentRetainedArticleIds: new Set(),
-          }),
-        };
-      }),
     selectArticle: (id, options) =>
       set((state) =>
         state.subscriptionsWorkspace !== null
@@ -414,8 +365,6 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
               const nextContentMode = state.contentMode === "browser" ? "browser" : "reader";
               return {
                 accountPaneOpen: false,
-                readingResume:
-                  state.readingResume?.articleId === id && state.readingResume.retained ? state.readingResume : null,
                 selectedArticleId: id,
                 articleEngagement: options?.engagement ?? "reading",
                 contentMode: nextContentMode,
@@ -424,7 +373,7 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
                 retainedArticleIds: getRetainedArticleIdsAfterSelectingArticle({
                   articleId: id,
                   viewMode: state.viewMode,
-                  currentRetainedArticleIds: withoutResumedArticle(state),
+                  currentRetainedArticleIds: state.retainedArticleIds,
                 }),
               };
             })(),
@@ -433,8 +382,6 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
       set((state) => {
         const closedArticleId = state.selectedArticleId;
         const cleared = {
-          readingResume: null,
-          retainedArticleIds: withoutResumedArticle(state),
           selectedArticleId: null,
           contentMode: "empty",
         } satisfies Partial<UiState>;

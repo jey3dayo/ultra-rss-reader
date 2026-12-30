@@ -2,8 +2,11 @@ import { type RefObject, useCallback, useLayoutEffect, useRef } from "react";
 import { READING_POSITION_VERSION } from "@/constants/storage";
 import { READER_SCROLL_INTENT } from "@/lib/reader/reader-content-scroll";
 import { captureReadingAnchor, restoreReadingAnchor } from "@/lib/reader/reading-anchor";
-import { readingPositionGeneration, saveReadingPosition } from "@/lib/reader/reading-position-storage";
-import type { ReadingPosition } from "@/schemas/reading-position";
+import {
+  readingPositionGeneration,
+  readReadingPosition,
+  saveReadingPosition,
+} from "@/lib/reader/reading-position-storage";
 import { useUiStore } from "@/stores/ui-store";
 
 const gestureWindow = 400;
@@ -25,8 +28,6 @@ export function useReadingPosition(
   articleId: string,
   accountId: string | undefined,
 ) {
-  const resume = useUiStore((state) => state.readingResume);
-  const activated = useRef<ReadingPosition | null>(null);
   const queue = useRef<(() => void) | null>(null);
   const onManualScroll = useCallback(() => queue.current?.(), []);
 
@@ -35,18 +36,21 @@ export function useReadingPosition(
     if (!viewport || !accountId) return;
     const state = useUiStore.getState();
     let stopAligning: (() => void) | undefined;
-    if (
-      resume?.articleId === articleId &&
-      resume.accountId === accountId &&
-      isReaderActive(state, articleId, accountId) &&
-      (activated.current === resume || !state.articleReaderScrollPositions.has(articleId))
-    ) {
-      activated.current = resume;
-      stopAligning = restoreReadingAnchor(viewport, resume.anchor);
-      if (state.focusedPane === "content") {
-        viewport.closest<HTMLElement>('[data-article-content-pane="true"]')?.focus({ preventScroll: true });
+    let restoreAttempted = false;
+    const tryRestore = (current: typeof state) => {
+      if (restoreAttempted || !isReaderActive(current, articleId, accountId)) return;
+      restoreAttempted = true;
+      const saved = readReadingPosition();
+      if (
+        saved?.articleId === articleId &&
+        saved.accountId === accountId &&
+        !current.articleReaderScrollPositions.has(articleId)
+      ) {
+        stopAligning = restoreReadingAnchor(viewport, saved.anchor);
       }
-    }
+    };
+    tryRestore(state);
+    const unsubscribeRestore = useUiStore.subscribe((current) => tryRestore(current));
 
     let timer: number | undefined;
     let pending: ((owner: typeof state) => void) | null = null;
@@ -65,7 +69,6 @@ export function useReadingPosition(
         current.selectedAccountId === accountId &&
         current.selection === previous.selection &&
         current.viewMode === previous.viewMode &&
-        !current.readingResume &&
         !current.subscriptionsWorkspace &&
         !current.settingsOpen &&
         (current.contentMode === "reader" || current.contentMode === "empty")
@@ -91,7 +94,6 @@ export function useReadingPosition(
           !isReaderActive(current, articleId, accountId) ||
           current.selection !== selection ||
           current.viewMode !== viewMode ||
-          current.readingResume !== owner.readingResume ||
           !viewport.isConnected ||
           viewport.closest('[inert], [aria-hidden="true"]')
         )
@@ -222,6 +224,7 @@ export function useReadingPosition(
       viewport.removeEventListener(READER_SCROLL_INTENT, onIntent);
       viewport.removeEventListener("touchmove", onTouchMove);
       unsubscribe();
+      unsubscribeRestore();
       area.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("pointermove", onPointerMove, true);
       window.removeEventListener("pointerup", endDrag, true);
@@ -235,7 +238,7 @@ export function useReadingPosition(
       viewport.removeEventListener("scrollend", stop);
       window.removeEventListener("pagehide", flush);
     };
-  }, [accountId, articleId, resume, viewportRef]);
+  }, [accountId, articleId, viewportRef]);
 
   return onManualScroll;
 }
