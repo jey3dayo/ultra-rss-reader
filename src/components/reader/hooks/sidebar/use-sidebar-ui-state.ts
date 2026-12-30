@@ -36,8 +36,6 @@ export function useSidebarUiState(): SidebarUiStateResult {
   const openSettingsAddAccount = useUiStore((s) => s.openSettingsAddAccount);
   const showToast = useUiStore((s) => s.showToast);
   const syncProgress = useUiStore((s) => s.syncProgress);
-  const applySyncProgress = useUiStore((s) => s.applySyncProgress);
-  const clearSyncProgress = useUiStore((s) => s.clearSyncProgress);
 
   const preferencesLoaded = usePreferencesStore((s) => s.loaded);
   const showUnreadCount = usePreferencesStore((s) => resolvePreferenceValue(s.prefs, "show_unread_count") === "true");
@@ -98,8 +96,6 @@ export function useSidebarUiState(): SidebarUiStateResult {
     openSettingsAddAccount,
     showToast,
     syncProgress,
-    applySyncProgress,
-    clearSyncProgress,
     preferencesLoaded,
     showUnreadCount,
     showStarredCount,

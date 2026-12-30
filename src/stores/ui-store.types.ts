@@ -112,6 +112,8 @@ export type UiState = {
   subscriptionsWorkspace: SubscriptionsWorkspace | null;
   subscriptionsIndexReturnStates: Map<string | null, SubscriptionsWorkspaceReturnState>;
   syncProgress: SyncProgressUiState;
+  manualSyncCooldownUntil: number;
+  manualSyncCooldownNow: number;
   accountSetupSession: AccountSetupSession | null;
   commandPaletteOpen: boolean;
   shortcutsHelpOpen: boolean;
@@ -215,6 +217,9 @@ export type UiActions = {
   consumeSubscriptionsNavigationRequest: (request: SubscriptionsIndexNavigationRequest) => void;
   applySyncProgress: (event: SyncProgressEventDto) => void;
   clearSyncProgress: () => void;
+  recoverStuckSyncProgress: (sessionId: number) => boolean;
+  reconcileSyncProgressWithNativeState: () => Promise<void>;
+  setManualSyncCooldownUntil: (until: number) => void;
   startAccountSetupVerification: () => void;
   startAccountSetup: (accountId: string, owner: AccountSetupSessionOwner) => number | null;
   markAccountSetupFailed: (accountId: string, attemptId: number, errorMessage?: string) => void;
@@ -365,7 +370,14 @@ export type UiStoreToastActions = Pick<
   | "setToastStackExpanded"
 >;
 
-export type UiStoreSyncProgressActions = Pick<UiStoreState, "applySyncProgress" | "clearSyncProgress">;
+export type UiStoreSyncProgressActions = Pick<
+  UiStoreState,
+  | "applySyncProgress"
+  | "clearSyncProgress"
+  | "recoverStuckSyncProgress"
+  | "reconcileSyncProgressWithNativeState"
+  | "setManualSyncCooldownUntil"
+>;
 
 export type UiStoreAccountSetupActions = Pick<
   UiStoreState,

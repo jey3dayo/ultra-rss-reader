@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { is, safeParse } from "valibot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { recordNotificationHistoryEntry } from "@/api/tauri-commands";
+import { getSyncState, recordNotificationHistoryEntry } from "@/api/tauri-commands";
 import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "@/constants/ui-runtime";
 import type { AccountSetupSessionOwner } from "@/lib/account/account-setup-session.types";
 import { queryClient } from "@/lib/query/query-client";
@@ -10,9 +10,10 @@ import type { ToastCoalesceItem, ToastData } from "@/lib/ui/toast.types";
 import { getToastIdentityId, resolveToastStackPresentation } from "@/lib/ui/toast-stack";
 import { SubscriptionsWorkspaceReturnStateSchema } from "@/schemas/subscriptions-workspace";
 import type { UiStoreReaderState, UiStoreSettingsState, UiStoreState } from "../../stores/ui-store";
-import { useUiStore } from "../../stores/ui-store";
+import { getManualSyncCooldownRemainingMs, isManualSyncCoolingDown, useUiStore } from "../../stores/ui-store";
 
 vi.mock("@/api/tauri-commands", () => ({
+  getSyncState: vi.fn(),
   recordNotificationHistoryEntry: vi.fn(),
 }));
 
@@ -97,6 +98,7 @@ describe("useUiStore", () => {
     useUiStore.setState(useUiStore.getInitialState());
     vi.mocked(recordNotificationHistoryEntry).mockReset();
     vi.mocked(recordNotificationHistoryEntry).mockResolvedValue(Result.succeed(null));
+    vi.mocked(getSyncState).mockReset().mockResolvedValue(Result.succeed(true));
   });
 
   afterEach(() => {
@@ -784,6 +786,182 @@ describe("useUiStore", () => {
       status: "settled",
       lastSettledSessionId: 101,
     });
+  });
+
+  it("recovers stuck sync progress only for the running session", () => {
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    useUiStore.getState().applySyncProgress({
+      session_id: 1,
+      kind: "manual_all",
+      stage: "account_started",
+      total: 2,
+      completed: 1,
+      account_id: "acc-1",
+      account_name: "Account 1",
+    });
+
+    expect(useUiStore.getState().recoverStuckSyncProgress(2)).toBe(false);
+    expect(expectRunningSyncProgress().sessionId).toBe(1);
+
+    expect(useUiStore.getState().recoverStuckSyncProgress(1)).toBe(true);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 1,
+    });
+    expect(consoleWarn).toHaveBeenCalledWith("Cleared stuck sync progress after missing sync-completed event:", {
+      kind: "manual_all",
+      stage: "account_started",
+      total: 2,
+      completed: 1,
+      activeAccountCount: 1,
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["account-sync-status"],
+    });
+    expect(useUiStore.getState().recoverStuckSyncProgress(1)).toBe(false);
+  });
+
+  it("recovers a stuck session after the timeout without extending it for stale events", () => {
+    vi.useFakeTimers();
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    useUiStore.getState().applySyncProgress({
+      session_id: 2,
+      kind: "manual_all",
+      stage: "started",
+      total: 2,
+      completed: 0,
+    });
+
+    vi.advanceTimersByTime(9 * 60_000);
+    useUiStore.getState().applySyncProgress({
+      session_id: 1,
+      kind: "manual_all",
+      stage: "account_started",
+      total: 1,
+      completed: 0,
+      account_id: "acc-stale",
+      account_name: "Stale",
+    });
+    expect(useUiStore.getState().syncProgress).toMatchObject({ status: "running", sessionId: 2 });
+
+    vi.advanceTimersByTime(60_000);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 2,
+    });
+    expect(consoleWarn).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a newer session running when the previous session timeout expires", () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    useUiStore.getState().applySyncProgress({
+      session_id: 1,
+      kind: "manual_all",
+      stage: "started",
+      total: 2,
+      completed: 0,
+    });
+
+    vi.advanceTimersByTime(9 * 60_000);
+    useUiStore.getState().applySyncProgress({
+      session_id: 2,
+      kind: "automatic",
+      stage: "started",
+      total: 1,
+      completed: 0,
+    });
+    vi.advanceTimersByTime(60_000);
+    expect(useUiStore.getState().syncProgress).toMatchObject({ status: "running", sessionId: 2 });
+
+    vi.advanceTimersByTime(9 * 60_000);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 2,
+    });
+  });
+
+  it("reconciles native sync state only for the running session and keeps the latest request", async () => {
+    await useUiStore.getState().reconcileSyncProgressWithNativeState();
+    expect(getSyncState).not.toHaveBeenCalled();
+
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    useUiStore.getState().applySyncProgress({
+      session_id: 1,
+      kind: "manual_all",
+      stage: "started",
+      total: 1,
+      completed: 0,
+    });
+    let resolveFirst: (value: Awaited<ReturnType<typeof getSyncState>>) => void = () => {};
+    let resolveSecond: (value: Awaited<ReturnType<typeof getSyncState>>) => void = () => {};
+    vi.mocked(getSyncState)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveSecond = resolve;
+        }),
+      );
+
+    const first = useUiStore.getState().reconcileSyncProgressWithNativeState();
+    useUiStore.getState().applySyncProgress({
+      session_id: 2,
+      kind: "automatic",
+      stage: "started",
+      total: 1,
+      completed: 0,
+    });
+    const second = useUiStore.getState().reconcileSyncProgressWithNativeState();
+    resolveFirst(Result.succeed(false));
+    await first;
+    expect(useUiStore.getState().syncProgress).toMatchObject({ status: "running", sessionId: 2 });
+
+    resolveSecond(Result.succeed(false));
+    await second;
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 2,
+    });
+  });
+
+  it("derives manual sync cooldown remaining time and clears it on expiry", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-04-30T00:00:00.000Z"));
+    const setCooldown = useUiStore.getState().setManualSyncCooldownUntil;
+
+    setCooldown(Date.now() + 15_000);
+    expect(isManualSyncCoolingDown(useUiStore.getState())).toBe(true);
+    expect(getManualSyncCooldownRemainingMs(useUiStore.getState())).toBe(15_000);
+
+    vi.advanceTimersByTime(1_000);
+    expect(getManualSyncCooldownRemainingMs(useUiStore.getState())).toBe(14_000);
+
+    vi.advanceTimersByTime(14_000);
+    expect(isManualSyncCoolingDown(useUiStore.getState())).toBe(false);
+    expect(useUiStore.getState().manualSyncCooldownUntil).toBe(0);
+  });
+
+  it("does not let an earlier cooldown ticker clear a newer cooldown", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-04-30T00:00:00.000Z"));
+    const setCooldown = useUiStore.getState().setManualSyncCooldownUntil;
+
+    setCooldown(Date.now() + 15_000);
+    vi.advanceTimersByTime(10_000);
+    setCooldown(Date.now() + 15_000);
+    expect(getManualSyncCooldownRemainingMs(useUiStore.getState())).toBe(15_000);
+
+    vi.advanceTimersByTime(5_000);
+    expect(isManualSyncCoolingDown(useUiStore.getState())).toBe(true);
+    expect(getManualSyncCooldownRemainingMs(useUiStore.getState())).toBe(10_000);
+
+    vi.advanceTimersByTime(10_000);
+    expect(isManualSyncCoolingDown(useUiStore.getState())).toBe(false);
   });
 
   it("keeps shortcuts help and the command palette mutually exclusive", () => {

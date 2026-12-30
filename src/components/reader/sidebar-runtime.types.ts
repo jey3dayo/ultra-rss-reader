@@ -54,8 +54,6 @@ export type SidebarUiStateResult = Pick<
   | "openSettingsAddAccount"
   | "showToast"
   | "syncProgress"
-  | "applySyncProgress"
-  | "clearSyncProgress"
 > & {
   preferencesLoaded: boolean;
   showUnreadCount: boolean;
