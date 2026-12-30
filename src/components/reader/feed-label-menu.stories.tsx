@@ -119,7 +119,7 @@ export const StandaloneAndGroupedTags: Story = {
     await expect(menu.getByRole("menuitemcheckbox", { name: "@Must Read" })).not.toBeChecked();
     await expect(menu.getByRole("menuitemcheckbox", { name: "@huge" })).toBeChecked();
     await expect(menu.getByRole("menuitemcheckbox", { name: "site:manga-feeds" })).toBeChecked();
-    await expect(menu.getByRole("group")).toHaveLength(2);
+    await expect(menu.getAllByRole("group")).toHaveLength(2);
     await expect(page.findByText("@Shelf")).resolves.toBeInTheDocument();
   },
 };
