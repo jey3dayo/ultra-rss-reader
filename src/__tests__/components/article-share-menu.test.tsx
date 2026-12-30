@@ -109,6 +109,55 @@ describe("ArticleShareMenu", () => {
     );
   });
 
+  it("normalizes article URLs with spaces before saving to Raindrop", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(chrome, "hasTauriRuntime").mockReturnValue(true);
+    const save = vi.spyOn(commands, "saveToRaindrop").mockResolvedValue(Result.succeed(true));
+    const showToast = vi.fn();
+    renderShareMenu({
+      article: { ...article, url: "https://example.com/my article" },
+      showToast,
+    });
+
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    const item = await screen.findByRole("menuitem", { name: i18n.t("reader:raindrop.save") });
+    await user.click(item);
+
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledWith("https://example.com/my%20article");
+    });
+  });
+
+  it.each(["https://example.com/a\tb", "https://example.com/a\u0000b"])(
+    "rejects article URLs with control characters before saving to Raindrop",
+    async (url) => {
+      const user = userEvent.setup();
+      vi.spyOn(chrome, "hasTauriRuntime").mockReturnValue(true);
+      const save = vi.spyOn(commands, "saveToRaindrop").mockResolvedValue(Result.succeed(true));
+      const showToast = vi.fn();
+      renderShareMenu({
+        article: { ...article, url },
+        showToast,
+      });
+
+      await user.click(screen.getByRole("button", { name: "Share" }));
+      const item = await screen.findByRole("menuitem", { name: i18n.t("reader:raindrop.save") });
+      await user.click(item);
+
+      await waitFor(() => {
+        expect(showToast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: i18n.t("reader:raindrop.failed"),
+            severity: "error",
+            persistent: true,
+          }),
+        );
+      });
+      expect(save).not.toHaveBeenCalled();
+      expect(showToast).not.toHaveBeenCalledWith(expect.objectContaining({ message: i18n.t("reader:raindrop.saved") }));
+    },
+  );
+
   beforeEach(() => {
     addArticleToReadingListMock.mockReset();
     copyArticleLinkMock.mockReset();

@@ -31,6 +31,8 @@ import {
   renameTagArgs,
   SHARE_COMMAND_TEXT_MAX_BYTES,
   SHARE_COMMAND_TEXT_MAX_CHARS,
+  SHARE_URL_MAX_BYTES,
+  saveToRaindropArgs,
   TAG_COLOR_VALIDATION_MESSAGE,
   TAG_NAME_MAX_CHARS,
 } from "@/api/schemas/commands";
@@ -182,7 +184,9 @@ describe("command args validation parity", () => {
         SHARE_COMMAND_TEXT_MAX_CHARS,
       ),
     ).toBe(SHARE_COMMAND_TEXT_MAX_BYTES);
-    expect(extractRustUsizeConst(shareCommands, "READING_LIST_URL_MAX_BYTES")).toBe(READING_LIST_URL_MAX_BYTES);
+    expect(extractRustUsizeConst(shareCommands, "SHARE_URL_MAX_BYTES")).toBe(SHARE_URL_MAX_BYTES);
+    expect(shareCommands).toMatch(/const READING_LIST_URL_MAX_BYTES: usize = SHARE_URL_MAX_BYTES;/);
+    expect(READING_LIST_URL_MAX_BYTES).toBe(SHARE_URL_MAX_BYTES);
     expect(extractRustUsizeConst(preferenceDomain, "PREFERENCE_VALUE_MAX_BYTES")).toBe(PREFERENCE_VALUE_MAX_BYTES);
     expect(extractRustUsizeConst(readRustServiceSource("opml/mod.rs"), "OPML_IMPORT_CONTENT_MAX_BYTES")).toBe(
       OPML_IMPORT_CONTENT_MAX_BYTES,
@@ -556,6 +560,40 @@ describe("command args validation parity", () => {
     ]) {
       expect(() => parse(addToReadingListArgs, { url })).toThrow();
     }
+  });
+
+  it("normalizes Raindrop share URLs with the external browser URL policy", () => {
+    expect(parse(saveToRaindropArgs, { url: "https://example.com/my article?q=a b" })).toEqual({
+      url: "https://example.com/my%20article?q=a%20b",
+    });
+    expect(parse(saveToRaindropArgs, { url: " HTTPS://example.com/article " })).toEqual({
+      url: "https://example.com/article",
+    });
+
+    const maxUrl = `https://example.com/article?token=${"x".repeat(
+      SHARE_URL_MAX_BYTES - "https://example.com/article?token=".length,
+    )}`;
+    expect(parse(saveToRaindropArgs, { url: maxUrl })).toEqual({ url: maxUrl });
+
+    const encodedOverLimit = `https://example.com/${" ".repeat(SHARE_URL_MAX_BYTES - "https://example.com/x".length)}x`;
+    for (const url of [
+      "https://user@example.com/article",
+      "https://user:pass@example.com/a",
+      "http://127.0.0.1/a",
+      "http://10.0.0.1/a",
+      "https://example.com/a\tb",
+      "https://example.com/a\nb",
+      "https://example.com/a\rb",
+      "https://example.com/a\u0000b",
+      "mailto:reader@example.com",
+      "javascript:alert(1)",
+      `${maxUrl}x`,
+      encodedOverLimit,
+    ]) {
+      expect(() => parse(saveToRaindropArgs, { url }), url).toThrow();
+    }
+
+    expect(() => parse(addToReadingListArgs, { url: "https://example.com/a b" })).toThrow();
   });
 
   it("fixes clipboard text policy by control characters, graphemes, and UTF-8 bytes", () => {

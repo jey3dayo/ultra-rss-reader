@@ -196,9 +196,20 @@ describe("useCommandPaletteHandlers", () => {
     expect(closePalette).toHaveBeenCalledTimes(2);
   });
 
-  it("rejects an already-open bulk command after a subscription filter change", () => {
+  it("dispatches an already-open bulk command for a standalone feed tag", () => {
     const handlers = createHandlers();
     useUiStore.setState({ selection: { type: "all", feedTagIds: ["work"] } });
+    handlers.handleActionSelect("mark-all-read");
+    expect(executeActionMock).toHaveBeenCalledWith("mark-all-read");
+    expect(addToHistoryMock).toHaveBeenCalledWith("action:mark-all-read");
+  });
+
+  it.each([
+    { type: "all" as const, feedTagIds: ["work", "news"] },
+    { type: "folder" as const, folderId: "folder-1", feedTagIds: ["work"] },
+  ])("rejects an already-open bulk command for a filtered selection %j", (selection) => {
+    const handlers = createHandlers();
+    useUiStore.setState({ selection });
     handlers.handleActionSelect("mark-all-read");
     expect(executeActionMock).not.toHaveBeenCalled();
     expect(addToHistoryMock).not.toHaveBeenCalled();

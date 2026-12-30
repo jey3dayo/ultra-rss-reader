@@ -29,7 +29,7 @@
 
 - **Local-first, no account required** — All articles live in an embedded SQLite database on your machine. Full-text search (FTS5) works offline across everything you have ever fetched.
 - **First-class FreshRSS sync** — Connect a FreshRSS server via the Google Reader API. Read status and stars sync bidirectionally, with pending local changes protected from being overwritten by stale remote state.
-- **Credentials in the OS keyring by default** — FreshRSS passwords and tokens, plus optional Cloudflare Access Service Token credentials, go to Keychain / Credential Manager / Secret Service, never into the database. An optional local-file mode stores them unencrypted in the app data directory instead.
+- **Credentials in the OS keyring by default** — FreshRSS passwords and tokens, plus optional Cloudflare Access Service Token credentials, go to Keychain / Credential Manager / Secret Service, never into the database. An optional local-file mode stores account credentials unencrypted in the app data directory instead; an optional Raindrop.io personal token stays in the OS keyring even in local-file mode.
 - **Keyboard-driven** — `j`/`k` navigation, single-key actions, a `⌘K` command palette that jumps straight to any feed, and customizable bindings.
 - **Read the real page without leaving** — Web Preview embeds the publisher page inside the reading flow with dedicated browser controls.
 
@@ -83,6 +83,7 @@ To build from source instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 - 🧭 **Command palette** — `⌘K` / `Ctrl+K`, type `@` to jump to any subscription
 - 🌐 **Web Preview** — Embedded publisher pages with dedicated browser controls
 - 🧹 **Subscription review** — A subscriptions index workspace that flags stale feeds and fetch errors, and helps you exclude feeds from review or unsubscribe
+- 🔗 **Article sharing** — Copy link, title and link, or Markdown link; share via email, add to Safari Reading List (macOS), or optionally save to Raindrop.io
 - 📥 **OPML** — Import and export feed lists
 - 🎨 **Theming** — Light/dark with system detection, CSS custom-property color tokens
 - 🇯🇵 **Japanese localization** — In-app copy carefully tuned, not machine-translated
