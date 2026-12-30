@@ -152,7 +152,7 @@ const DEFAULT_SYNC_FEEDBACK_PUBLIC_COPY: SyncFeedbackPublicCopy = {
   actionOwnerLabels: {
     credential: "credentials",
     feed: "feed",
-    scheduler: "scheduler",
+    scheduler: "auto-retry",
   },
 };
 

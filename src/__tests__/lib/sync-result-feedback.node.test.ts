@@ -370,7 +370,7 @@ describe("sync-result-feedback", () => {
       }),
     ).toEqual({
       kind: "warnings",
-      accounts: "FreshRSS (feed), FreshRSS (credentials), Scheduler (scheduler)",
+      accounts: "FreshRSS (feed), FreshRSS (credentials), Scheduler (auto-retry)",
       requiresAccountSettings: true,
       accountSettingsAccountId: "acc-1",
       detail: null,
