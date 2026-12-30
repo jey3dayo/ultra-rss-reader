@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
@@ -100,16 +100,14 @@ function setupSync({
   if (settingsSyncAccountId) useUiStore.setState({ settingsSyncAccountId });
   const { wrapper, queryClient } = createQueryWrapper();
   render(<SyncSettings />, { wrapper });
+  fireEvent.click(screen.getByText(/Import or export individual files/));
   return { calls: recorder.calls, queryClient };
 }
 
-function getSection(heading: string): HTMLElement {
-  const section = screen.getByRole("heading", { name: heading }).closest("section");
-  if (!section) {
-    throw new Error(`expected heading "${heading}" to be inside a section`);
-  }
-
-  return section;
+function getIndividualFormats(): HTMLElement {
+  const details = screen.getByText(/Import or export individual files/).closest("details");
+  if (!details) throw new Error("expected individual file disclosure");
+  return details;
 }
 
 afterEach(() => {
@@ -119,10 +117,10 @@ afterEach(() => {
 });
 
 describe("SyncSettings manual JSON transfer", () => {
-  it("shows the backup and restore rows and lists Local and FreshRSS accounts as transfer targets", async () => {
+  it("shows the individual file rows and lists Local and FreshRSS accounts as transfer targets", async () => {
     setupSync();
 
-    expect(await screen.findByRole("heading", { name: "Backup and transfer" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Data migration" })).toBeVisible();
     expect(screen.getByText("Settings profile (JSON)")).toBeVisible();
     expect(screen.getByText("Feed tags (JSON)")).toBeVisible();
 
@@ -146,7 +144,7 @@ describe("SyncSettings manual JSON transfer", () => {
 
     await screen.findByText("Feed tags (JSON)");
     await screen.findByRole("combobox", { name: "Target account" });
-    const section = getSection("Backup and transfer");
+    const section = getIndividualFormats();
     await user.upload(within(section).getByLabelText("Import JSON…"), file);
 
     expect(await within(section).findByText("Review additions")).toBeVisible();
@@ -242,7 +240,7 @@ describe("SyncSettings manual JSON transfer", () => {
     });
     setupSync({ settingsSyncAccountId: "remote-a" });
     await screen.findByRole("combobox", { name: "Target account" });
-    const section = getSection("Backup and transfer");
+    const section = getIndividualFormats();
 
     expect(within(section).getByRole("button", { name: "Import JSON…" })).toHaveAttribute("aria-disabled", "true");
     expect(within(section).getByRole("button", { name: "Export JSON…" })).toHaveAttribute("aria-disabled", "true");
@@ -252,9 +250,10 @@ describe("SyncSettings manual JSON transfer", () => {
     await user.click(picker);
     await user.click(await screen.findByRole("option", { name: "Local fixture" }));
 
-    expect(
-      await within(getSection("Backup and transfer")).findByRole("button", { name: "Import JSON…" }),
-    ).not.toHaveAttribute("aria-disabled", "true");
+    expect(await within(getIndividualFormats()).findByRole("button", { name: "Import JSON…" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("shows loading and account-fetch failure as status instead of an empty or off state", async () => {
@@ -265,9 +264,9 @@ describe("SyncSettings manual JSON transfer", () => {
     setupSync({ listAccounts: () => pending });
 
     expect(screen.getByRole("heading", { name: "Feed tags (JSON)" })).toBeVisible();
-    const statuses = within(getSection("Backup and transfer")).getAllByRole("status");
+    const statuses = within(getIndividualFormats()).getAllByRole("status");
     expect(statuses.some((status) => status.textContent === "Loading…")).toBe(true);
-    expect(within(getSection("Backup and transfer")).queryByText(/Add an account/)).not.toBeInTheDocument();
+    expect(within(getIndividualFormats()).queryByText(/Add an account/)).not.toBeInTheDocument();
 
     resolveAccounts(createAccountsData(accountsFixture));
     expect(await screen.findByRole("combobox", { name: "Target account" })).toBeVisible();
@@ -280,22 +279,18 @@ describe("SyncSettings manual JSON transfer", () => {
     });
 
     expect(screen.getByRole("heading", { name: "Feed tags (JSON)" })).toBeVisible();
-    const failures = await within(getSection("Backup and transfer")).findAllByText("Could not load accounts.");
+    const failures = await within(getIndividualFormats()).findAllByText("Could not load accounts.");
     expect(failures.length).toBeGreaterThan(0);
     expect(failures[0]).toBeVisible();
-    expect(within(getSection("Backup and transfer")).queryByText(/Add an account/)).not.toBeInTheDocument();
-    expect(
-      within(getSection("Backup and transfer")).queryByRole("button", { name: "Import JSON…" }),
-    ).not.toBeInTheDocument();
+    expect(within(getIndividualFormats()).queryByText(/Add an account/)).not.toBeInTheDocument();
+    expect(within(getIndividualFormats()).queryByRole("button", { name: "Import JSON…" })).not.toBeInTheDocument();
   });
 
   it("shows guidance when no Local or FreshRSS account exists for transfer", async () => {
     setupSync({ accounts: [{ id: "other", name: "Other fixture", kind: "Other", serverUrl: null }] });
 
     expect(screen.getByRole("heading", { name: "Feed tags (JSON)" })).toBeVisible();
-    const guidance = await within(getSection("Backup and transfer")).findAllByText(
-      "Add an account to manage its feed tags.",
-    );
+    const guidance = await within(getIndividualFormats()).findAllByText("Add an account to manage its feed tags.");
     expect(guidance.length).toBeGreaterThan(0);
     expect(guidance[0]).toBeVisible();
   });

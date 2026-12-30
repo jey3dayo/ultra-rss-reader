@@ -409,6 +409,8 @@ describe("SettingsModal", () => {
       );
       const selector = await screen.findByRole("combobox", { name: "Credential storage" });
       await waitFor(() => expect(selector).toHaveFocus());
+      expect(selector).toBeVisible();
+      expect(selector.closest("details")).toHaveAttribute("open");
       expect(selector.scrollIntoView).toHaveBeenCalled();
     });
 
@@ -430,13 +432,30 @@ describe("SettingsModal", () => {
           name: "Discard",
         }),
       );
-      await screen.findByText(/Couldn't load the credential storage setting/);
+      expect(await screen.findByText(/Couldn't load the credential storage setting/)).toBeVisible();
       await user.click(screen.getByRole("button", { name: "General" }));
       failStorageLoad = false;
       await user.click(screen.getByRole("button", { name: "Sync and data" }));
+      const maintenance = await screen.findByText("Maintenance");
+      expect(maintenance.closest("details")).not.toHaveAttribute("open");
+      await user.click(maintenance);
       const selector = await screen.findByRole("combobox", { name: "Credential storage" });
       expect(selector).not.toHaveFocus();
       expect(selector.scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it("opens Maintenance when credential storage fails to load", async () => {
+      setupTauriMocks((cmd) => {
+        if (cmd === "list_accounts") return buildAccountsWithValidFreshRss();
+        if (cmd === "get_credential_storage") throw new Error("storage unavailable");
+        return undefined;
+      });
+      const user = userEvent.setup();
+      render(<SettingsModal />, { wrapper: createWrapper() });
+      await user.click(await screen.findByRole("button", { name: "Sync and data" }));
+      expect(await screen.findByText(/Couldn't load the credential storage setting/)).toBeVisible();
+      const maintenance = await screen.findByText("Maintenance");
+      expect(maintenance.closest("details")).toHaveAttribute("open");
     });
 
     it("drops the focus request when leaving Sync and data before storage finishes loading", async () => {
@@ -458,6 +477,9 @@ describe("SettingsModal", () => {
       await act(async () => storageLoad.resolve({ storage: "os_keychain", configurable: true }));
       delayStorageLoad = false;
       await user.click(screen.getByRole("button", { name: "Sync and data" }));
+      const maintenance = await screen.findByText("Maintenance");
+      expect(maintenance.closest("details")).not.toHaveAttribute("open");
+      await user.click(maintenance);
       const selector = await screen.findByRole("combobox", { name: "Credential storage" });
       expect(selector).not.toHaveFocus();
       expect(selector.scrollIntoView).not.toHaveBeenCalled();

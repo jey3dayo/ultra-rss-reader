@@ -211,7 +211,7 @@ it("shows the last sync time and the pending outbox count", () => {
   expect(view.queryByText(/sync\.last_sync_never|Not synced yet|まだ同期していません/u)).toBeNull();
 });
 
-it("shows that sync has not run yet and that there are no unsent items", () => {
+it("shows that sync has not run yet and omits an empty outbox", () => {
   const view = render(
     <FeedTagSyncView
       accountId="a"
@@ -230,7 +230,7 @@ it("shows that sync has not run yet and that there are no unsent items", () => {
     />,
   );
   expect(view.getByText(/sync\.last_sync_never|Not synced yet|まだ同期していません/u)).toBeDefined();
-  expect(view.getByText(/sync\.outbox_count|0 items|0 件/u)).toBeDefined();
+  expect(view.queryByText(/sync\.outbox$|Unsent|未送信/u)).toBeNull();
 });
 
 it.each(["failure", "rejection"] as const)(
@@ -638,7 +638,7 @@ it.each([
   }
 });
 
-it.each([false, true])("always shows the sync folder privacy warning (configured: %s)", (configured) => {
+it.each([false, true])("keeps the privacy warning with folder setup or changes (configured: %s)", (configured) => {
   const view = render(
     <FeedTagSyncView
       accountId="a"
@@ -655,7 +655,7 @@ it.each([false, true])("always shows the sync folder privacy warning (configured
     />,
   );
   const warning = view.getByText(/not encrypted|暗号化されません/u);
-  expect(warning.closest("details")).toBeNull();
+  expect(Boolean(warning.closest("details"))).toBe(configured);
 });
 
 it("opens folder details automatically only when reconnect is required", () => {

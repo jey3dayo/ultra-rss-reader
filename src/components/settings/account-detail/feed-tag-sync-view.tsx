@@ -1,11 +1,10 @@
-import { cva } from "class-variance-authority";
-import { ChevronDown } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagSyncSetting, FeedTagSyncStatus } from "@/api/schemas";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
+import { SyncDetails } from "@/components/settings/shared/sync-details";
 import { SyncFolderLocation } from "@/components/settings/shared/sync-folder-location";
 import { SyncStatusSummary } from "@/components/settings/shared/sync-status-summary";
 import { LabeledControlRow, LabeledSwitchRow } from "@/design-system";
@@ -141,41 +140,6 @@ function useSyncFeedback({ pending: configuring, failed, retry }: Pick<Props, "p
   };
 }
 
-const summaryStatusVariants = cva("text-sm", {
-  variants: {
-    attention: {
-      true: "text-state-danger-foreground",
-      false: "text-foreground-soft",
-    },
-  },
-});
-
-function FolderDetails({ defaultOpen, children }: { defaultOpen: boolean; children: ReactNode }) {
-  const { t } = useTranslation("settings");
-  const [open, setOpen] = useState(defaultOpen);
-  const [prevDefaultOpen, setPrevDefaultOpen] = useState(defaultOpen);
-  // Re-open the details when the folder needs reconnecting, without overriding a later manual toggle.
-  if (prevDefaultOpen !== defaultOpen) {
-    setPrevDefaultOpen(defaultOpen);
-    if (defaultOpen) setOpen(true);
-  }
-  return (
-    <details
-      open={open}
-      onToggle={(event) => {
-        if (event.currentTarget.open !== open) setOpen(event.currentTarget.open);
-      }}
-      className="group rounded-md border border-border bg-surface-1/60"
-    >
-      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-focus-ring [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1 font-medium">{t("tag_sync.folder_details")}</span>
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-foreground-soft group-open:rotate-180" />
-      </summary>
-      <div className="space-y-3 border-t border-border p-3">{children}</div>
-    </details>
-  );
-}
-
 type SyncActionSectionProps = {
   status?: FeedTagSyncStatus;
   pending: boolean;
@@ -233,7 +197,6 @@ function SyncActionSection({ status, pending, retrying, succeeded, handleRetry, 
   if (!status?.enabled) return null;
   return (
     <>
-      <p className="text-sm text-foreground-soft">{t("tag_sync.auto_sync")}</p>
       <div className="flex flex-wrap gap-2">
         <SettingsLoadingActionButton
           disabled={pending}
@@ -250,49 +213,6 @@ function SyncActionSection({ status, pending, retrying, succeeded, handleRetry, 
         </SettingsActionButton>
       </div>
       <SyncConflictReports status={status} pending={pending} change={change} />
-    </>
-  );
-}
-
-function SyncStatusRows({
-  accountId,
-  status,
-  pending,
-  state,
-  change,
-}: {
-  accountId: string;
-  status?: FeedTagSyncStatus;
-  pending: boolean;
-  state: ReturnType<typeof feedTagSyncSummary>;
-  change: (setting: FeedTagSyncSetting) => void;
-}) {
-  const { t } = useTranslation("settings");
-  return (
-    <>
-      {status && !status.configured && (
-        <LabeledControlRow label={t("sync.folder_location")}>
-          <SettingsActionButton disabled={pending} onClick={() => change({ action: "choose" })}>
-            {t("tag_sync.choose")}
-          </SettingsActionButton>
-        </LabeledControlRow>
-      )}
-      {status?.configured && (
-        <SyncFolderLocation
-          key={status.sync_folder_path ?? status.sync_folder_name ?? "sync-folder"}
-          accountId={accountId}
-          folderName={status.sync_folder_name}
-          folderPath={status.sync_folder_path}
-          disabled={pending}
-        />
-      )}
-      <p className="text-sm text-foreground-soft">{t("tag_sync.privacy")}</p>
-      <LabeledControlRow label={t("tag_sync.status_label")}>
-        <span role="status" className={summaryStatusVariants({ attention: state === "attention" })}>
-          {t(`tag_sync.summary_${state}`)}
-        </span>
-      </LabeledControlRow>
-      {status?.configured && <SyncStatusSummary lastSyncAt={status.last_sync_at} outboxCount={status.outbox_count} />}
     </>
   );
 }
@@ -326,7 +246,17 @@ export function FeedTagSyncView({
           {t("tag_sync.retry_status")}
         </SettingsActionButton>
       )}
-      <SyncStatusRows accountId={accountId} status={status} pending={pending} state={state} change={change} />
+      <SyncStatusSummary
+        state={state}
+        activity={status?.configured ? { lastSyncAt: status.last_sync_at, outboxCount: status.outbox_count } : null}
+      />
+      {status && !status.configured && (
+        <LabeledControlRow label={t("tag_sync.privacy")}>
+          <SettingsActionButton disabled={pending} onClick={() => change({ action: "choose" })}>
+            {t("tag_sync.choose")}
+          </SettingsActionButton>
+        </LabeledControlRow>
+      )}
       <SyncActionSection
         status={status}
         pending={pending}
@@ -341,9 +271,18 @@ export function FeedTagSyncView({
         </p>
       )}
       {status?.configured && (
-        <FolderDetails defaultOpen={Boolean(status.reconnect_required)}>
+        <SyncDetails label={t("tag_sync.folder_details")} reveal={status.reconnect_required}>
+          <SyncFolderLocation
+            key={status.sync_folder_path ?? status.sync_folder_name ?? "sync-folder"}
+            accountId={accountId}
+            folderName={status.sync_folder_name}
+            folderPath={status.sync_folder_path}
+            disabled={pending}
+          />
+          <p className="text-sm text-foreground-soft">{t("tag_sync.privacy")}</p>
+          {status.enabled && <p className="text-sm text-foreground-soft">{t("tag_sync.auto_sync")}</p>}
           <FolderActions status={status} pending={pending} change={change} />
-        </FolderDetails>
+        </SyncDetails>
       )}
     </div>
   );

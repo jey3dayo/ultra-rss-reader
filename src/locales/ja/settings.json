@@ -370,7 +370,7 @@
     "summary_attention": "要確認",
     "server_url_invalid": "FreshRSS のサーバーURLをアカウント設定で修正してください。",
     "status_label": "状態",
-    "folder_details": "フォルダの変更と同期の解除",
+    "folder_details": "同期フォルダの詳細",
     "folder_sync_info_description": "同じ FreshRSS アカウントを使う全端末で同じフォルダを指定してください。起動時、スリープ復帰時、通常の同期完了時、購読一覧の更新時、フィードタグの編集時（MCP 経由を含む）に自動で同期します。一時停止中の変更は他の端末とやり取りされません。",
     "folder_sync_info_aria_label": "フォルダ同期の詳細を表示"
   },
@@ -688,12 +688,10 @@
     "open_folder_failed": "フォルダを開けませんでした。フォルダが存在するか確認してください。",
     "sync_heading": "同期",
     "open_settings": "同期とデータを開く",
-    "synced_data_heading": "同期するデータ",
-    "synced_data_feed_tags": "フィードタグ",
     "synced_data_feed_tags_description": "フィードタグと購読への割り当てを同期します。FreshRSS の購読やカテゴリは変更しません。",
     "local_description": "購読や記事の状態を操作ファイルで同期します。フィードタグ同期とは別のフォルダを指定してください。",
-    "folder_unset": "未設定",
-    "folder_sync_heading": "フォルダ同期"
+    "local_details": "フォルダと手動同期",
+    "folder_sync_heading": "デバイス間の同期"
   },
   "data": {
     "heading": "データ管理",
@@ -701,7 +699,8 @@
     "database_size": "データベース容量（KiB/MiB）",
     "database_size_loading": "読み込み中…",
     "database_size_error": "取得できません",
-    "safety": "バックアップと移行",
+    "migration": "データ移行",
+    "individual_formats": "ファイルごとに読み込み・書き出し（JSON・OPML）",
     "safety_summary": "復元はアプリ外で行います。アプリを終了し、対象アカウントと件数を確認してください。",
     "safety_description": "大きな変更を行う前に、元に戻せる状態を用意しておくと安心です。",
     "safety_info_aria_label": "バックアップと復元の手順を表示",
@@ -760,7 +759,7 @@
     "backup_row_description": "現在のデータベースを保存します（復元はアプリ終了後に手動で実施）。",
     "settings_profile_transfer_description": "設定を移行します。記事・認証情報は含まず、サーバーURL等を含むため非公開で保管してください。",
     "feed_tag_transfer_target": "フィードタグ（JSON）",
-    "other": "その他",
+    "other": "メンテナンス",
     "opml_target": "購読リスト（OPML）",
     "opml_row_description": "購読リストを OPML ファイルに書き出したり、OPML ファイルから読み込んだりします。",
     "opml_account": "購読リストのアカウント",
@@ -866,5 +865,18 @@
     }
   },
   "sync_warning_detail_more_one": "ほか {{count}} 件",
-  "sync_warning_detail_more_other": "ほか {{count}} 件"
+  "sync_warning_detail_more_other": "ほか {{count}} 件",
+  "migrationBundle": {
+    "title": "移行用ファイルの一括書き出し",
+    "account": "購読の書き出し元",
+    "description": "全アカウントを含む設定プロファイルと、選択したアカウントの購読リスト（OPML）・フィードタグ（JSON）を保存します。記事と保存済みの認証情報は含みません。",
+    "privacy": "フィードURLはトークンを含む場合もそのまま保存されます。サーバーURLやユーザー名も平文で保存されるため、非公開のフォルダを選んでください。",
+    "action": "保存先を選ぶ…",
+    "desktop": "移行用ファイルの一括書き出しはデスクトップアプリで利用できます。",
+    "empty": "ローカルまたはFreshRSSのアカウントを追加してください。",
+    "cleanupFailed": "書き出しに失敗し、一時ファイルを削除できませんでした。選択した保存先に非公開のデータが残っている可能性があります。隠しファイルを表示し、「.urr-」で始まる「.partial」フォルダを確認してください。",
+    "failed": "書き出せませんでした。アカウント設定と保存先の書き込み権限を確認して、もう一度お試しください。",
+    "success": "「{{folder}}」に3ファイルを保存しました。",
+    "cancelled": "書き出しをキャンセルしました。"
+  }
 }

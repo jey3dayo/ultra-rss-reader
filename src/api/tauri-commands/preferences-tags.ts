@@ -4,11 +4,13 @@ import {
   createTagAndAssignArticleArgs,
   createTagArgs,
   deleteTagArgs,
+  exportFeedTagsArgs,
   exportSettingsProfileToFileArgs,
   getArticleTagsArgs,
   getTagArticleCountsArgs,
   importSettingsProfileArgs,
   listArticlesByTagArgs,
+  MigrationBundleSummarySchema,
   NullResponseSchema,
   PreferencesDtoSchema,
   renameTagArgs,
@@ -28,6 +30,13 @@ export const getPreferences = () => safeInvoke("get_preferences", { response: Pr
 
 export const setPreference = (key: string, value: string) =>
   safeInvoke("set_preference", { response: NullResponseSchema, args: setPreferenceArgs }, { key, value });
+
+export const exportMigrationBundle = (accountId: string) =>
+  safeInvoke(
+    "export_migration_bundle",
+    { response: MigrationBundleSummarySchema, args: exportFeedTagsArgs, redactErrorDetails: true },
+    { accountId },
+  );
 
 export const exportSettingsProfile = () => safeInvoke("export_settings_profile", { response: StringResponseSchema });
 

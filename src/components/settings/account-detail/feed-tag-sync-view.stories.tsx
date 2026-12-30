@@ -33,6 +33,18 @@ export default meta;
 type Story = StoryObj<typeof FeedTagSyncView>;
 
 export const Off: Story = {};
+export const Synced: Story = {
+  args: {
+    status: {
+      ...meta.args.status,
+      configured: true,
+      enabled: true,
+      sync_folder_path: "/Users/alice/Sync/UltraRSSReader/FeedTags",
+      last_sync_at: "2026-12-20T12:34:00Z",
+      outbox_count: 0,
+    },
+  },
+};
 export const Paused: Story = {
   args: {
     status: {
@@ -53,6 +65,7 @@ export const OtherGroupHistory: Story = {
       configured: true,
       enabled: true,
       other_group_history_only: true,
+      outbox_count: 2,
       changes: [],
       report: { conflicts: [], local_conflicts: [], unmatched: 0 },
     },

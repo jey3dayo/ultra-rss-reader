@@ -6,6 +6,7 @@ import * as apiSchemas from "@/api/schemas";
 
 const commandArgExportNameOverrides = new Map<string, string>([
   ["count_old_unread_articles", "oldUnreadArticlesArgs"],
+  ["export_migration_bundle", "exportFeedTagsArgs"],
   ["get_local_mcp_access", "getFeedTagSyncArgs"],
   ["mark_account_starred_read", "markAccountReadArgs"],
   ["mark_old_unread_read", "oldUnreadArticlesArgs"],

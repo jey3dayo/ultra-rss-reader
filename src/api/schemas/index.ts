@@ -256,6 +256,7 @@ export {
   type SchemaParseFailureActionState,
 } from "./runtime-contracts";
 export {
+  MigrationBundleSummarySchema,
   type SettingsProfile,
   type SettingsProfileImportResult,
   SettingsProfileImportResultSchema,

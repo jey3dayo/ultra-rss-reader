@@ -53,6 +53,7 @@ const appErrorKindSchema = v.fallback(
       "rate_limited",
       "invalid_feed_tag_transfer_target",
       "invalid_feed_tag_file_extension",
+      "migration_bundle_cleanup_failed",
       "feed_tag_sync_limit",
       "feed_tag_sync_download_pending",
       "feed_tag_sync_unsupported_folder",
