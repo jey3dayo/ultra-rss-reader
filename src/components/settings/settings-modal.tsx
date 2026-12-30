@@ -46,7 +46,7 @@ import type { SettingsCategory } from "@/lib/settings/settings-category.types";
 import { useAccountSyncWriteStore } from "@/stores/account-sync-write-store";
 import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
-import { useUiStore } from "@/stores/ui-store";
+import { isAccountSyncRunning, useUiStore } from "@/stores/ui-store";
 import {
   getActiveSetupAccountId,
   getFirstRunOpmlAccountId,
@@ -109,8 +109,7 @@ function SnapshotBackedAccountDetail({
     language: i18n.language,
     t,
   });
-  const isSyncing =
-    syncProgress.active && (syncProgress.kind !== "manual_account" || syncProgress.activeAccountIds.has(account.id));
+  const isSyncing = isAccountSyncRunning(syncProgress, account.id);
   const viewProps = useAccountDetailViewProps({
     account,
     controller,

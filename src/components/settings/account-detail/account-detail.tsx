@@ -7,7 +7,7 @@ import { useAccountSyncStatus } from "@/hooks/use-account-sync-status";
 import { useAccounts } from "@/hooks/use-accounts";
 import type { AccountSetupSessionState } from "@/lib/account/account-setup-session.types";
 import { usePlatformStore } from "@/stores/platform-store";
-import { useUiStore } from "@/stores/ui-store";
+import { isAccountSyncRunning, useUiStore } from "@/stores/ui-store";
 import { refetchAccountSyncStatusWithErrorSurface } from "./sync-status-refetch";
 import type { AccountDetailAccount } from "./types";
 import { AccountDetailView } from "./view";
@@ -86,8 +86,7 @@ export function AccountDetail() {
 
   if (!account) return null;
 
-  const isSyncing =
-    syncProgress.active && (syncProgress.kind !== "manual_account" || syncProgress.activeAccountIds.has(account.id));
+  const isSyncing = isAccountSyncRunning(syncProgress, account.id);
   const accountSetupState =
     accountSetupSession && accountSetupSession.state !== "verifying" && accountSetupSession.accountId === account.id
       ? accountSetupSession.state

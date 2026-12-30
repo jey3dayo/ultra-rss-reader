@@ -12,7 +12,7 @@ describe("useSidebarHeaderProps", () => {
     const props = buildSidebarHeaderProps({
       t,
       selectedAccountId: "acc-1",
-      syncProgress: { active: true, kind: "manual" },
+      syncProgress: { status: "running" },
       handleSync,
       syncTooltipLabel: "Cooling down",
       isSyncCoolingDown: true,
@@ -48,7 +48,7 @@ describe("useSidebarHeaderProps", () => {
     const props = buildSidebarHeaderProps({
       t,
       selectedAccountId: "acc-1",
-      syncProgress: { active: true, kind: "manual_account" },
+      syncProgress: { status: "running" },
       handleSync: vi.fn(),
       syncTooltipLabel: null,
       isSyncCoolingDown: false,
@@ -67,7 +67,7 @@ describe("useSidebarHeaderProps", () => {
     const props = buildSidebarHeaderProps({
       t,
       selectedAccountId: "acc-1",
-      syncProgress: { active: false, kind: null },
+      syncProgress: { status: "idle" },
       handleSync: vi.fn(),
       syncTooltipLabel: null,
       isSyncCoolingDown: false,
@@ -88,7 +88,7 @@ describe("useSidebarHeaderProps", () => {
     const props = buildSidebarHeaderProps({
       t,
       selectedAccountId: "acc-1",
-      syncProgress: { active: false, kind: null },
+      syncProgress: { status: "idle" },
       handleSync: vi.fn(),
       syncTooltipLabel: "Cooling down",
       isSyncCoolingDown: true,

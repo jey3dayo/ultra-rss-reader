@@ -56,7 +56,7 @@ function createSectionsParams(
     handleSelectAccount: vi.fn(),
     closeAccountList: vi.fn(),
     focusAccountList: vi.fn(),
-    syncProgress: { active: false, kind: null },
+    syncProgress: { status: "idle" },
     handleSync: vi.fn(),
     syncTooltipLabel: null,
     isSyncCoolingDown: false,

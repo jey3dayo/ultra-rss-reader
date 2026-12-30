@@ -27,7 +27,7 @@ import {
 } from "@/lib/sync/manual-sync";
 import { buildSyncFeedbackToast, summarizeSyncResult, summarizeSyncWarnings } from "@/lib/sync/sync-result-feedback";
 import type { ToastData } from "@/lib/ui/toast.types";
-import type { SyncProgressUiState } from "@/stores/ui-store";
+import type { SyncProgressRunningState, SyncProgressUiState } from "@/stores/ui-store";
 import { resolveSidebarSyncFeedbackMessage } from "../../sidebar-sync-feedback";
 
 export type SidebarSyncResult = {
@@ -103,7 +103,7 @@ function reportMalformedSyncEventOnce(
   console.warn(`Ignored malformed ${eventName} payload: payloadType=${getPayloadType(payload)} issue=${issue}`);
 }
 
-function reportStuckSyncProgressRecovery(syncProgress: SyncProgressUiState) {
+function reportStuckSyncProgressRecovery(syncProgress: SyncProgressRunningState) {
   console.warn("Cleared stuck sync progress after missing sync-completed event:", {
     kind: syncProgress.kind,
     stage: syncProgress.stage,
@@ -287,9 +287,10 @@ export function useSidebarSync({
 
   // Reconcile progress with native state when the app returns to the foreground.
   useEffect(() => {
-    if (!syncProgress.active || typeof window === "undefined") {
+    if (syncProgress.status !== "running" || typeof window === "undefined") {
       return;
     }
+    const runningProgress = syncProgress;
 
     let disposed = false;
     let requestSequence = 0;
@@ -303,7 +304,7 @@ export function useSidebarSync({
         window.clearTimeout(timer);
         timer = null;
       }
-      reportStuckSyncProgressRecovery(syncProgress);
+      reportStuckSyncProgressRecovery(runningProgress);
       clearSyncProgress();
       invalidateAccountSyncStatuses("background-sync-completed");
     };

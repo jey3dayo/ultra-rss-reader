@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import type { SortSubscriptions } from "@/schemas/preference-values";
+import type { SyncProgressUiState } from "@/stores/ui-store.types";
 import type { FeedTreeViewProps } from "./feed-tree.types";
 import type { SidebarAccountSectionProps } from "./sidebar-account-section";
 import type { SidebarContentSectionsProps } from "./sidebar-content-sections";
@@ -36,8 +37,7 @@ type SidebarTagSelectHandler = SidebarContentSectionsProps["tagSection"]["onSele
 type SidebarTagContextMenuRenderer = SidebarContentSectionsProps["tagSection"]["renderContextMenu"];
 type SidebarTagSectionContextMenuRenderer = SidebarContentSectionsProps["tagSection"]["renderSectionContextMenu"];
 type SidebarSyncProgress = {
-  active: boolean;
-  kind: string | null;
+  status: SyncProgressUiState["status"];
 };
 type SidebarSyncHandler = () => void | Promise<void>;
 type SidebarHeaderAddFeedHandler = () => void;

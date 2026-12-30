@@ -723,6 +723,7 @@ describe("SettingsModal", () => {
       settingsAccountId: null,
       settingsAddAccount: true,
       accountSetupSession: {
+        attemptId: 1,
         accountId: "acc-2",
         owner: "add-account",
         state: "syncing",
@@ -969,7 +970,7 @@ describe("SettingsModal", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {
-      expect(useUiStore.getState().accountSetupSession).toEqual({
+      expect(useUiStore.getState().accountSetupSession).toMatchObject({
         owner: "add-account",
         state: "verifying",
       });

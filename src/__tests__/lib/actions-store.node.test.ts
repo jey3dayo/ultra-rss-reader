@@ -138,6 +138,7 @@ describe("executeAction store actions", () => {
         settingsAccountId: "acc-setup",
         settingsAddAccount: false,
         accountSetupSession: {
+          attemptId: 1,
           accountId: "acc-setup",
           owner: "account-detail",
           state: "syncing",

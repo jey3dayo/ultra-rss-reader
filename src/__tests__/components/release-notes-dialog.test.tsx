@@ -375,7 +375,9 @@ describe("ReleaseNotesDialog", () => {
       return cmd === "get_release_notes" ? { body: "- An update" } : null;
     });
     const user = userEvent.setup();
-    useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
+    useUiStore
+      .getState()
+      .applySyncProgress({ session_id: 1, kind: "manual_all", stage: "started", total: 0, completed: 0 });
     renderUpdaterNotifications();
 
     await act(runManualUpdateCheck);
@@ -395,7 +397,9 @@ describe("ReleaseNotesDialog", () => {
       return cmd === "get_release_notes" ? { body: "- An update" } : null;
     });
     const user = userEvent.setup();
-    useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
+    useUiStore
+      .getState()
+      .applySyncProgress({ session_id: 1, kind: "manual_all", stage: "started", total: 0, completed: 0 });
     showRestartToast(updateVersion, true);
     renderUpdaterNotifications();
 

@@ -682,7 +682,7 @@ describe("AddAccountForm", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {
-      expect(useUiStore.getState().accountSetupSession).toEqual({
+      expect(useUiStore.getState().accountSetupSession).toMatchObject({
         owner: "add-account",
         state: "verifying",
       });
@@ -830,7 +830,7 @@ describe("AddAccountForm", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {
-      expect(useUiStore.getState().accountSetupSession).toEqual({
+      expect(useUiStore.getState().accountSetupSession).toMatchObject({
         owner: "add-account",
         state: "verifying",
       });
@@ -905,7 +905,7 @@ describe("AddAccountForm", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {
-      expect(useUiStore.getState().accountSetupSession).toEqual({
+      expect(useUiStore.getState().accountSetupSession).toMatchObject({
         accountId: "acc-new",
         owner: "add-account",
         state: "syncing",
@@ -972,7 +972,7 @@ describe("AddAccountForm", () => {
     await waitFor(() => {
       expect(calls.filter((call) => call.cmd === "add_account")).toHaveLength(1);
       expect(calls.filter((call) => call.cmd === "trigger_sync_account")).toHaveLength(1);
-      expect(useUiStore.getState().accountSetupSession).toEqual({
+      expect(useUiStore.getState().accountSetupSession).toMatchObject({
         accountId: "acc-new",
         owner: "add-account",
         state: "syncing",
@@ -987,7 +987,7 @@ describe("AddAccountForm", () => {
     rejectSetupSync(new Error("setup sync failed"));
 
     await waitFor(() => {
-      expect(useUiStore.getState().accountSetupSession).toEqual({
+      expect(useUiStore.getState().accountSetupSession).toMatchObject({
         accountId: "acc-new",
         owner: "add-account",
         state: "failed",
@@ -1094,7 +1094,7 @@ describe("AddAccountForm", () => {
     await waitFor(() => {
       expect(useUiStore.getState().selectedAccountId).toBe("acc-new");
       expect(useUiStore.getState().settingsAccountId).toBe("acc-new");
-      expect(useUiStore.getState().accountSetupSession).toEqual({
+      expect(useUiStore.getState().accountSetupSession).toMatchObject({
         accountId: "acc-new",
         owner: "add-account",
         state: "syncing",
@@ -1190,7 +1190,7 @@ describe("AddAccountForm", () => {
     await waitFor(() => {
       expect(useUiStore.getState().selectedAccountId).toBe("acc-new");
       expect(useUiStore.getState().settingsAccountId).toBe("acc-new");
-      expect(useUiStore.getState().accountSetupSession).toEqual({
+      expect(useUiStore.getState().accountSetupSession).toMatchObject({
         accountId: "acc-new",
         owner: "add-account",
         state: "syncing",

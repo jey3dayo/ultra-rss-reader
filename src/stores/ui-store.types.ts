@@ -55,17 +55,20 @@ type SubscriptionsWorkspace = {
 type SyncProgressStage = "started" | "account_started" | "account_finished" | "finished";
 type SyncProgressKind = "manual_all" | "manual_account" | "automatic";
 
-export type SyncProgressUiState = {
-  active: boolean;
-  sessionId: number | null;
+export type SyncProgressRunningState = {
+  status: "running";
+  sessionId: number;
   currentAccountName: string | null;
   activeAccountIds: Set<string>;
-  kind: SyncProgressKind | null;
-  stage: SyncProgressStage | null;
+  kind: SyncProgressKind;
+  stage: SyncProgressStage;
   total: number;
   completed: number;
   lastSettledSessionId: number;
 };
+
+export type SyncProgressUiState =
+  { status: "idle" } | SyncProgressRunningState | { status: "settled"; lastSettledSessionId: number };
 
 export type UiState = {
   layoutMode: LayoutMode;
@@ -213,9 +216,9 @@ export type UiActions = {
   applySyncProgress: (event: SyncProgressEventDto) => void;
   clearSyncProgress: () => void;
   startAccountSetupVerification: () => void;
-  startAccountSetup: (accountId: string, options?: { owner?: AccountSetupSessionOwner }) => void;
-  markAccountSetupFailed: (accountId: string, errorMessage?: string) => void;
-  markAccountSetupSucceeded: (accountId: string) => void;
+  startAccountSetup: (accountId: string, owner: AccountSetupSessionOwner) => number | null;
+  markAccountSetupFailed: (accountId: string, attemptId: number, errorMessage?: string) => void;
+  markAccountSetupSucceeded: (accountId: string, attemptId: number) => void;
   clearAccountSetup: () => void;
   openCommandPalette: () => void;
   closeCommandPalette: () => void;

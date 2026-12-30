@@ -77,7 +77,7 @@ it.each([
 
 it("locks verification only while adding an account", () => {
   const context = {
-    accountSetupSession: { owner: "add-account", state: "verifying" },
+    accountSetupSession: { attemptId: 1, owner: "add-account", state: "verifying" },
     settingsCategory: "accounts",
     settingsAddAccount: true,
     selectedVisibleAccount: undefined,
@@ -90,7 +90,7 @@ it("locks verification only while adding an account", () => {
 it.each<"syncing" | "failed">(["syncing", "failed"])("locks only the account being set up while %s", (state) => {
   const [target, other] = sampleAccounts;
   const context = {
-    accountSetupSession: { owner: "account-detail", state, accountId: target.id },
+    accountSetupSession: { attemptId: 1, owner: "account-detail", state, accountId: target.id },
     settingsCategory: "accounts",
     settingsAddAccount: false,
     selectedVisibleAccount: other,

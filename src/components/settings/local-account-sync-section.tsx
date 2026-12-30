@@ -10,7 +10,7 @@ import { SyncFolderLocation } from "@/components/settings/shared/sync-folder-loc
 import { SyncStatusSummary } from "@/components/settings/shared/sync-status-summary";
 import { Input, LabeledSelectRow, LabeledSwitchRow, SettingsInfoPopover, SurfaceCard } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
-import { useUiStore } from "@/stores/ui-store";
+import { isAccountSyncRunning, useUiStore } from "@/stores/ui-store";
 import { type LocalAccountSyncResult, useLocalAccountSync } from "./hooks/use-local-account-sync";
 
 function LocalSyncSectionFrame({ children }: { children: ReactNode }) {
@@ -65,8 +65,7 @@ function LocalAccountSyncAccount({
   const queryClient = useQueryClient();
   const syncProgress = useUiStore((state) => state.syncProgress);
   const accountSetupSession = useUiStore((state) => state.accountSetupSession);
-  const isSyncing =
-    syncProgress.active && (syncProgress.kind !== "manual_account" || syncProgress.activeAccountIds.has(account.id));
+  const isSyncing = isAccountSyncRunning(syncProgress, account.id);
   const setupState = accountSetupSession?.state;
   const isSetupActive =
     (setupState === "syncing" || setupState === "failed") && accountSetupSession?.accountId === account.id;

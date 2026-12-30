@@ -16,7 +16,7 @@ function createHeaderParams(
   return {
     t: i18n.getFixedT("en", "sidebar"),
     selectedAccountId: "acc-1",
-    syncProgress: { active: false, kind: null },
+    syncProgress: { status: "idle" },
     handleSync: vi.fn(),
     syncTooltipLabel: null,
     isSyncCoolingDown: false,
@@ -119,7 +119,8 @@ describe("useSidebarHeaderProps", () => {
     const { queryClient, wrapper } = createQueryWrapper();
     const deferred = createDeferred<readonly unknown[]>();
     const { result, rerender } = renderHook(
-      ({ active }) => useSidebarHeaderProps(createHeaderParams({ syncProgress: { active, kind: "manual_all" } })),
+      ({ active }) =>
+        useSidebarHeaderProps(createHeaderParams({ syncProgress: { status: active ? "running" : "idle" } })),
       { initialProps: { active: true }, wrapper },
     );
     expect(result.current.syncState.status).toBe("syncing");

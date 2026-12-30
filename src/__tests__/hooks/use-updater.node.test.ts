@@ -507,12 +507,14 @@ describe("use-updater background download flow", () => {
         .mockResolvedValueOnce(Result.fail(structuredBusyError))
         .mockResolvedValue(Result.succeed(null));
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
-      useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
+      useUiStore
+        .getState()
+        .applySyncProgress({ session_id: 1, kind: "manual_all", stage: "started", total: 0, completed: 0 });
       await updaterModule.runManualUpdateCheck();
       await flushMicrotasksAndRealTimer();
       expect(await pendingState()).toMatchObject({ status: "waiting", kind: "download" });
       if (cancel) await cancelPending();
-      useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: false } });
+      useUiStore.getState().clearSyncProgress();
       await flushMicrotasksAndRealTimer();
       expect(mockDownloadUpdate).toHaveBeenCalledTimes(cancel ? 1 : 2);
     });
@@ -527,7 +529,7 @@ describe("use-updater background download flow", () => {
       useUiStore.setState({
         ...useUiStore.getInitialState(),
         syncProgress: {
-          active: true,
+          status: "running",
           sessionId: 1,
           kind: "manual_all",
           stage: "started",
@@ -721,7 +723,9 @@ describe("use-updater background download flow", () => {
     it.each([false, true])("waits for sync before restart (cancel: %s)", async (cancel) => {
       mockRestartApp.mockResolvedValueOnce(Result.fail(structuredBusyError)).mockResolvedValue(Result.succeed(null));
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
-      useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
+      useUiStore
+        .getState()
+        .applySyncProgress({ session_id: 1, kind: "manual_all", stage: "started", total: 0, completed: 0 });
       updaterModule.showRestartToast("1.2.3");
       const restart = useUiStore.getState().toastMessage?.actions?.[0];
       restart?.onClick();
@@ -733,7 +737,7 @@ describe("use-updater background download flow", () => {
         await cancelPending();
         expect(useUiStore.getState().toastMessage?.message).toContain("v1.2.3");
       }
-      useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: false } });
+      useUiStore.getState().clearSyncProgress();
       await flushMicrotasksAndRealTimer();
       expect(mockRestartApp).toHaveBeenCalledTimes(cancel ? 1 : 2);
     });
@@ -741,16 +745,18 @@ describe("use-updater background download flow", () => {
     it("stops waiting and shows the blocked toast when settings become busy before the retry", async () => {
       mockRestartApp.mockResolvedValue(Result.fail(testUserVisibleAppError(sharedOperationBusyMessage)));
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
-      useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
+      useUiStore
+        .getState()
+        .applySyncProgress({ session_id: 1, kind: "manual_all", stage: "started", total: 0, completed: 0 });
       updaterModule.showRestartToast("1.2.3");
       useUiStore.getState().toastMessage?.actions?.[0]?.onClick();
       await flushMicrotasksAndRealTimer();
       expect(await pendingState()).toMatchObject({ status: "waiting", kind: "restart" });
       useUiStore.setState({
         settingsOpen: true,
-        accountSetupSession: { accountId: "account-1", owner: "account-detail", state: "syncing" },
+        accountSetupSession: { attemptId: 1, accountId: "account-1", owner: "account-detail", state: "syncing" },
       });
-      useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: false } });
+      useUiStore.getState().clearSyncProgress();
       await flushMicrotasksAndRealTimer();
       expect(mockRestartApp).toHaveBeenCalledTimes(1);
       expect(await pendingState()).toMatchObject({ status: "idle" });
@@ -763,14 +769,16 @@ describe("use-updater background download flow", () => {
       vi.useFakeTimers();
       mockRestartApp.mockResolvedValue(Result.fail(testUserVisibleAppError(sharedOperationBusyMessage)));
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
-      useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
+      useUiStore
+        .getState()
+        .applySyncProgress({ session_id: 1, kind: "manual_all", stage: "started", total: 0, completed: 0 });
       updaterModule.showRestartToast("1.2.3");
       useUiStore.getState().toastMessage?.actions?.[0]?.onClick();
       await vi.advanceTimersByTimeAsync(0);
       expect(await pendingState()).toMatchObject({ status: "waiting", kind: "restart" });
       (await import("@/hooks/updater/updater-pending-coordinator")).cancelPendingUpdate();
       useUiStore.getState().clearToast();
-      useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: false } });
+      useUiStore.getState().clearSyncProgress();
       await vi.advanceTimersByTimeAsync(10_000);
       expect(mockRestartApp).toHaveBeenCalledTimes(1);
       expect(useUiStore.getState().toastMessage).toBeNull();
@@ -780,12 +788,14 @@ describe("use-updater background download flow", () => {
       vi.useFakeTimers();
       mockRestartApp.mockResolvedValue(Result.fail(testUserVisibleAppError(sharedOperationBusyMessage)));
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
-      useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
+      useUiStore
+        .getState()
+        .applySyncProgress({ session_id: 1, kind: "manual_all", stage: "started", total: 0, completed: 0 });
       updaterModule.showRestartToast("1.2.3");
       useUiStore.getState().toastMessage?.actions?.[0]?.onClick();
       await vi.advanceTimersByTimeAsync(0);
       await cancelPending();
-      useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: false } });
+      useUiStore.getState().clearSyncProgress();
       await vi.advanceTimersByTimeAsync(10_000);
       expect(mockRestartApp).toHaveBeenCalledTimes(1);
     });
@@ -815,11 +825,13 @@ describe("use-updater background download flow", () => {
         .mockResolvedValueOnce(Result.fail(testUserVisibleAppError(sharedOperationBusyMessage)))
         .mockResolvedValue(Result.fail(testUserVisibleAppError("restart failed")));
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
-      useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
+      useUiStore
+        .getState()
+        .applySyncProgress({ session_id: 1, kind: "manual_all", stage: "started", total: 0, completed: 0 });
       updaterModule.showRestartToast("1.2.3");
       useUiStore.getState().toastMessage?.actions?.[0]?.onClick();
       await vi.advanceTimersByTimeAsync(0);
-      useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: false } });
+      useUiStore.getState().clearSyncProgress();
       await vi.advanceTimersByTimeAsync(10_000);
       expect(await pendingState()).toMatchObject({ status: "failed", kind: "restart" });
       expect(mockRestartApp).toHaveBeenCalledTimes(2);
@@ -899,7 +911,7 @@ describe("use-updater background download flow", () => {
         settingsCategory: "accounts",
         settingsAccountId: "acc-setup",
       });
-      useUiStore.getState().startAccountSetup("acc-setup", { owner: "account-detail" });
+      useUiStore.getState().startAccountSetup("acc-setup", "account-detail");
       updaterModule.showRestartToast("1.2.3");
       useUiStore
         .getState()
