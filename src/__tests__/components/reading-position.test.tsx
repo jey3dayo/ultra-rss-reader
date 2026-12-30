@@ -103,6 +103,28 @@ it("restores the saved paragraph when opening the article from recently viewed a
   expect(viewport().scrollTop).toBe(265);
 });
 
+it("restores the saved paragraph when a browser-mode open switches to reader mode", () => {
+  const { wrapper } = createQueryWrapper();
+  const first = render(<Reader current={article} />, { wrapper });
+  const position = scrollAndSave();
+  expect(position.anchor).toMatchObject({ block: 1, fraction: 0.125 });
+  first.unmount();
+
+  useUiStore.setState({
+    ...useUiStore.getInitialState(),
+    selectedAccountId: feed.account_id,
+    selection: { type: "smart", kind: "recent" },
+    viewMode: "all",
+    contentMode: "browser",
+  });
+  useUiStore.getState().selectArticle(article.id);
+  render(<Reader current={article} />, { wrapper });
+
+  expect(viewport().scrollTop).toBe(0);
+  act(() => useUiStore.getState().closeBrowser());
+  expect(viewport().scrollTop).toBe(225);
+});
+
 it("opens from the top when the article has no saved reading position", () => {
   saveReadingPosition({
     version: 1,

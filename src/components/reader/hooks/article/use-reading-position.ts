@@ -36,15 +36,21 @@ export function useReadingPosition(
     if (!viewport || !accountId) return;
     const state = useUiStore.getState();
     let stopAligning: (() => void) | undefined;
-    const saved = readReadingPosition();
-    if (
-      saved?.articleId === articleId &&
-      saved.accountId === accountId &&
-      isReaderActive(state, articleId, accountId) &&
-      !state.articleReaderScrollPositions.has(articleId)
-    ) {
-      stopAligning = restoreReadingAnchor(viewport, saved.anchor);
-    }
+    let restoreAttempted = false;
+    const tryRestore = (current: typeof state) => {
+      if (restoreAttempted || !isReaderActive(current, articleId, accountId)) return;
+      restoreAttempted = true;
+      const saved = readReadingPosition();
+      if (
+        saved?.articleId === articleId &&
+        saved.accountId === accountId &&
+        !current.articleReaderScrollPositions.has(articleId)
+      ) {
+        stopAligning = restoreReadingAnchor(viewport, saved.anchor);
+      }
+    };
+    tryRestore(state);
+    const unsubscribeRestore = useUiStore.subscribe((current) => tryRestore(current));
 
     let timer: number | undefined;
     let pending: ((owner: typeof state) => void) | null = null;
@@ -218,6 +224,7 @@ export function useReadingPosition(
       viewport.removeEventListener(READER_SCROLL_INTENT, onIntent);
       viewport.removeEventListener("touchmove", onTouchMove);
       unsubscribe();
+      unsubscribeRestore();
       area.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("pointermove", onPointerMove, true);
       window.removeEventListener("pointerup", endDrag, true);
