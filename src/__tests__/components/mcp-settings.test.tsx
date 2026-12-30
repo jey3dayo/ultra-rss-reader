@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
@@ -238,8 +238,16 @@ it("reports a clipboard rejection and allows retrying the same client configurat
   await user.click(button);
   expect(await screen.findByText("Copy failed. Copy the settings below manually.")).toBeVisible();
   expect(screen.queryByText("Copied")).not.toBeInTheDocument();
-  expect(screen.getByText(/"mcpServers"/)).toBeVisible();
-  expect(screen.getByText(/"mcpServers"/)).toHaveClass("overflow-x-auto", "border", "whitespace-pre");
+  const manualConfigRegion = screen.getByRole("region", { name: "MCP connection settings" });
+  expect(manualConfigRegion).toHaveClass(
+    "overflow-x-auto",
+    "border",
+    "focus-visible:ring-2",
+    "focus-visible:ring-focus-ring",
+  );
+  expect(manualConfigRegion).toHaveAttribute("tabindex", "0");
+  expect(within(manualConfigRegion).getByText(/"mcpServers"/)).toBeVisible();
+  expect(within(manualConfigRegion).getByText(/"mcpServers"/)).toHaveClass("whitespace-pre");
   expect(button).toHaveAttribute("data-copy-state", "failed");
 
   await user.click(button);

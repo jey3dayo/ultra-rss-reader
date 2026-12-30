@@ -2,6 +2,7 @@ import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
+import { SurfaceCard } from "@/design-system";
 
 const COPIED_FEEDBACK_MS = 1_500;
 
@@ -66,9 +67,16 @@ export function McpAccessView({ accountId, command, clientArgs = [], copy }: Pro
         {state === "failed" && t("local_mcp.copy_failed")}
       </p>
       {state === "failed" && (
-        <pre className="max-w-full overflow-x-auto rounded-md border border-border bg-surface-2 p-3 text-sm whitespace-pre">
-          {JSON.stringify(config, null, 2)}
-        </pre>
+        <SurfaceCard
+          role="region"
+          aria-label={t("local_mcp.config_label")}
+          tabIndex={0}
+          variant="info"
+          padding="compact"
+          className="max-w-full overflow-x-auto bg-surface-2 shadow-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        >
+          <pre className="text-sm whitespace-pre">{JSON.stringify(config, null, 2)}</pre>
+        </SurfaceCard>
       )}
     </div>
   );
