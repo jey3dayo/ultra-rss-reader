@@ -77,7 +77,8 @@ describe("SettingsNavView", () => {
     expect(appearanceButton).toHaveClass("w-auto");
     expect(screen.getByRole("navigation")).toHaveClass("flex");
     expect(screen.getByRole("navigation")).toHaveClass("flex-wrap");
-    expect(screen.getByRole("navigation")).toHaveClass("gap-0.5");
+    expect(screen.getByRole("navigation")).toHaveClass("gap-x-2", "gap-y-0.5");
+    expect(screen.getByRole("navigation")).not.toHaveClass("gap-0.5");
     expect(screen.getByRole("navigation")).toHaveClass("overflow-visible");
 
     fireEvent.click(appearanceButton);

@@ -99,8 +99,10 @@ describe("IconToolbarControl", () => {
     expect(screen.getByRole("button", { name: "Close browser window" })).toHaveClass(
       "data-[pressed]:bg-transparent",
       "data-[pressed]:text-primary",
+      "data-[pressed]:active:text-primary",
       "data-[pressed]:hover:bg-transparent",
       "data-[pressed]:focus-visible:bg-transparent",
+      "active:text-foreground",
     );
   });
 
@@ -133,6 +135,7 @@ describe("IconToolbarControl", () => {
     expect(screen.getByRole("button", { name: "Toggle star" })).toHaveClass(
       "data-[pressed]:bg-transparent",
       "data-[pressed]:text-[var(--semantic-tone-starred-content-foreground)]",
+      "data-[pressed]:active:text-[var(--semantic-tone-starred-content-foreground)]",
       "data-[pressed]:hover:bg-transparent",
       "data-[pressed]:focus-visible:bg-transparent",
     );

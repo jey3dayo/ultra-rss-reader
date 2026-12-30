@@ -50,13 +50,13 @@ type IconToolbarMenuTriggerProps = IconToolbarControlBaseProps;
 const iconToolbarControlVariants = cva(iconToolbarButtonClassName, {
   variants: {
     pressedTone: {
-      none: "data-[pressed]:bg-transparent data-[pressed]:text-foreground-soft data-[pressed]:shadow-none data-[pressed]:focus-visible:bg-transparent",
+      none: "data-[pressed]:bg-transparent data-[pressed]:text-foreground-soft data-[pressed]:active:text-foreground-soft data-[pressed]:shadow-none data-[pressed]:focus-visible:bg-transparent",
       neutral:
-        "data-[pressed]:bg-transparent data-[pressed]:text-foreground data-[pressed]:hover:bg-transparent data-[pressed]:hover:text-foreground data-[pressed]:focus-visible:bg-transparent data-[pressed]:focus-visible:text-foreground",
+        "data-[pressed]:bg-transparent data-[pressed]:text-foreground data-[pressed]:active:text-foreground data-[pressed]:hover:bg-transparent data-[pressed]:hover:text-foreground data-[pressed]:focus-visible:bg-transparent data-[pressed]:focus-visible:text-foreground",
       accent:
-        "data-[pressed]:bg-transparent data-[pressed]:text-primary data-[pressed]:hover:bg-transparent data-[pressed]:hover:text-primary data-[pressed]:focus-visible:bg-transparent data-[pressed]:focus-visible:text-primary",
+        "data-[pressed]:bg-transparent data-[pressed]:text-primary data-[pressed]:active:text-primary data-[pressed]:hover:bg-transparent data-[pressed]:hover:text-primary data-[pressed]:focus-visible:bg-transparent data-[pressed]:focus-visible:text-primary",
       starred:
-        "data-[pressed]:bg-transparent data-[pressed]:text-[var(--semantic-tone-starred-content-foreground)] data-[pressed]:hover:bg-transparent data-[pressed]:hover:text-[var(--semantic-tone-starred-content-foreground)] data-[pressed]:focus-visible:bg-transparent data-[pressed]:focus-visible:text-[var(--semantic-tone-starred-content-foreground)]",
+        "data-[pressed]:bg-transparent data-[pressed]:text-[var(--semantic-tone-starred-content-foreground)] data-[pressed]:active:text-[var(--semantic-tone-starred-content-foreground)] data-[pressed]:hover:bg-transparent data-[pressed]:hover:text-[var(--semantic-tone-starred-content-foreground)] data-[pressed]:focus-visible:bg-transparent data-[pressed]:focus-visible:text-[var(--semantic-tone-starred-content-foreground)]",
     },
   },
   defaultVariants: {
