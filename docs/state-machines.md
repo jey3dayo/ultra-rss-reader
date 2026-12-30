@@ -11,7 +11,7 @@ owner: project-maintainers
 
 # URR 暗黙のステートマシン 全数調査（2026-11-17）
 
-初回調査対象: `jey3dayo/ultra-rss-reader` @ `4bd8964`（v0.67.29）。2026-12-31 時点で Phase 0 の完了内容、現行スキーマ版数（`LATEST_VERSION = 36`）、および #1504 の 1・2（`SyncProgressUiState` の判別共用体化と `accountSetupSession` の attemptId ガード）を反映済み。
+初回調査対象: `jey3dayo/ultra-rss-reader` @ `4bd8964`（v0.67.29）。2026-12-31 時点で Phase 0 の完了内容、現行スキーマ版数（`LATEST_VERSION = 36`）、および #1504 の 1・2・4（`SyncProgressUiState` の判別共用体化、`accountSetupSession` の attemptId ガード、sidebar sync の ui-store 集約）を反映済み。
 方法: 読み取り専用調査として、UI 層／データ・同期層／Rust 側／フロー横断の 4 方面で grep と実コード確認を実施し、主要な死に状態・未使用機構を洗い出した。
 前提: FSM ライブラリ（xstate 等）は未導入。状態管理は zustand 7 ストア＋React Query＋ローカル `useState`／`useReducer`＋Rust 側の Atomic／DB カラムで構成される。
 
@@ -56,11 +56,11 @@ owner: project-maintainers
 - 弱点: `finished` を取りこぼすと `running` が永続する設計。復旧は下記 1.2 に依存。アカウント別の同期中判定は `isAccountSyncRunning` に集約済み。
 - UX: 同期中表示が固まる／別アカウントの同期でもスピナーが回る余地。
 
-### 1.2 同期 stuck 復旧（ストア外の第二のライフサイクル）
+### 1.2 同期 stuck 復旧（ui-store 所有の sessionId ベース復旧）
 
-- 場所: `src/components/reader/hooks/sidebar/use-sidebar-sync.ts:60,291-373`
-- 符号化: ローカル変数 `disposed`／`requestSequence`／`syncEventRevision` ref＋タイマー。10分イベント無し or フォアグラウンド復帰時に `getSyncState()`（`src/api/tauri-commands/sync.ts:14`、boolean 1本）を引き、false なら強制 `clearSyncProgress()`。
-- 弱点: ネイティブ側の真実は boolean のみで「どのセッションが生きているか」は分からず、復旧＝全消去のみ。最長10分「同期中」に見え続ける可能性。
+- 場所: `src/stores/ui-store-sync-actions.ts`、フォーカス復帰の橋渡しのみ `src/components/reader/hooks/sidebar/use-sidebar-sync.ts`
+- 符号化: `applySyncProgress` が受理したイベントのうち現在の running セッションに属するものだけが `sessionId` 付きの 10 分タイムアウトを張り直す。`recoverStuckSyncProgress(sessionId)` は running セッションが一致するときだけ settle し、ログとアカウント同期ステータスの invalidate を行う。`reconcileSyncProgressWithNativeState()` は running のときだけ `getSyncState()`（`src/api/tauri-commands/sync.ts:14`、boolean 1本）を最新リクエスト順で引き、false なら取得時の `sessionId` で復旧を試みる。stale イベントはタイマーを延長せず、旧セッションのタイムアウトや遅延応答は新セッションを消せない。
+- 弱点: ネイティブ側の真実は boolean のみで「どのセッションが生きているか」は分からず、復旧は一致する `sessionId` の settle に限られる。最長10分「同期中」に見え続ける可能性。不変条件は `src/__tests__/stores/ui-store.node.test.ts` と `src/__tests__/hooks/use-sidebar-sync.node.test.ts` で固定。
 
 ### 1.3 アカウント別同期ステータス `AccountSyncStatusDto`
 
@@ -79,9 +79,9 @@ owner: project-maintainers
 
 ### 1.5 手動同期クールダウン
 
-- 場所: `src/lib/sync/manual-sync.ts:7-16,74-95,122-124,136-167`
-- 符号化: モジュール変数 `manualSyncCooldownUntil:number` ＋ `manualSyncCooldownTimer` ＋ listener Set。「冷却中」は `timer!== null` という間接表現で、時刻値とタイマーの二重管理。
-- 弱点: 成功 or `synced||total>0` or Retryable 失敗で 15秒開始、それ以外の失敗では開始しない。`Result.fail({type:"cooling_down"})` を AppError と同列のエラー型に合成。
+- 場所: `src/lib/sync/manual-sync.ts:7-16,74-95,122-124,136-167`、表示用ミラーと 1 秒 tick は `src/stores/ui-store-sync-actions.ts`（`manualSyncCooldownUntil` / `manualSyncCooldownNow`、`setManualSyncCooldownUntil`、`isManualSyncCoolingDown` / `getManualSyncCooldownRemainingMs`）
+- 符号化: トリガー仲裁はモジュール変数 `manualSyncCooldownUntil:number` ＋ `manualSyncCooldownTimer` ＋ listener Set（「冷却中」は `timer!== null`）。UI 表示は listener 経由で ui-store にミラーし、残り時間の算出と 1 秒 tick を ui-store が所有する。sidebar は store セレクターで表示するだけ。
+- 弱点: 成功 or `synced||total>0` or Retryable 失敗で 15秒開始、それ以外の失敗では開始しない。`Result.fail({type:"cooling_down"})` を AppError と同列のエラー型に合成。冷却中の再試行はクールダウンを延長しない（不変条件は `src/__tests__/hooks/use-sidebar-sync.node.test.ts` と `src/__tests__/stores/ui-store.node.test.ts` で固定）。
 
 ### 1.6 起動時同期スロットル
 

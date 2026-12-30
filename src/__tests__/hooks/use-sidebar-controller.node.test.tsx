@@ -106,8 +106,6 @@ function createRuntime(overrides: Partial<SidebarRuntimeResult> = {}): SidebarRu
     closeAddFeedDialog: vi.fn(),
     openSettingsAddAccount: vi.fn(),
     syncProgress: { status: "idle" },
-    applySyncProgress: vi.fn(),
-    clearSyncProgress: vi.fn(),
     showToast: vi.fn(),
     showUnreadCount: true,
     showStarredCount: true,

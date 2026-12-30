@@ -1,6 +1,13 @@
+import { Result } from "@praha/byethrow";
 import type { StoreApi } from "zustand";
 import type { SyncProgressEventDto } from "@/api/schemas/sync-progress";
+import { getSyncState } from "@/api/tauri-commands";
+import { getCurrentTimeMs } from "@/lib/datetime";
+import { queryClient } from "@/lib/query/query-client";
+import { invalidateQueryKeysLogOnly } from "@/lib/query/query-invalidation";
+import { accountSyncStatusQueryKey } from "@/lib/query/query-keys";
 import type {
+  SyncProgressRunningState,
   SyncProgressUiState,
   UiStoreAccountSetupActions,
   UiStoreState,
@@ -8,9 +15,77 @@ import type {
 } from "@/stores/ui-store.types";
 
 type UiStoreSet = StoreApi<UiStoreState>["setState"];
+type UiStoreGet = StoreApi<UiStoreState>["getState"];
 type UiStoreSyncActions = UiStoreSyncProgressActions & UiStoreAccountSetupActions;
 
+const SYNC_PROGRESS_STUCK_RECOVERY_MS = 10 * 60_000;
+const MANUAL_SYNC_COOLDOWN_TICK_MS = 1_000;
+
 let nextAccountSetupAttemptId = 0;
+let stuckRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
+let stuckRecoverySessionId: number | null = null;
+let nativeSyncStateCheckSequence = 0;
+let cooldownTickStop: (() => void) | null = null;
+let cooldownTickUntil = 0;
+
+function clearStuckRecoveryTimer() {
+  if (stuckRecoveryTimer !== null) {
+    clearTimeout(stuckRecoveryTimer);
+    stuckRecoveryTimer = null;
+  }
+  stuckRecoverySessionId = null;
+}
+
+function clearCooldownTickTimer() {
+  cooldownTickStop?.();
+  cooldownTickStop = null;
+  cooldownTickUntil = 0;
+}
+
+function startCooldownTickInterval(onTick: () => void): (() => void) | null {
+  const setIntervalFn = typeof window !== "undefined" ? window.setInterval : setInterval;
+  const clearIntervalFn = typeof window !== "undefined" ? window.clearInterval : clearInterval;
+  if (typeof setIntervalFn !== "function" || typeof clearIntervalFn !== "function") {
+    return null;
+  }
+  try {
+    const timer = setIntervalFn(onTick, MANUAL_SYNC_COOLDOWN_TICK_MS);
+    return () => clearIntervalFn(timer);
+  } catch (error) {
+    console.warn("Sidebar sync cooldown interval unavailable:", error);
+    return null;
+  }
+}
+
+export function clearSyncProgressStuckRecoveryTimer() {
+  clearStuckRecoveryTimer();
+}
+
+export function clearManualSyncCooldownTickTimer() {
+  clearCooldownTickTimer();
+}
+
+export function getManualSyncCooldownRemainingMs(
+  state: Pick<UiStoreState, "manualSyncCooldownUntil" | "manualSyncCooldownNow">,
+): number {
+  return Math.max(0, state.manualSyncCooldownUntil - state.manualSyncCooldownNow);
+}
+
+export function isManualSyncCoolingDown(
+  state: Pick<UiStoreState, "manualSyncCooldownUntil" | "manualSyncCooldownNow">,
+): boolean {
+  return getManualSyncCooldownRemainingMs(state) > 0;
+}
+
+function reportStuckSyncProgressRecovery(syncProgress: SyncProgressRunningState) {
+  console.warn("Cleared stuck sync progress after missing sync-completed event:", {
+    kind: syncProgress.kind,
+    stage: syncProgress.stage,
+    total: syncProgress.total,
+    completed: syncProgress.completed,
+    activeAccountCount: syncProgress.activeAccountIds.size,
+  });
+}
 
 function allocateAccountSetupAttemptId(): number {
   nextAccountSetupAttemptId += 1;
@@ -127,7 +202,40 @@ function matchesAccountSetupAttempt(
   );
 }
 
-export function createUiStoreSyncActions(set: UiStoreSet): UiStoreSyncActions {
+export function createUiStoreSyncActions(set: UiStoreSet, get: UiStoreGet): UiStoreSyncActions {
+  const recoverStuckSyncProgress = (sessionId: number): boolean => {
+    const recovered: { progress: SyncProgressRunningState | null } = { progress: null };
+    set((state) => {
+      if (state.syncProgress.status !== "running" || state.syncProgress.sessionId !== sessionId) {
+        return {};
+      }
+      recovered.progress = state.syncProgress;
+      return { syncProgress: settleSyncProgress(state.syncProgress) };
+    });
+    if (recovered.progress === null) {
+      return false;
+    }
+    clearStuckRecoveryTimer();
+    reportStuckSyncProgressRecovery(recovered.progress);
+    invalidateQueryKeysLogOnly(queryClient, [accountSyncStatusQueryKey()], {
+      actionOwner: "background-sync-completed",
+    });
+    return true;
+  };
+
+  const armStuckRecoveryTimer = (sessionId: number) => {
+    clearStuckRecoveryTimer();
+    stuckRecoverySessionId = sessionId;
+    stuckRecoveryTimer = setTimeout(() => {
+      const sessionIdToRecover = stuckRecoverySessionId;
+      stuckRecoveryTimer = null;
+      stuckRecoverySessionId = null;
+      if (sessionIdToRecover !== null) {
+        recoverStuckSyncProgress(sessionIdToRecover);
+      }
+    }, SYNC_PROGRESS_STUCK_RECOVERY_MS);
+  };
+
   return {
     startAccountSetupVerification: () =>
       set({
@@ -194,15 +302,87 @@ export function createUiStoreSyncActions(set: UiStoreSet): UiStoreSyncActions {
         };
       }),
     clearAccountSetup: () => set({ accountSetupSession: null }),
-    applySyncProgress: (event) =>
+    applySyncProgress: (event) => {
+      const applied: { progress: SyncProgressUiState | null } = { progress: null };
       set((state) => {
         const syncProgress = resolveSyncProgressUpdate(state.syncProgress, event);
-        return syncProgress ? { syncProgress } : {};
-      }),
+        if (!syncProgress) {
+          return {};
+        }
+        applied.progress = syncProgress;
+        return { syncProgress };
+      });
+      if (applied.progress === null) {
+        return;
+      }
+      if (applied.progress.status === "running") {
+        // Stale finished events for an older session update only lastSettledSessionId;
+        // they must not extend the running session's stuck-recovery deadline.
+        if (event.session_id === applied.progress.sessionId) {
+          armStuckRecoveryTimer(applied.progress.sessionId);
+        }
+        return;
+      }
+      clearStuckRecoveryTimer();
+    },
     // Keeps the settled ID so delayed events of the cleared session stay ignored.
-    clearSyncProgress: () =>
+    clearSyncProgress: () => {
+      clearStuckRecoveryTimer();
       set((state) => ({
         syncProgress: settleSyncProgress(state.syncProgress),
-      })),
+      }));
+    },
+    recoverStuckSyncProgress,
+    reconcileSyncProgressWithNativeState: async () => {
+      const syncProgress = get().syncProgress;
+      if (syncProgress.status !== "running") {
+        return;
+      }
+      const sessionId = syncProgress.sessionId;
+      const request = ++nativeSyncStateCheckSequence;
+      try {
+        const result = await getSyncState();
+        if (request !== nativeSyncStateCheckSequence) {
+          return;
+        }
+        if (Result.isFailure(result)) {
+          console.warn("Could not check native sync state:", Result.unwrapError(result));
+          return;
+        }
+        if (!Result.unwrap(result)) {
+          recoverStuckSyncProgress(sessionId);
+        }
+      } catch (error) {
+        console.warn("Could not check native sync state:", error);
+      }
+    },
+    setManualSyncCooldownUntil: (until) => {
+      const now = getCurrentTimeMs();
+      const activeUntil = until > now ? until : 0;
+      set({ manualSyncCooldownUntil: activeUntil, manualSyncCooldownNow: now });
+      if (activeUntil === 0) {
+        clearCooldownTickTimer();
+        return;
+      }
+      if (cooldownTickStop !== null && cooldownTickUntil === activeUntil) {
+        return;
+      }
+      clearCooldownTickTimer();
+      cooldownTickUntil = activeUntil;
+      const stop = startCooldownTickInterval(() => {
+        const current = getCurrentTimeMs();
+        if (current >= activeUntil) {
+          clearCooldownTickTimer();
+          set({ manualSyncCooldownUntil: 0, manualSyncCooldownNow: current });
+          return;
+        }
+        set({ manualSyncCooldownNow: current });
+      });
+      if (stop === null) {
+        cooldownTickUntil = 0;
+        return;
+      }
+      cooldownTickStop = stop;
+    },
   };
 }

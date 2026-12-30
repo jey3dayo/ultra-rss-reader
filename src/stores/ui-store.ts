@@ -14,17 +14,24 @@ import type { UiActions, UiState, UiStoreState } from "@/stores/ui-store.types";
 import { createUiStoreDialogActions, type UiStoreDialogToastRuntime } from "@/stores/ui-store-dialog-actions";
 import { createUiStoreReaderActions } from "@/stores/ui-store-reader-actions";
 import { createUiStoreSettingsActions } from "@/stores/ui-store-settings-actions";
-import { createUiStoreSyncActions, getIdleSyncProgress } from "@/stores/ui-store-sync-actions";
+import {
+  clearManualSyncCooldownTickTimer,
+  clearSyncProgressStuckRecoveryTimer,
+  createUiStoreSyncActions,
+  getIdleSyncProgress,
+} from "@/stores/ui-store-sync-actions";
 import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "../constants/ui-runtime";
 
 export type {
-  SyncProgressRunningState,
-  SyncProgressUiState,
   UiStoreReaderState,
   UiStoreSettingsState,
   UiStoreState,
 } from "@/stores/ui-store.types";
-export { isAccountSyncRunning } from "@/stores/ui-store-sync-actions";
+export {
+  getManualSyncCooldownRemainingMs,
+  isAccountSyncRunning,
+  isManualSyncCoolingDown,
+} from "@/stores/ui-store-sync-actions";
 
 type ToastTimerEntry = {
   timeoutId: ReturnType<typeof setTimeout> | null;
@@ -181,6 +188,8 @@ const initialState: UiState = {
   subscriptionsWorkspace: null,
   subscriptionsIndexReturnStates: new Map(),
   syncProgress: getIdleSyncProgress(),
+  manualSyncCooldownUntil: 0,
+  manualSyncCooldownNow: 0,
   accountSetupSession: null,
   commandPaletteOpen: false,
   shortcutsHelpOpen: false,
@@ -219,7 +228,7 @@ export const useUiStore = create<UiState & UiActions>()((set, get) => {
       resumeToastDismissTimers,
     }),
     ...createUiStoreSettingsActions(set),
-    ...createUiStoreSyncActions(set),
+    ...createUiStoreSyncActions(set, get),
     ...createUiStoreReaderActions(set, {
       parseSubscriptionsWorkspaceReturnState: (returnState) =>
         parse(SubscriptionsWorkspaceReturnStateSchema, returnState),
@@ -284,6 +293,13 @@ function setUiStoreStateWithToastCleanup(
   } else {
     setUiStoreState(partial, false);
   }
-  reconcileToastTimers(useUiStore.getState());
+  const state = useUiStore.getState();
+  if (state.syncProgress.status !== "running") {
+    clearSyncProgressStuckRecoveryTimer();
+  }
+  if (state.manualSyncCooldownUntil <= 0) {
+    clearManualSyncCooldownTickTimer();
+  }
+  reconcileToastTimers(state);
 }
 useUiStore.setState = setUiStoreStateWithToastCleanup as typeof useUiStore.setState;
