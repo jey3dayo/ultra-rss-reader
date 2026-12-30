@@ -77,6 +77,12 @@ describe("article preview navigation intent", () => {
     row.remove();
   });
 
+  it("closes a stale article overlay when the current article has no preview URL", () => {
+    renderHook(() => useOverlay("article-2", null));
+    act(() => useUiStore.getState().openBrowser("https://stale.example.com/article-1"));
+    expect(useUiStore.getState().contentMode).toBe("reader");
+  });
+
   it("closes the previous preview when the next article has no preview URL", () => {
     usePreferencesStore.setState({ prefs: { web_preview_mode_default: "true" } });
     const { rerender } = renderHook<ReturnType<typeof useOverlay>, { url: string | null }>(

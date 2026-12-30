@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { FeedDto } from "@/api/tauri-commands";
+import {
+  type BrowserOverlayEffect,
+  type BrowserOverlayState,
+  INITIAL_BROWSER_OVERLAY_STATE,
+  transitionBrowserOverlay,
+} from "@/components/reader/hooks/article/article-browser-overlay-state";
 import { useArticleBrowserOverlayClose } from "@/components/reader/hooks/article/use-article-browser-overlay-close";
 import { useArticleBrowserOverlayDisplay } from "@/components/reader/hooks/article/use-article-browser-overlay-display";
 import { useBrowserOverlayFocusReturn } from "@/components/reader/hooks/browser/use-browser-overlay-focus-return";
@@ -23,69 +29,6 @@ type UseArticleBrowserOverlayResult = {
   handleToggleBrowserOverlay: () => void;
 };
 
-type OverlaySyncSnapshot = { articleId: string; articleUrl: string | null; show: boolean };
-
-type OverlaySyncContext = {
-  articleId: string;
-  articleUrl: string | null;
-  browserArticleId: string | null;
-  isBrowserOpen: boolean;
-  shouldShowBrowserOverlay: boolean;
-  suppressBrowserReopen: boolean;
-};
-
-type OverlaySyncDecision = {
-  clearSuppress: boolean;
-  close: boolean;
-  open: boolean;
-  rememberFocus: boolean;
-};
-
-const NO_OVERLAY_SYNC: OverlaySyncDecision = {
-  clearSuppress: false,
-  close: false,
-  open: false,
-  rememberFocus: false,
-};
-
-function detectArticleChanged(previous: OverlaySyncSnapshot | null, context: OverlaySyncContext): boolean {
-  if (previous === null) {
-    return context.isBrowserOpen && context.browserArticleId !== context.articleId;
-  }
-  return previous.articleId !== context.articleId || previous.articleUrl !== context.articleUrl;
-}
-
-function decideOverlaySync(previous: OverlaySyncSnapshot | null, context: OverlaySyncContext): OverlaySyncDecision {
-  const articleChanged = detectArticleChanged(previous, context);
-  const displayChanged = previous !== null && previous.show !== context.shouldShowBrowserOverlay;
-
-  if (previous !== null && !articleChanged && !displayChanged) {
-    return NO_OVERLAY_SYNC;
-  }
-
-  if (!context.shouldShowBrowserOverlay) {
-    return {
-      ...NO_OVERLAY_SYNC,
-      clearSuppress: true,
-      close: context.isBrowserOpen && (articleChanged || displayChanged),
-    };
-  }
-
-  return decideOverlayOpen(articleChanged, context);
-}
-
-function decideOverlayOpen(articleChanged: boolean, context: OverlaySyncContext): OverlaySyncDecision {
-  if (!context.articleUrl || (context.suppressBrowserReopen && !context.isBrowserOpen)) {
-    return NO_OVERLAY_SYNC;
-  }
-
-  if (!articleChanged && context.isBrowserOpen) {
-    return NO_OVERLAY_SYNC;
-  }
-
-  return { ...NO_OVERLAY_SYNC, open: true, rememberFocus: !context.isBrowserOpen };
-}
-
 export function useArticleBrowserOverlay({
   articleId,
   articleUrl,
@@ -97,8 +40,7 @@ export function useArticleBrowserOverlay({
   const browserArticleId = useUiStore((s) => s.browserArticleId);
   const setBrowserCloseInFlight = useUiStore((s) => s.setBrowserCloseInFlight);
   const isBrowserOpen = contentMode === "browser";
-  const suppressBrowserReopenRef = useRef(false);
-  const previousSyncRef = useRef<OverlaySyncSnapshot | null>(null);
+  const overlayStateRef = useRef<BrowserOverlayState>(INITIAL_BROWSER_OVERLAY_STATE);
   const {
     resolvedDisplay,
     shouldShowBrowserOverlay,
@@ -113,53 +55,61 @@ export function useArticleBrowserOverlay({
     isBrowserOpen,
   });
 
+  const applyOverlayEffect = useCallback(
+    (effect: BrowserOverlayEffect) => {
+      switch (effect.kind) {
+        case "none":
+          return;
+        case "rememberFocus":
+          rememberOverlayFocusReturnTarget();
+          return;
+        case "close":
+          closeBrowser();
+          return;
+        case "open":
+          if (effect.rememberFocus) {
+            rememberOverlayFocusReturnTarget();
+          }
+          openBrowser(effect.articleUrl);
+          return;
+      }
+    },
+    [closeBrowser, openBrowser, rememberOverlayFocusReturnTarget],
+  );
+
   useEffect(() => {
-    const decision = decideOverlaySync(previousSyncRef.current, {
+    const transition = transitionBrowserOverlay(overlayStateRef.current, {
+      kind: "sync",
       articleId,
       articleUrl,
-      browserArticleId,
+      shouldShowOverlay: shouldShowBrowserOverlay,
       isBrowserOpen,
-      shouldShowBrowserOverlay,
-      suppressBrowserReopen: suppressBrowserReopenRef.current,
+      browserArticleId,
     });
-    previousSyncRef.current = { articleId, articleUrl, show: shouldShowBrowserOverlay };
-
-    if (decision.clearSuppress) {
-      suppressBrowserReopenRef.current = false;
-    }
-    if (decision.close) {
-      closeBrowser();
-    }
-    if (decision.open && articleUrl) {
-      if (decision.rememberFocus) {
-        rememberOverlayFocusReturnTarget();
-      }
-      openBrowser(articleUrl);
-    }
-  }, [
-    articleId,
-    articleUrl,
-    browserArticleId,
-    closeBrowser,
-    isBrowserOpen,
-    openBrowser,
-    rememberOverlayFocusReturnTarget,
-    shouldShowBrowserOverlay,
-  ]);
+    overlayStateRef.current = transition.state;
+    applyOverlayEffect(transition.effect);
+  }, [articleId, articleUrl, browserArticleId, isBrowserOpen, shouldShowBrowserOverlay, applyOverlayEffect]);
 
   const handleOpenBrowserOverlay = useCallback(() => {
-    suppressBrowserReopenRef.current = false;
-    rememberOverlayFocusReturnTarget();
+    const transition = transitionBrowserOverlay(overlayStateRef.current, {
+      kind: "requestOpen",
+      articleId,
+      articleUrl,
+    });
+    overlayStateRef.current = transition.state;
     setBrowserOverlayOpenPreference();
-    if (articleUrl) {
-      openBrowser(articleUrl);
-    }
-  }, [articleUrl, openBrowser, rememberOverlayFocusReturnTarget, setBrowserOverlayOpenPreference]);
+    applyOverlayEffect(transition.effect);
+  }, [applyOverlayEffect, articleId, articleUrl, setBrowserOverlayOpenPreference]);
 
   const handleClosedBrowserOverlayPreference = useCallback(() => {
-    suppressBrowserReopenRef.current = true;
+    const transition = transitionBrowserOverlay(overlayStateRef.current, {
+      kind: "requestClose",
+      articleId,
+    });
+    overlayStateRef.current = transition.state;
+    applyOverlayEffect(transition.effect);
     setBrowserOverlayClosedPreference();
-  }, [setBrowserOverlayClosedPreference]);
+  }, [applyOverlayEffect, articleId, setBrowserOverlayClosedPreference]);
 
   const { closeBrowserOverlay: handleCloseBrowserOverlay, finalizeClosedBrowserOverlay: handleBrowserWebviewClosed } =
     useArticleBrowserOverlayClose({
