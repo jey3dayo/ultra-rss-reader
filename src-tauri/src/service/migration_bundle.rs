@@ -80,7 +80,10 @@ fn publish(
 ) -> Result<(), AppError> {
     let staging = parent.join(format!(".urr-{}.partial", Uuid::new_v4()));
     let destination = parent.join(folder);
+    #[cfg(unix)]
     let mut builder = fs::DirBuilder::new();
+    #[cfg(not(unix))]
+    let builder = fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     builder.create(&staging).map_err(|_| failed())?;

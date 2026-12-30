@@ -612,6 +612,7 @@ function OtherSettingsSection({
         label={t("data.other")}
         reveal={Boolean(
           credentialStorage.errorMessage ||
+            credentialStorage.loadErrorMessage ||
             credentialStorage.cleanupNotice ||
             controller.actionFailures?.vacuum ||
             openLogDirError,

@@ -444,6 +444,20 @@ describe("SettingsModal", () => {
       expect(selector.scrollIntoView).not.toHaveBeenCalled();
     });
 
+    it("opens Maintenance when credential storage fails to load", async () => {
+      setupTauriMocks((cmd) => {
+        if (cmd === "list_accounts") return buildAccountsWithValidFreshRss();
+        if (cmd === "get_credential_storage") throw new Error("storage unavailable");
+        return undefined;
+      });
+      const user = userEvent.setup();
+      render(<SettingsModal />, { wrapper: createWrapper() });
+      await user.click(await screen.findByRole("button", { name: "Sync and data" }));
+      expect(await screen.findByText(/Couldn't load the credential storage setting/)).toBeVisible();
+      const maintenance = await screen.findByText("Maintenance");
+      expect(maintenance.closest("details")).toHaveAttribute("open");
+    });
+
     it("drops the focus request when leaving Sync and data before storage finishes loading", async () => {
       Element.prototype.scrollIntoView = vi.fn();
       const storageLoad = createDeferred<unknown>();

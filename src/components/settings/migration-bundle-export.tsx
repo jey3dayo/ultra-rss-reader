@@ -7,6 +7,15 @@ import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
 import { hasTauriRuntime } from "@/lib/window/window-chrome";
 import { useMigrationBundleExport } from "./hooks/use-migration-bundle-export";
 
+type EmptyMessageKey =
+  "common:loading" | "labels.accounts_failed" | "feed_tag_file.invalid_target" | "migrationBundle.empty";
+
+function resolveEmptyMessageKey(isPending: boolean, isError: boolean, hasFreshRss: boolean): EmptyMessageKey {
+  if (isPending) return "common:loading";
+  if (isError) return "labels.accounts_failed";
+  return hasFreshRss ? "feed_tag_file.invalid_target" : "migrationBundle.empty";
+}
+
 export function MigrationBundleExport() {
   const { t } = useTranslation(["settings", "common"]);
   const accounts = useAccounts();
@@ -24,13 +33,13 @@ export function MigrationBundleExport() {
   if (!account) {
     return (
       <p role="status" className="text-sm text-foreground-soft">
-        {accounts.isPending
-          ? t("common:loading")
-          : accounts.isError
-            ? t("labels.accounts_failed")
-            : accounts.data?.some(({ kind }) => kind === "FreshRss")
-              ? t("feed_tag_file.invalid_target")
-              : t("migrationBundle.empty")}
+        {t(
+          resolveEmptyMessageKey(
+            accounts.isPending,
+            accounts.isError,
+            accounts.data?.some(({ kind }) => kind === "FreshRss") ?? false,
+          ),
+        )}
       </p>
     );
   }
