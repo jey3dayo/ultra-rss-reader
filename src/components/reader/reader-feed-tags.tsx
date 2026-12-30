@@ -31,6 +31,7 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
   const hideEmptyFeedTags = usePreferencesStore(
     (s) => resolvePreferenceValue(s.prefs, "hide_empty_feed_tags") === "true",
   );
+  const unreadView = useUiStore((s) => s.viewMode) === "unread";
   const activeTagId =
     selection.type === "all" && selection.feedTagIds?.length === 1 ? selection.feedTagIds[0] : undefined;
   const visibleTags: readonly FeedTagDto[] | undefined =
@@ -98,6 +99,7 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
           density={density}
           activeTagId={activeTagId}
           writable={!isError}
+          hideZeroUnread={hideEmptyFeedTags && unreadView}
         />
       </SidebarSectionShell>
     </section>
@@ -122,6 +124,7 @@ function SidebarFeedTagList({
   density,
   activeTagId,
   writable,
+  hideZeroUnread,
 }: {
   accountId: string;
   tags: readonly FeedTagDto[] | undefined;
@@ -130,6 +133,7 @@ function SidebarFeedTagList({
   density: SidebarDensity;
   activeTagId: string | undefined;
   writable: boolean;
+  hideZeroUnread: boolean;
 }) {
   const [dialog, setDialog] = useState<{ action: "rename" | "delete"; tagId: string } | null>(null);
   const dialogTag = dialog ? tags?.find((tag) => tag.id === dialog.tagId) : undefined;
@@ -144,6 +148,7 @@ function SidebarFeedTagList({
           density={density}
           selected={activeTagId === tag.id}
           writable={writable}
+          hideZeroUnread={hideZeroUnread}
           onOpenDialog={(action) => setDialog({ action, tagId: tag.id })}
         />
       ))}
@@ -166,6 +171,7 @@ function SidebarFeedTagRow({
   density,
   selected,
   writable,
+  hideZeroUnread,
   onOpenDialog,
 }: {
   tag: FeedTagDto;
@@ -173,6 +179,7 @@ function SidebarFeedTagRow({
   density: SidebarDensity;
   selected: boolean;
   writable: boolean;
+  hideZeroUnread: boolean;
   onOpenDialog: (action: "rename" | "delete") => void;
 }) {
   const { t } = useTranslation("reader");
@@ -184,6 +191,8 @@ function SidebarFeedTagRow({
   const count = hasFeeds && unread.data ? formatSidebarUnreadCount(unread.data) : null;
   const confirmMarkAllRead = useConfirmMarkAllRead();
   const markFeedTagRead = useMarkFeedTagRead();
+  // Missing or failed counts fail open; a cached 0 keeps hiding while its refetch is pending.
+  if (hideZeroUnread && writable && hasFeeds && !selected && unread.data === 0 && !unread.isError) return null;
   const handleMarkAllRead = () =>
     confirmMarkAllRead({
       count: unread.data ?? 0,

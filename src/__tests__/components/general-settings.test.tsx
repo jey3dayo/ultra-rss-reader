@@ -194,7 +194,9 @@ describe("GeneralSettings and InfoSettings", () => {
     });
 
     const { unmount } = render(<GeneralSettings />, { wrapper: createWrapper() });
-    const feedTags = screen.getByRole("switch", { name: "Hide empty feed tags in sidebar" });
+    const feedTags = screen.getByRole("switch", {
+      name: "Hide empty feed tags in sidebar (unread view also hides tags with no unread)",
+    });
     const articleTags = screen.getByRole("switch", { name: "Hide empty article tags in sidebar" });
     expect(feedTags).not.toBeChecked();
     expect(articleTags).not.toBeChecked();
@@ -226,7 +228,11 @@ describe("GeneralSettings and InfoSettings", () => {
     });
     render(<GeneralSettings />, { wrapper: createWrapper() });
 
-    expect(screen.getByRole("switch", { name: "Hide empty feed tags in sidebar" })).not.toBeChecked();
+    expect(
+      screen.getByRole("switch", {
+        name: "Hide empty feed tags in sidebar (unread view also hides tags with no unread)",
+      }),
+    ).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "Hide empty article tags in sidebar" })).toBeChecked();
   });
 
