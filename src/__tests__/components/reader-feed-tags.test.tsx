@@ -283,6 +283,36 @@ describe("reader labels", () => {
     );
   });
 
+  it("opens subscription management for the right-clicked feed tag without changing reader selection", async () => {
+    const user = userEvent.setup();
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_feed_tags") return [tag, other];
+      if (cmd === "count_feed_tagged_unread_articles") return 1;
+      return undefined;
+    });
+    const { wrapper } = createQueryWrapper();
+    render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
+    const work = await screen.findByRole("button", { name: "Work" });
+    const design = await screen.findByRole("button", { name: "Design" });
+    await user.click(work);
+    expect(useUiStore.getState().selection).toEqual({ type: "all", feedTagIds: ["work"] });
+
+    fireEvent.contextMenu(design);
+    expect(await screen.findByRole("menuitem", { name: "Manage subscriptions…" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    design.focus();
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    await user.click(await screen.findByRole("menuitem", { name: "Manage subscriptions…" }));
+
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: true,
+      settingsCategory: "labels",
+      settingsLabelsAccountId: "acc-1",
+      settingsLabelsTagId: "design",
+      selection: { type: "all", feedTagIds: ["work"] },
+    });
+  });
+
   it("opens the label menu with Shift+F10 and renames, then confirms deleting only the label", async () => {
     const user = userEvent.setup();
     let tags: (typeof tag)[] | null = [tag, other];
@@ -376,7 +406,11 @@ describe("reader labels", () => {
     expect(labels.queryByRole("button", { name: "Manage feed tags in Settings" })).toBeNull();
     fireEvent.contextMenu(labels.getByRole("button", { name: "Feed tags" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Manage feed tags" }));
-    expect(useUiStore.getState()).toMatchObject({ settingsOpen: true, settingsCategory: "labels" });
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: true,
+      settingsCategory: "labels",
+      settingsLabelsTagId: null,
+    });
     fireEvent.click(labels.getByRole("button", { name: "Open subscriptions" }));
     expect(useUiStore.getState().subscriptionsWorkspace).toMatchObject({ kind: "index", accountId: "acc-1" });
   });

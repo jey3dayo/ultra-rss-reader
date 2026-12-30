@@ -133,7 +133,8 @@ function AccountLabels({
   const mutation = useChangeFeedTags();
   const reorder = useReorderFeedTags(account.id);
   const reducedMotion = useReducedMotionPreference();
-  const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
+  const selectedTagId = useUiStore((state) => state.settingsLabelsTagId);
+  const setSelectedTagId = useUiStore((state) => state.setSettingsLabelsTagId);
   const [routeDirection, setRouteDirection] = useState<"forward" | "back" | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const listScrollTopRef = useRef(0);

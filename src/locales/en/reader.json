@@ -18,6 +18,7 @@
     "manage": "Open subscriptions",
     "manage_settings": "Manage $t(common:terms.label_plural) in Settings",
     "manage_menu": "Manage $t(common:terms.label_plural)",
+    "manage_subscriptions_menu": "Manage subscriptions…",
     "rename_menu": "Rename…",
     "back_to_all": "Back to all subscriptions",
     "assignment_failed": "Couldn’t update $t(common:terms.label_plural).",
