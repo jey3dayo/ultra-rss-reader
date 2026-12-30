@@ -4,11 +4,7 @@ import type { TFunction } from "i18next";
 import { useEffect, useRef, useState } from "react";
 import { resetOversizedDevCredentialsStore, syncAccount, updateAccountSync } from "@/api/tauri-commands";
 import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
-import type {
-  AccountSetupSession,
-  AccountSetupSessionOwner,
-  AccountSetupSessionState,
-} from "@/lib/account/account-setup-session.types";
+import type { AccountSetupSessionOwner, AccountSetupSessionState } from "@/lib/account/account-setup-session.types";
 import { createFetchErrorsToastAction } from "@/lib/actions";
 import { createHistoryAndLogsToastAction, createSyncFeedbackHistoryToastAction } from "@/lib/actions-sync-feedback";
 import {
@@ -73,7 +69,7 @@ type RunAccountSetupSyncParams = {
   queryClient: QueryClient;
   t: TFunction<"settings">;
   onSyncStatusChanged?: () => void;
-  owner?: AccountSetupSessionOwner;
+  owner: AccountSetupSessionOwner;
 };
 
 function resolveAccountDetailLocalFeedSyncFailures(t: TFunction<"settings">) {
@@ -119,20 +115,23 @@ type SetupSyncFirstRunIntent = Extract<SettingsFirstRunIntent, { phase: "sync" }
 type SetupSyncSession = {
   accountId: string;
   firstRunIntent: SetupSyncFirstRunIntent | null;
-  setupSession: AccountSetupSession | null;
+  attemptId: number;
 };
 
-function beginSetupSyncSession(accountId: string, owner?: AccountSetupSessionOwner): SetupSyncSession {
+function beginSetupSyncSession(accountId: string, owner: AccountSetupSessionOwner): SetupSyncSession | null {
   const { startAccountSetup, setSettingsAccountId, settingsFirstRunIntent } = useUiStore.getState();
   const firstRunIntent =
     settingsFirstRunIntent?.phase === "sync" && settingsFirstRunIntent.accountId === accountId
       ? settingsFirstRunIntent
       : null;
-  startAccountSetup(accountId, { owner });
+  const attemptId = startAccountSetup(accountId, owner);
+  if (attemptId === null) {
+    return null;
+  }
   if (owner === "add-account") {
     setSettingsAccountId(accountId);
   }
-  return { accountId, firstRunIntent, setupSession: useUiStore.getState().accountSetupSession };
+  return { accountId, firstRunIntent, attemptId };
 }
 
 function abandonStaleFirstRun(firstRunIntent: SettingsFirstRunIntent | null, accountId: string): boolean {
@@ -154,7 +153,7 @@ function abandonStaleFirstRun(firstRunIntent: SettingsFirstRunIntent | null, acc
 }
 
 function isSetupSyncSessionStale(session: SetupSyncSession): boolean {
-  const isCurrentSession = useUiStore.getState().accountSetupSession === session.setupSession;
+  const isCurrentSession = useUiStore.getState().accountSetupSession?.attemptId === session.attemptId;
   return !isCurrentSession || abandonStaleFirstRun(session.firstRunIntent, session.accountId);
 }
 
@@ -162,7 +161,7 @@ function failSetupSyncIfStale(session: SetupSyncSession, resolveMessage: () => s
   if (isSetupSyncSessionStale(session)) {
     return;
   }
-  useUiStore.getState().markAccountSetupFailed(session.accountId, resolveMessage());
+  useUiStore.getState().markAccountSetupFailed(session.accountId, session.attemptId, resolveMessage());
 }
 
 function notifyAccountSyncStatusChanged(queryClient: QueryClient, onSyncStatusChanged?: () => void): void {
@@ -170,7 +169,7 @@ function notifyAccountSyncStatusChanged(queryClient: QueryClient, onSyncStatusCh
   invalidateQueryKeysLogOnly(queryClient, [["account-sync-status"]]);
 }
 
-function isAddAccountSetupAbandoned(accountId: string, owner?: AccountSetupSessionOwner): boolean {
+function isAddAccountSetupAbandoned(accountId: string, owner: AccountSetupSessionOwner): boolean {
   if (owner !== "add-account") {
     return false;
   }
@@ -201,7 +200,7 @@ function completeSetupNavigation(accountId: string, firstRunIntent: SetupSyncFir
   ui.openAddFeedDialog();
 }
 
-function finishSetupSync(session: SetupSyncSession, t: TFunction<"settings">, owner?: AccountSetupSessionOwner): void {
+function finishSetupSync(session: SetupSyncSession, t: TFunction<"settings">, owner: AccountSetupSessionOwner): void {
   if (isSetupSyncSessionStale(session)) {
     return;
   }
@@ -210,7 +209,7 @@ function finishSetupSync(session: SetupSyncSession, t: TFunction<"settings">, ow
     return;
   }
   const ui = useUiStore.getState();
-  ui.markAccountSetupSucceeded(session.accountId);
+  ui.markAccountSetupSucceeded(session.accountId, session.attemptId);
   ui.selectAccount(session.accountId);
   ui.selectSmartView("unread");
   completeSetupNavigation(session.accountId, session.firstRunIntent);
@@ -226,6 +225,9 @@ export async function runAccountSetupSync({
   owner,
 }: RunAccountSetupSyncParams) {
   const session = beginSetupSyncSession(accountId, owner);
+  if (session === null) {
+    return;
+  }
 
   let syncResult: Awaited<ReturnType<typeof syncAccount>>;
   try {
@@ -429,11 +431,13 @@ export function useAccountDetailSyncControls({
       queryKey: queryKeys.feeds.byAccount(requestAccountId),
     });
     try {
+      const owner = useUiStore.getState().accountSetupSession?.owner ?? "account-detail";
       await runAccountSetupSync({
         accountId: requestAccountId,
         queryClient,
         t,
         onSyncStatusChanged,
+        owner,
       });
     } finally {
       if (isCurrentSelectedAccountGeneration(requestGeneration, requestAccountId)) {

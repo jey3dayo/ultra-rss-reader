@@ -101,8 +101,15 @@ describe("reader UI state hooks", () => {
       commandPaletteOpen: true,
       selectedAccountId: "acc-1",
       syncProgress: {
-        ...useUiStore.getInitialState().syncProgress,
-        active: true,
+        status: "running",
+        sessionId: 1,
+        kind: "manual_all",
+        stage: "started",
+        total: 0,
+        completed: 0,
+        currentAccountName: null,
+        activeAccountIds: new Set(),
+        lastSettledSessionId: 0,
       },
     });
     usePlatformStore.setState({

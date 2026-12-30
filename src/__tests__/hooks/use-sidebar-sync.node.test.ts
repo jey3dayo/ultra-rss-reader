@@ -25,7 +25,7 @@ import {
   triggerManualSyncWithCooldown,
 } from "@/lib/sync/manual-sync";
 import { createSchemaParseAppError } from "@/lib/ui-errors";
-import { useUiStore } from "@/stores/ui-store";
+import { type SyncProgressRunningState, useUiStore } from "@/stores/ui-store";
 
 setupBrowserTestDom();
 
@@ -77,22 +77,26 @@ function getRegisteredListener(eventName: string): EventCallback {
   return call[1];
 }
 
+function createRunningSyncProgress(): SyncProgressRunningState {
+  return {
+    status: "running",
+    sessionId: 1,
+    kind: "manual_all",
+    stage: "started",
+    total: 0,
+    completed: 0,
+    currentAccountName: null,
+    activeAccountIds: new Set(),
+    lastSettledSessionId: 0,
+  };
+}
+
 function createSyncHookParams(
   overrides?: Partial<Parameters<typeof useSidebarSync>[0]>,
 ): Parameters<typeof useSidebarSync>[0] {
   return {
     selectedAccountId: null,
-    syncProgress: {
-      active: false,
-      sessionId: null,
-      kind: null,
-      stage: null,
-      total: 0,
-      completed: 0,
-      currentAccountName: null,
-      activeAccountIds: new Set(),
-      lastSettledSessionId: 0,
-    },
+    syncProgress: { status: "idle" },
     applySyncProgress: vi.fn(),
     clearSyncProgress: vi.fn(),
     showToast: vi.fn(),
@@ -641,7 +645,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
           useSidebarSync(
             createSyncHookParams({
               showToast,
-              syncProgress: { ...createSyncHookParams().syncProgress, active },
+              syncProgress: active ? createRunningSyncProgress() : createSyncHookParams().syncProgress,
             }),
           ),
         { wrapper: createQueryWrapper().wrapper },
@@ -668,7 +672,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
           createSyncHookParams({
             selectedAccountId: "acc-1",
             showToast,
-            syncProgress: { ...createSyncHookParams().syncProgress, active: true },
+            syncProgress: createRunningSyncProgress(),
           }),
         ),
       { wrapper: createQueryWrapper().wrapper },
@@ -691,7 +695,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
       const invalidate = vi.spyOn(queryClient, "invalidateQueries");
       const clearSyncProgress = vi.fn();
       const params = createSyncHookParams({ clearSyncProgress });
-      params.syncProgress = { ...params.syncProgress, active: true, sessionId: 1 };
+      params.syncProgress = createRunningSyncProgress();
       vi.spyOn(console, "warn").mockImplementation(() => {});
       renderHook(() => useSidebarSync(params), { wrapper });
       const resume = () => (event === "focus" ? window : document).dispatchEvent(new Event(event));
@@ -714,7 +718,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const idle = createDeferred<Awaited<ReturnType<typeof getSyncState>>>();
     vi.mocked(getSyncState).mockReturnValue(idle.promise);
-    const params = createSyncHookParams({ syncProgress: { ...createSyncHookParams().syncProgress, active: true } });
+    const params = createSyncHookParams({ syncProgress: createRunningSyncProgress() });
     renderHook(() => useSidebarSync(params), { wrapper: createQueryWrapper().wrapper });
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
@@ -734,7 +738,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
     vi.mocked(getSyncState).mockReturnValue(idle.promise);
     const { queryClient, wrapper } = createQueryWrapper();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    const params = createSyncHookParams({ syncProgress: { ...createSyncHookParams().syncProgress, active: true } });
+    const params = createSyncHookParams({ syncProgress: createRunningSyncProgress() });
     renderHook(() => useSidebarSync(params), { wrapper });
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
@@ -752,7 +756,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
       window.dispatchEvent(new Event("focus"));
     });
     expect(getSyncState).not.toHaveBeenCalled();
-    params.syncProgress = { ...params.syncProgress, active: true };
+    params.syncProgress = createRunningSyncProgress();
     rerender();
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     await act(async () => {
@@ -769,7 +773,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
       .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce(Result.succeed(true))
       .mockReturnValueOnce(last.promise);
-    const params = createSyncHookParams({ syncProgress: { ...createSyncHookParams().syncProgress, active: true } });
+    const params = createSyncHookParams({ syncProgress: createRunningSyncProgress() });
     const { unmount } = renderHook(() => useSidebarSync(params), { wrapper: createQueryWrapper().wrapper });
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
@@ -793,7 +797,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
 
   it.each(["failure", "rejection"])("retains progress on state query %s and allows retry", async (kind) => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const params = createSyncHookParams({ syncProgress: { ...createSyncHookParams().syncProgress, active: true } });
+    const params = createSyncHookParams({ syncProgress: createRunningSyncProgress() });
     if (kind === "failure")
       vi.mocked(getSyncState).mockResolvedValueOnce(Result.fail({ type: "UserVisible", message: "Unavailable" }));
     else vi.mocked(getSyncState).mockRejectedValueOnce(new Error("Unavailable"));
@@ -814,7 +818,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
     const { queryClient, wrapper } = createQueryWrapper();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     const params = createSyncHookParams({
-      syncProgress: { ...createSyncHookParams().syncProgress, active: true, sessionId: 1 },
+      syncProgress: createRunningSyncProgress(),
     });
     renderHook(() => useSidebarSync(params), { wrapper });
 
@@ -837,8 +841,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
     useUiStore.setState({
       ...useUiStore.getInitialState(),
       syncProgress: {
-        ...createSyncHookParams().syncProgress,
-        active: true,
+        ...createRunningSyncProgress(),
         sessionId: 2,
         lastSettledSessionId: 1,
       },
@@ -863,7 +866,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
     act(() => {
       vi.advanceTimersByTime(10 * 60_000);
     });
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
+    expect(useUiStore.getState().syncProgress.status).toBe("settled");
     expect(countQueryInvalidations(invalidate, accountSyncStatusQueryKey())).toBe(1);
   });
 
@@ -879,7 +882,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
         useSidebarSync(
           createSyncHookParams({
             syncProgress: {
-              active: true,
+              status: "running",
               sessionId: 1,
               kind: "manual_all",
               stage: "account_started",
@@ -945,8 +948,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
       emitSyncProgress({ payload: { ...syncProgressPayload, kind: "manual_account", total: 1, completed: 0 } });
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
-    expect(useUiStore.getState().syncProgress.activeAccountIds).toEqual(new Set());
+    expect(useUiStore.getState().syncProgress).toEqual({ status: "settled", lastSettledSessionId: 1 });
   });
 
   it("connects manual sync cooldown listener aggregation to diagnostics", () => {

@@ -3,6 +3,7 @@ import { is, safeParse } from "valibot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { recordNotificationHistoryEntry } from "@/api/tauri-commands";
 import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "@/constants/ui-runtime";
+import type { AccountSetupSessionOwner } from "@/lib/account/account-setup-session.types";
 import { queryClient } from "@/lib/query/query-client";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import type { ToastCoalesceItem, ToastData } from "@/lib/ui/toast.types";
@@ -14,6 +15,32 @@ import { useUiStore } from "../../stores/ui-store";
 vi.mock("@/api/tauri-commands", () => ({
   recordNotificationHistoryEntry: vi.fn(),
 }));
+
+function startAccountSetup(accountId: string, owner: AccountSetupSessionOwner): number {
+  const attemptId = useUiStore.getState().startAccountSetup(accountId, owner);
+  expect(attemptId).not.toBeNull();
+  if (attemptId === null) {
+    throw new Error("Expected account setup to start");
+  }
+  return attemptId;
+}
+
+function getAccountSetupSession() {
+  const session = useUiStore.getState().accountSetupSession;
+  if (session === null) {
+    throw new Error("Expected an account setup session");
+  }
+  return session;
+}
+
+function expectRunningSyncProgress() {
+  const progress = useUiStore.getState().syncProgress;
+  expect(progress.status).toBe("running");
+  if (progress.status !== "running") {
+    throw new Error(`Expected running sync progress, received ${progress.status}`);
+  }
+  return progress;
+}
 
 function getReaderStateSnapshot(state: UiStoreReaderState) {
   return {
@@ -89,14 +116,14 @@ describe("useUiStore", () => {
 
     expect(useUiStore.getState().syncProgress).toEqual(
       expect.objectContaining({
-        active: true,
+        status: "running",
         sessionId: 1,
         total: 2,
         completed: 2,
         currentAccountName: "FreshRSS",
       }),
     );
-    expect(useUiStore.getState().syncProgress.activeAccountIds).toEqual(new Set(["acc-1"]));
+    expect(expectRunningSyncProgress().activeAccountIds).toEqual(new Set(["acc-1"]));
 
     useUiStore.getState().applySyncProgress({
       stage: "account_started",
@@ -110,14 +137,14 @@ describe("useUiStore", () => {
 
     expect(useUiStore.getState().syncProgress).toEqual(
       expect.objectContaining({
-        active: true,
+        status: "running",
         sessionId: 2,
         total: 0,
         completed: 0,
         currentAccountName: null,
       }),
     );
-    expect(useUiStore.getState().syncProgress.activeAccountIds).toEqual(new Set(["acc-2"]));
+    expect(expectRunningSyncProgress().activeAccountIds).toEqual(new Set(["acc-2"]));
   });
 
   it("keeps sync progress monotonic within a session and ignores older sessions", () => {
@@ -144,6 +171,7 @@ describe("useUiStore", () => {
 
     expect(useUiStore.getState().syncProgress).toEqual(
       expect.objectContaining({
+        status: "running",
         sessionId: 2,
         completed: 2,
         currentAccountName: "Second",
@@ -163,12 +191,13 @@ describe("useUiStore", () => {
 
     expect(useUiStore.getState().syncProgress).toEqual(
       expect.objectContaining({
+        status: "running",
         sessionId: 2,
         completed: 2,
         currentAccountName: "Second",
       }),
     );
-    expect(useUiStore.getState().syncProgress.activeAccountIds).not.toContain("acc-stale");
+    expect(expectRunningSyncProgress().activeAccountIds).not.toContain("acc-stale");
   });
 
   it("updates renamed account labels from progress events without remapping the account id", () => {
@@ -194,10 +223,11 @@ describe("useUiStore", () => {
 
     expect(useUiStore.getState().syncProgress).toEqual(
       expect.objectContaining({
+        status: "running",
         currentAccountName: "Renamed FreshRSS",
       }),
     );
-    expect(useUiStore.getState().syncProgress.activeAccountIds).toEqual(new Set(["acc-1"]));
+    expect(expectRunningSyncProgress().activeAccountIds).toEqual(new Set(["acc-1"]));
   });
 
   it("tracks unknown account ids from progress events until a completion event cleans them up", () => {
@@ -211,7 +241,7 @@ describe("useUiStore", () => {
       account_name: "Unknown Account",
     });
 
-    expect(useUiStore.getState().syncProgress.activeAccountIds).toEqual(new Set(["acc-unknown"]));
+    expect(expectRunningSyncProgress().activeAccountIds).toEqual(new Set(["acc-unknown"]));
 
     useUiStore.getState().applySyncProgress({
       stage: "finished",
@@ -225,14 +255,7 @@ describe("useUiStore", () => {
     });
 
     expect(useUiStore.getState().syncProgress).toEqual({
-      active: false,
-      sessionId: null,
-      kind: null,
-      stage: null,
-      total: 0,
-      completed: 0,
-      currentAccountName: null,
-      activeAccountIds: new Set(),
+      status: "settled",
       lastSettledSessionId: 1,
     });
   });
@@ -259,13 +282,13 @@ describe("useUiStore", () => {
 
     expect(useUiStore.getState().syncProgress).toEqual(
       expect.objectContaining({
-        active: true,
+        status: "running",
         total: 2,
         completed: 1,
         currentAccountName: "FreshRSS",
       }),
     );
-    expect(useUiStore.getState().syncProgress.activeAccountIds).toEqual(new Set(["acc-1"]));
+    expect(expectRunningSyncProgress().activeAccountIds).toEqual(new Set(["acc-1"]));
   });
 
   it("keeps all-account progress without an account id detached from account selection", () => {
@@ -283,7 +306,7 @@ describe("useUiStore", () => {
       expect.objectContaining({
         selectedAccountId: "acc-1",
         syncProgress: expect.objectContaining({
-          active: true,
+          status: "running",
           kind: "manual_all",
           currentAccountName: null,
           activeAccountIds: new Set(),
@@ -305,17 +328,7 @@ describe("useUiStore", () => {
 
     useUiStore.getState().handleAccountDeleted("acc-1", ["acc-2"]);
 
-    expect(useUiStore.getState().syncProgress).toEqual(
-      expect.objectContaining({
-        active: false,
-        kind: null,
-        stage: null,
-        total: 0,
-        completed: 0,
-        currentAccountName: null,
-      }),
-    );
-    expect(useUiStore.getState().syncProgress.activeAccountIds).toEqual(new Set());
+    expect(useUiStore.getState().syncProgress).toEqual({ status: "idle" });
   });
 
   it("continues syncing the remaining account when another active account is deleted", () => {
@@ -335,7 +348,7 @@ describe("useUiStore", () => {
     handleAccountDeleted("acc-2", ["acc-1"]);
 
     expect(useUiStore.getState().syncProgress).toMatchObject({
-      active: true,
+      status: "running",
       sessionId: 1,
       currentAccountName: null,
       activeAccountIds: new Set(["acc-1"]),
@@ -356,16 +369,17 @@ describe("useUiStore", () => {
     useUiStore.getState().clearSyncProgress();
 
     expect(useUiStore.getState().syncProgress).toEqual({
-      active: false,
-      sessionId: null,
-      kind: null,
-      stage: null,
-      total: 0,
-      completed: 0,
-      currentAccountName: null,
-      activeAccountIds: new Set(),
+      status: "settled",
       lastSettledSessionId: 7,
     });
+  });
+
+  it("keeps idle progress idle when cleared without an active session", () => {
+    expect(useUiStore.getState().syncProgress).toEqual({ status: "idle" });
+
+    useUiStore.getState().clearSyncProgress();
+
+    expect(useUiStore.getState().syncProgress).toEqual({ status: "idle" });
   });
 
   it("ignores delayed events of a finished session after the progress display was cleared", () => {
@@ -389,8 +403,10 @@ describe("useUiStore", () => {
       account_name: "Account 1",
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
-    expect(useUiStore.getState().syncProgress.activeAccountIds).toEqual(new Set());
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 1,
+    });
   });
 
   it("settles the displayed session on clear and still accepts a newer session", () => {
@@ -415,8 +431,10 @@ describe("useUiStore", () => {
       account_name: "Account 1",
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
-    expect(useUiStore.getState().syncProgress.activeAccountIds).toEqual(new Set());
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 5,
+    });
 
     useUiStore.getState().applySyncProgress({
       stage: "account_started",
@@ -430,7 +448,7 @@ describe("useUiStore", () => {
 
     expect(useUiStore.getState().syncProgress).toEqual(
       expect.objectContaining({
-        active: true,
+        status: "running",
         sessionId: 6,
         activeAccountIds: new Set(["acc-2"]),
       }),
@@ -466,7 +484,7 @@ describe("useUiStore", () => {
       account_name: "Account 2",
     });
 
-    expect(useUiStore.getState().syncProgress.activeAccountIds).toEqual(new Set(["acc-2"]));
+    expect(expectRunningSyncProgress().activeAccountIds).toEqual(new Set(["acc-2"]));
 
     useUiStore.getState().applySyncProgress({
       session_id: 1,
@@ -480,7 +498,7 @@ describe("useUiStore", () => {
 
     expect(useUiStore.getState().syncProgress).toEqual(
       expect.objectContaining({
-        active: true,
+        status: "running",
         sessionId: 2,
         activeAccountIds: new Set(["acc-2"]),
       }),
@@ -506,8 +524,8 @@ describe("useUiStore", () => {
       account_name: "Account 1",
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(true);
-    expect(useUiStore.getState().syncProgress.sessionId).toBe(1);
+    expect(useUiStore.getState().syncProgress.status).toBe("running");
+    expect(expectRunningSyncProgress().sessionId).toBe(1);
 
     useUiStore.getState().applySyncProgress({
       session_id: 1,
@@ -518,8 +536,10 @@ describe("useUiStore", () => {
       success: true,
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
-    expect(useUiStore.getState().syncProgress.sessionId).toBe(null);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 1,
+    });
 
     useUiStore.getState().applySyncProgress({
       session_id: 1,
@@ -531,7 +551,10 @@ describe("useUiStore", () => {
       account_name: "Account 2",
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 1,
+    });
   });
 
   it("stays idle when an older session finishes after the newer session finished", () => {
@@ -545,8 +568,8 @@ describe("useUiStore", () => {
       account_name: "Account 1",
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(true);
-    expect(useUiStore.getState().syncProgress.sessionId).toBe(1);
+    expect(useUiStore.getState().syncProgress.status).toBe("running");
+    expect(expectRunningSyncProgress().sessionId).toBe(1);
 
     useUiStore.getState().applySyncProgress({
       session_id: 2,
@@ -556,7 +579,7 @@ describe("useUiStore", () => {
       completed: 0,
     });
 
-    expect(useUiStore.getState().syncProgress.sessionId).toBe(2);
+    expect(expectRunningSyncProgress().sessionId).toBe(2);
 
     useUiStore.getState().applySyncProgress({
       session_id: 2,
@@ -567,7 +590,10 @@ describe("useUiStore", () => {
       success: true,
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 2,
+    });
 
     useUiStore.getState().applySyncProgress({
       session_id: 1,
@@ -578,7 +604,10 @@ describe("useUiStore", () => {
       success: true,
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 2,
+    });
   });
 
   it("keeps the newer session active when an older session finishes first", () => {
@@ -592,7 +621,7 @@ describe("useUiStore", () => {
       account_name: "Account 1",
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(true);
+    expect(useUiStore.getState().syncProgress.status).toBe("running");
 
     useUiStore.getState().applySyncProgress({
       session_id: 2,
@@ -602,7 +631,7 @@ describe("useUiStore", () => {
       completed: 0,
     });
 
-    expect(useUiStore.getState().syncProgress.sessionId).toBe(2);
+    expect(expectRunningSyncProgress().sessionId).toBe(2);
 
     useUiStore.getState().applySyncProgress({
       session_id: 1,
@@ -613,8 +642,32 @@ describe("useUiStore", () => {
       success: true,
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(true);
-    expect(useUiStore.getState().syncProgress.sessionId).toBe(2);
+    expect(useUiStore.getState().syncProgress).toEqual(
+      expect.objectContaining({
+        status: "running",
+        sessionId: 2,
+        lastSettledSessionId: 1,
+      }),
+    );
+
+    useUiStore.getState().applySyncProgress({
+      session_id: 1,
+      kind: "manual_account",
+      stage: "account_started",
+      total: 1,
+      completed: 0,
+      account_id: "acc-stale",
+      account_name: "Stale",
+    });
+
+    expect(useUiStore.getState().syncProgress).toEqual(
+      expect.objectContaining({
+        status: "running",
+        sessionId: 2,
+        lastSettledSessionId: 1,
+        activeAccountIds: new Set(),
+      }),
+    );
 
     useUiStore.getState().applySyncProgress({
       session_id: 2,
@@ -625,7 +678,38 @@ describe("useUiStore", () => {
       success: true,
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 2,
+    });
+  });
+
+  it("ignores active events from an older session while a newer session is running", () => {
+    useUiStore.getState().applySyncProgress({
+      session_id: 2,
+      kind: "manual_all",
+      stage: "started",
+      total: 2,
+      completed: 0,
+    });
+
+    useUiStore.getState().applySyncProgress({
+      session_id: 1,
+      kind: "manual_all",
+      stage: "account_started",
+      total: 1,
+      completed: 0,
+      account_id: "acc-stale",
+      account_name: "Stale",
+    });
+
+    expect(useUiStore.getState().syncProgress).toEqual(
+      expect.objectContaining({
+        status: "running",
+        sessionId: 2,
+        activeAccountIds: new Set(),
+      }),
+    );
   });
 
   it("ignores a delayed event of a finished session while idle", () => {
@@ -638,7 +722,10 @@ describe("useUiStore", () => {
       success: true,
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 1,
+    });
 
     useUiStore.getState().applySyncProgress({
       session_id: 1,
@@ -650,7 +737,10 @@ describe("useUiStore", () => {
       account_name: "Account 1",
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 1,
+    });
   });
 
   it("returns to idle when a newer session finishes while an older session is displayed", () => {
@@ -664,8 +754,8 @@ describe("useUiStore", () => {
       account_name: "Account 1",
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(true);
-    expect(useUiStore.getState().syncProgress.sessionId).toBe(100);
+    expect(useUiStore.getState().syncProgress.status).toBe("running");
+    expect(expectRunningSyncProgress().sessionId).toBe(100);
 
     useUiStore.getState().applySyncProgress({
       session_id: 101,
@@ -676,8 +766,10 @@ describe("useUiStore", () => {
       success: true,
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
-    expect(useUiStore.getState().syncProgress.lastSettledSessionId).toBe(101);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 101,
+    });
 
     useUiStore.getState().applySyncProgress({
       session_id: 100,
@@ -688,7 +780,10 @@ describe("useUiStore", () => {
       success: true,
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 101,
+    });
   });
 
   it("keeps shortcuts help and the command palette mutually exclusive", () => {
@@ -761,6 +856,7 @@ describe("useUiStore", () => {
       selection: { type: "feed", feedId: "feed-1" },
       selectedArticleId: "article-1",
       accountSetupSession: {
+        attemptId: 1,
         accountId: "acc-1",
         owner: "account-detail",
         state: "syncing",
@@ -810,26 +906,26 @@ describe("useUiStore", () => {
   it("tracks account setup verification before an account id exists", () => {
     useUiStore.getState().startAccountSetupVerification();
 
-    expect(useUiStore.getState().accountSetupSession).toEqual({
+    const verifyingSession = getAccountSetupSession();
+    expect(verifyingSession).toMatchObject({
       owner: "add-account",
       state: "verifying",
     });
 
-    useUiStore.getState().markAccountSetupFailed("acc-new", "Sync failed");
-    expect(useUiStore.getState().accountSetupSession).toEqual({
-      owner: "add-account",
-      state: "verifying",
-    });
+    useUiStore.getState().markAccountSetupFailed("acc-new", verifyingSession.attemptId, "Sync failed");
+    expect(useUiStore.getState().accountSetupSession).toEqual(verifyingSession);
 
-    useUiStore.getState().startAccountSetup("acc-new");
+    const attemptId = startAccountSetup("acc-new", "add-account");
     expect(useUiStore.getState().accountSetupSession).toEqual({
+      attemptId,
       accountId: "acc-new",
       owner: "add-account",
       state: "syncing",
     });
 
-    useUiStore.getState().markAccountSetupFailed("acc-new", "Sync failed");
+    useUiStore.getState().markAccountSetupFailed("acc-new", attemptId, "Sync failed");
     expect(useUiStore.getState().accountSetupSession).toEqual({
+      attemptId,
       accountId: "acc-new",
       owner: "add-account",
       state: "failed",
@@ -870,7 +966,7 @@ describe("useUiStore", () => {
       settingsAccountId: null,
       settingsAddAccount: true,
     });
-    useUiStore.getState().startAccountSetup("acc-1");
+    startAccountSetup("acc-1", "account-detail");
 
     useUiStore.getState().setSettingsAccountsView("acc-1", false);
     useUiStore.getState().closeSettings();
@@ -889,40 +985,41 @@ describe("useUiStore", () => {
     );
   });
 
-  it("keeps account setup owner transitions scoped to the active setup session", () => {
+  it("keeps account setup transitions scoped to the active attempt", () => {
     useUiStore.getState().startAccountSetupVerification();
-    useUiStore.getState().markAccountSetupSucceeded("acc-add");
+    const verifyingSession = getAccountSetupSession();
+    useUiStore.getState().markAccountSetupSucceeded("acc-add", verifyingSession.attemptId);
+
+    expect(useUiStore.getState().accountSetupSession).toEqual(verifyingSession);
+
+    const attemptId = startAccountSetup("acc-add", "add-account");
+    useUiStore.getState().markAccountSetupSucceeded("acc-other", attemptId);
 
     expect(useUiStore.getState().accountSetupSession).toEqual({
-      owner: "add-account",
-      state: "verifying",
-    });
-
-    useUiStore.getState().startAccountSetup("acc-add");
-    useUiStore.getState().markAccountSetupSucceeded("acc-other");
-
-    expect(useUiStore.getState().accountSetupSession).toEqual({
+      attemptId,
       accountId: "acc-add",
       owner: "add-account",
       state: "syncing",
     });
 
-    useUiStore.getState().startAccountSetup("acc-detail", { owner: "account-detail" });
-    useUiStore.getState().markAccountSetupFailed("acc-add", "stale add-account result");
+    expect(useUiStore.getState().startAccountSetup("acc-detail", "account-detail")).toBeNull();
+    useUiStore.getState().markAccountSetupFailed("acc-detail", attemptId, "stale account result");
 
     expect(useUiStore.getState().accountSetupSession).toEqual({
-      accountId: "acc-detail",
-      owner: "account-detail",
+      attemptId,
+      accountId: "acc-add",
+      owner: "add-account",
       state: "syncing",
     });
 
-    useUiStore.getState().markAccountSetupFailed("acc-detail", "detail sync failed");
+    useUiStore.getState().markAccountSetupFailed("acc-add", attemptId, "add-account sync failed");
 
     expect(useUiStore.getState().accountSetupSession).toEqual({
-      accountId: "acc-detail",
-      owner: "account-detail",
+      attemptId,
+      accountId: "acc-add",
+      owner: "add-account",
       state: "failed",
-      errorMessage: "detail sync failed",
+      errorMessage: "add-account sync failed",
     });
   });
 
@@ -1748,6 +1845,7 @@ describe("useUiStore", () => {
       recentlyReadIds: new Set(["article-1"]),
       retainedArticleIds: new Set(["article-1"]),
       accountSetupSession: {
+        attemptId: 1,
         accountId: "acc-1",
         owner: "account-detail",
         state: "syncing",
@@ -1787,6 +1885,7 @@ describe("useUiStore", () => {
       settingsAddAccount: false,
       settingsAddAccountInitialKind: null,
       accountSetupSession: {
+        attemptId: 1,
         accountId: "setup-acc",
         owner: "account-detail",
         state: "syncing",
@@ -1797,6 +1896,7 @@ describe("useUiStore", () => {
 
     expect(useUiStore.getState().selectedAccountId).toBe("reader-acc");
     expect(useUiStore.getState().accountSetupSession).toEqual({
+      attemptId: 1,
       accountId: "setup-acc",
       owner: "account-detail",
       state: "syncing",
@@ -1823,6 +1923,7 @@ describe("useUiStore", () => {
       settingsAccountId: "acc-setup",
       settingsAddAccount: false,
       accountSetupSession: {
+        attemptId: 1,
         accountId: "acc-setup",
         owner: "account-detail",
         state: "syncing",

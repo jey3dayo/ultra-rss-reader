@@ -227,7 +227,7 @@ describe("SyncSettings manual JSON transfer", () => {
     const user = userEvent.setup();
     useUiStore.setState({
       syncProgress: {
-        active: true,
+        status: "running",
         sessionId: 2,
         kind: "manual_account",
         stage: "account_started",

@@ -12,7 +12,14 @@ import { useUiStore } from "@/stores/ui-store";
 describe("pending updater coordinator", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
+    useUiStore.setState(useUiStore.getInitialState());
+    useUiStore.getState().applySyncProgress({
+      session_id: 1,
+      kind: "manual_all",
+      stage: "started",
+      total: 0,
+      completed: 0,
+    });
   });
   afterEach(() => {
     resetPendingUpdateForTests();
@@ -65,7 +72,7 @@ describe("pending updater coordinator", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(run).not.toHaveBeenCalled();
 
-    useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: false } });
+    useUiStore.getState().clearSyncProgress();
     expect(isUpdatePending()).toBe(true);
     expect(useUpdaterPendingStore.getState().pending.status).toBe("attempting");
     startPendingUpdate({ kind: "restart", version: "2", run: competing });
@@ -84,7 +91,7 @@ describe("pending updater coordinator", () => {
     useUiStore.getState().clearToast();
     expect(useUpdaterPendingStore.getState().pending.status).toBe("waiting");
     cancelPendingUpdate();
-    useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: false } });
+    useUiStore.getState().clearSyncProgress();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(run).toHaveBeenCalledTimes(1);
     expect(onCancel).toHaveBeenCalledTimes(1);
@@ -94,7 +101,7 @@ describe("pending updater coordinator", () => {
     startPendingUpdate({ kind: "restart", version: "1", run });
     await vi.advanceTimersByTimeAsync(10_000);
     expect(run).toHaveBeenCalledTimes(1);
-    useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: false } });
+    useUiStore.getState().clearSyncProgress();
     await vi.advanceTimersByTimeAsync(0);
     expect(run).toHaveBeenCalledTimes(2);
     expect(useUpdaterPendingStore.getState().pending.status).toBe("idle");

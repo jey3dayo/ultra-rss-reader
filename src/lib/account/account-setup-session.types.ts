@@ -5,6 +5,7 @@ type AccountSetupTrackedAccountSessionState = "syncing" | "failed" | "succeeded"
 export type AccountSetupSessionState = AccountSetupVerificationSessionState | AccountSetupTrackedAccountSessionState;
 
 type AccountSetupAddAccountVerificationSession = {
+  attemptId: number;
   owner: "add-account";
   state: AccountSetupVerificationSessionState;
 };
@@ -13,6 +14,7 @@ type AccountSetupAddAccountVerificationSession = {
 // introduced only after native account creation and credential persistence both
 // succeed, so a failed create cannot resume as a tracked setup session.
 type AccountSetupTrackedAccountSessionBase<State extends AccountSetupTrackedAccountSessionState> = {
+  attemptId: number;
   accountId: string;
   owner: AccountSetupSessionOwner;
   state: State;

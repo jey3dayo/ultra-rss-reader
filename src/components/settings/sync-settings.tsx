@@ -34,7 +34,7 @@ import {
 import { useAccounts } from "@/hooks/use-accounts";
 import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
 import type { OptionWithLabel } from "@/lib/ui/options";
-import { useUiStore } from "@/stores/ui-store";
+import { isAccountSyncRunning, useUiStore } from "@/stores/ui-store";
 
 type SyncSettingsProps = {
   focusCredentialStorage?: boolean;
@@ -549,8 +549,7 @@ function ManualFeedTagTransferAccount({
   const { t } = useTranslation("settings");
   const syncProgress = useUiStore((state) => state.syncProgress);
   const accountSetupSession = useUiStore((state) => state.accountSetupSession);
-  const isSyncing =
-    syncProgress.active && (syncProgress.kind !== "manual_account" || syncProgress.activeAccountIds.has(account.id));
+  const isSyncing = isAccountSyncRunning(syncProgress, account.id);
   const setupState = accountSetupSession?.state;
   const isSetupActive =
     (setupState === "syncing" || setupState === "failed") && accountSetupSession?.accountId === account.id;

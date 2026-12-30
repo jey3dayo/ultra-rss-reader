@@ -214,7 +214,7 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
           Object.assign(nextState, { accountSetupSession: null });
         }
 
-        if (state.syncProgress.activeAccountIds.has(deletedAccountId)) {
+        if (state.syncProgress.status === "running" && state.syncProgress.activeAccountIds.has(deletedAccountId)) {
           const activeAccountIds = new Set(state.syncProgress.activeAccountIds);
           activeAccountIds.delete(deletedAccountId);
 

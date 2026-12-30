@@ -25,7 +25,7 @@ export function buildSidebarHeaderProps({
     platformKind,
     hasTauriRuntime,
   });
-  const syncStatus = syncProgress.active ? "syncing" : isSyncCoolingDown ? "cooldown" : "idle";
+  const syncStatus = syncProgress.status === "running" ? "syncing" : isSyncCoolingDown ? "cooldown" : "idle";
 
   return {
     onSync: handleSync,

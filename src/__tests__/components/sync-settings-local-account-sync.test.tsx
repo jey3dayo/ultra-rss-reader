@@ -451,7 +451,7 @@ describe("SyncSettings local account folder sync", () => {
     const user = userEvent.setup();
     useUiStore.setState({
       syncProgress: {
-        active: true,
+        status: "running",
         sessionId: 2,
         kind: "manual_account",
         stage: "account_started",

@@ -757,7 +757,7 @@ describe("useAccountDetailSyncControls", () => {
       settingsOpen: true,
       settingsCategory: "accounts",
       settingsAccountId: account.id,
-      accountSetupSession: { accountId: account.id, owner: "account-detail", state: "syncing" },
+      accountSetupSession: { attemptId: 1, accountId: account.id, owner: "account-detail", state: "syncing" },
     });
     listAccountsMock.mockResolvedValue(Result.succeed([account]));
     const action = createFetchErrorsToastAction(account.id, "View details");
@@ -787,7 +787,13 @@ describe("useAccountDetailSyncControls", () => {
     act(() => action?.onClick());
     await waitForAccountLookup();
     useUiStore.getState().showToast({ message: "Sync is still running", progress: 0.5 });
-    useUiStore.setState((state) => ({ syncProgress: { ...state.syncProgress, total: 1 } }));
+    useUiStore.getState().applySyncProgress({
+      session_id: 1,
+      kind: "manual_all",
+      stage: "started",
+      total: 1,
+      completed: 0,
+    });
     useUiStore.setState({ selection: { type: "feed", feedId: "same-feed" } });
     await act(async () => {
       pendingAccounts.resolve(Result.succeed([account]));
@@ -798,7 +804,7 @@ describe("useAccountDetailSyncControls", () => {
       navigationRequest: { accountId: account.id, summaryFilter: "fetch_errors" },
     });
     expect(useUiStore.getState().toastMessage).toMatchObject({ message: "Sync is still running", progress: 0.5 });
-    expect(useUiStore.getState().syncProgress.total).toBe(1);
+    expect(useUiStore.getState().syncProgress).toMatchObject({ status: "running", total: 1 });
   });
 
   it("clears stale account status and feed caches before retrying setup", async () => {
@@ -845,7 +851,7 @@ describe("useAccountDetailSyncControls", () => {
       owner: "account-detail",
     });
 
-    expect(useUiStore.getState().accountSetupSession).toEqual({
+    expect(useUiStore.getState().accountSetupSession).toMatchObject({
       accountId: "acc-setup",
       owner: "account-detail",
       state: "failed",
@@ -857,7 +863,38 @@ describe("useAccountDetailSyncControls", () => {
     });
   });
 
-  it("keeps stale account setup finalization scoped to the session that started it", async () => {
+  it("does not start a second setup sync while an account setup attempt is already running", async () => {
+    const queryClient = createTestQueryClient();
+    const pendingSetup = createDeferred<ReturnType<typeof Result.succeed<typeof successfulSyncResult>>>();
+    syncAccountMock.mockReturnValueOnce(pendingSetup.promise);
+
+    const firstSetup = runAccountSetupSync({
+      accountId: "acc-setup",
+      queryClient,
+      t,
+      owner: "account-detail",
+    });
+    const sessionBeforeSecondStart = useUiStore.getState().accountSetupSession;
+    const secondSetup = runAccountSetupSync({
+      accountId: "acc-setup",
+      queryClient,
+      t,
+      owner: "account-detail",
+    });
+
+    await secondSetup;
+    expect(syncAccountMock).toHaveBeenCalledTimes(1);
+    expect(useUiStore.getState().accountSetupSession).toEqual(sessionBeforeSecondStart);
+
+    pendingSetup.resolve(Result.succeed(successfulSyncResult));
+    await firstSetup;
+
+    expect(useUiStore.getState().selectedAccountId).toBe("acc-setup");
+    expect(useUiStore.getState().accountSetupSession).toBeNull();
+    expect(useUiStore.getState().toastMessage?.message).toBe(t("account.setup_complete"));
+  });
+
+  it("ignores stale setup finalization from an attempt cleared before a new attempt starts", async () => {
     const queryClient = createTestQueryClient();
     const staleSetup = createDeferred<ReturnType<typeof Result.fail<Error>>>();
     const currentSetup = createDeferred<ReturnType<typeof Result.succeed<typeof successfulSyncResult>>>();
@@ -869,17 +906,28 @@ describe("useAccountDetailSyncControls", () => {
       t,
       owner: "account-detail",
     });
+    const firstAttemptId = useUiStore.getState().accountSetupSession?.attemptId;
+    useUiStore.getState().clearAccountSetup();
+
     const secondSetup = runAccountSetupSync({
       accountId: "acc-setup",
       queryClient,
       t,
       owner: "account-detail",
     });
+    expect(useUiStore.getState().accountSetupSession?.attemptId).not.toBe(firstAttemptId);
+
+    staleSetup.resolve(Result.fail(new Error("stale setup failed")));
+    await firstSetup;
+
+    expect(useUiStore.getState().accountSetupSession).toMatchObject({
+      accountId: "acc-setup",
+      state: "syncing",
+    });
+    expect(useUiStore.getState().toastMessage).toBeNull();
 
     currentSetup.resolve(Result.succeed(successfulSyncResult));
     await secondSetup;
-    staleSetup.resolve(Result.fail(new Error("stale setup failed")));
-    await firstSetup;
 
     expect(useUiStore.getState().selectedAccountId).toBe("acc-setup");
     expect(useUiStore.getState().accountSetupSession).toBeNull();
@@ -919,9 +967,13 @@ describe("useAccountDetailSyncControls", () => {
       account_name: firstAccount.name,
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(true);
-    expect(useUiStore.getState().syncProgress.sessionId).toBe(1);
-    expect(useUiStore.getState().syncProgress.activeAccountIds.has(firstAccount.id)).toBe(true);
+    expect(useUiStore.getState().syncProgress).toMatchObject({
+      status: "running",
+      sessionId: 1,
+    });
+    expect(useUiStore.getState().syncProgress).toEqual(
+      expect.objectContaining({ activeAccountIds: new Set([firstAccount.id]) }),
+    );
 
     useUiStore.getState().applySyncProgress({
       session_id: 2,
@@ -931,8 +983,13 @@ describe("useAccountDetailSyncControls", () => {
       completed: 0,
     });
 
-    expect(useUiStore.getState().syncProgress.sessionId).toBe(2);
-    expect(useUiStore.getState().syncProgress.activeAccountIds.has(firstAccount.id)).toBe(false);
+    expect(useUiStore.getState().syncProgress).toEqual(
+      expect.objectContaining({
+        status: "running",
+        sessionId: 2,
+        activeAccountIds: new Set(),
+      }),
+    );
 
     useUiStore.getState().applySyncProgress({
       session_id: 2,
@@ -943,7 +1000,10 @@ describe("useAccountDetailSyncControls", () => {
       success: true,
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 2,
+    });
 
     useUiStore.getState().applySyncProgress({
       session_id: 1,
@@ -964,7 +1024,10 @@ describe("useAccountDetailSyncControls", () => {
       success: true,
     });
 
-    expect(useUiStore.getState().syncProgress.active).toBe(false);
+    expect(useUiStore.getState().syncProgress).toEqual({
+      status: "settled",
+      lastSettledSessionId: 2,
+    });
 
     const syncPromise = act(async () => {
       await result.current.handleSyncNow();

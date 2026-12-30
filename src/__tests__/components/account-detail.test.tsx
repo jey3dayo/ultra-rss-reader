@@ -389,6 +389,7 @@ describe("AccountDetail", () => {
 
     useUiStore.setState({
       accountSetupSession: {
+        attemptId: 1,
         accountId: "acc-1",
         owner: "add-account",
         state: "failed",
@@ -466,7 +467,7 @@ describe("AccountDetail", () => {
 
     useUiStore.setState({
       syncProgress: {
-        active: true,
+        status: "running",
         sessionId: 1,
         kind: "manual_all",
         stage: "account_started",
@@ -770,7 +771,7 @@ describe("AccountDetail", () => {
 
     useUiStore.setState({
       syncProgress: {
-        active: true,
+        status: "running",
         sessionId: 2,
         kind: "manual_account",
         stage: "account_started",
@@ -813,6 +814,7 @@ describe("AccountDetail", () => {
 
     useUiStore.setState({
       accountSetupSession: {
+        attemptId: 1,
         accountId: "acc-1",
         owner: "add-account",
         state: "syncing",
@@ -854,6 +856,7 @@ describe("AccountDetail", () => {
 
     useUiStore.setState({
       accountSetupSession: {
+        attemptId: 1,
         accountId: "acc-1",
         owner: "add-account",
         state: "failed",
@@ -912,6 +915,7 @@ describe("AccountDetail", () => {
       });
       useUiStore.setState({
         accountSetupSession: {
+          attemptId: 1,
           accountId: account.id,
           owner: "add-account",
           state: "failed",
@@ -998,6 +1002,7 @@ describe("AccountDetail", () => {
       settingsAccountId: "acc-1",
       selectedAccountId: "acc-1",
       accountSetupSession: {
+        attemptId: 1,
         accountId: "acc-1",
         owner: "add-account",
         state: "failed",
@@ -2022,6 +2027,7 @@ describe("AccountDetail", () => {
       settingsAccountId: "acc-1",
       selectedAccountId: "acc-1",
       accountSetupSession: {
+        attemptId: 1,
         accountId: "acc-1",
         owner: "add-account",
         state: "failed",

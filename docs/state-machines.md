@@ -11,7 +11,7 @@ owner: project-maintainers
 
 # URR 暗黙のステートマシン 全数調査（2026-11-17）
 
-初回調査対象: `jey3dayo/ultra-rss-reader` @ `4bd8964`（v0.67.29）。2026-12-08 時点で Phase 0 の完了内容および現行スキーマ版数（`LATEST_VERSION = 36`）を反映済み。
+初回調査対象: `jey3dayo/ultra-rss-reader` @ `4bd8964`（v0.67.29）。2026-12-31 時点で Phase 0 の完了内容、現行スキーマ版数（`LATEST_VERSION = 36`）、および #1504 の 1・2（`SyncProgressUiState` の判別共用体化と `accountSetupSession` の attemptId ガード）を反映済み。
 方法: 読み取り専用調査として、UI 層／データ・同期層／Rust 側／フロー横断の 4 方面で grep と実コード確認を実施し、主要な死に状態・未使用機構を洗い出した。
 前提: FSM ライブラリ（xstate 等）は未導入。状態管理は zustand 7 ストア＋React Query＋ローカル `useState`／`useReducer`＋Rust 側の Atomic／DB カラムで構成される。
 
@@ -50,10 +50,10 @@ owner: project-maintainers
 
 ### 1.1 全体同期の進行状態 `SyncProgressUiState`
 
-- 場所: 型 `src/stores/ui-store.types.ts:63-73`、遷移 `src/stores/ui-store-sync-actions.ts:96-167`、イベント源 `src/api/schemas/sync-progress.ts:19-28`
-- 符号化: `active:boolean` + `stage`（started/account_started/account_finished/finished）+ `kind`（manual_all/manual_account/automatic）+ `sessionId:number|null` + `total/completed` + `activeAccountIds:Set` + `lastSettledSessionId`。idle は `getIdleSyncProgress()` の全フィールドリセットで表現。
-- 遷移: Tauri イベント `SyncProgressEvent` のみ。`session_id <= lastSettledSessionId` は破棄、新セッションは単調増加ガード。`applySyncProgress` 内のガード（古いイベント無視・counts クランプ）は比較的丁寧。
-- 弱点: `finished` を取りこぼすと `active:true` が永続する設計。復旧は下記 1.2 に依存。`active:true && stage:null` 等の組み合わせは型で排除できない。`kind` がアカウント詳細側で再解釈される（`account-detail.tsx:82`）。
+- 場所: 型 `src/stores/ui-store.types.ts`、遷移 `src/stores/ui-store-sync-actions.ts`、イベント源 `src/api/schemas/sync-progress.ts`
+- 符号化: `status` を判別子とする共用体 `idle | running { sessionId, kind, stage, total, completed, currentAccountName, activeAccountIds, lastSettledSessionId } | settled { lastSettledSessionId }`（#1504 で並列フィールドから集約）。`active:boolean` と nullable な `sessionId` / `kind` / `stage` の矛盾組み合わせは型で表現できない。
+- 遷移: Tauri イベント `SyncProgressEvent` のみ。単一の遷移関数 `resolveSyncProgressUpdate` が、`session_id <= lastSettledSessionId` の破棄、新セッションの単調増加ガード、`finished` の settle（表示中の running より古いセッションの `finished` は running を維持したまま `lastSettledSessionId` だけ前進）、counts のクランプを担う。`clearSyncProgress` は running を settled に落とし、遅延イベントを拒否し続ける。stale finished の扱いは `src/__tests__/stores/ui-store.node.test.ts` の不変条件テストで固定。
+- 弱点: `finished` を取りこぼすと `running` が永続する設計。復旧は下記 1.2 に依存。アカウント別の同期中判定は `isAccountSyncRunning` に集約済み。
 - UX: 同期中表示が固まる／別アカウントの同期でもスピナーが回る余地。
 
 ### 1.2 同期 stuck 復旧（ストア外の第二のライフサイクル）
@@ -213,7 +213,8 @@ owner: project-maintainers
 
 ### 4.2 アカウント・セットアップ・セッション × 設定ロック
 
-- 型 `src/lib/account/account-setup-session.types.ts` は判別共用体で**模範**（`verifying` 変種は `accountId` を持たない、失敗理由は `errorMessage?` の有無のみ）。遷移 `src/stores/ui-store-sync-actions.ts:52-110` では `markAccountSetupFailed/Succeeded` が `verifying` の間は無言で遷移拒否、accountId 不一致も無言で現状維持。
+- 型 `src/lib/account/account-setup-session.types.ts` は判別共用体で**模範**（`verifying` 変種は `accountId` を持たない、失敗理由は `errorMessage?` の有無のみ）。全変種が試行識別子 `attemptId` を持ち、遷移は `src/stores/ui-store-sync-actions.ts` に集約されている。
+- `startAccountSetup` は `owner` を明示必須で受け取り、開始時に新しい `attemptId` を返す。`syncing` 中の start はセッションを上書きせず `null` を返す。`markAccountSetupFailed/Succeeded` は `verifying` の間は無言で遷移拒否し、`accountId` と `attemptId` が一致しない場合も無言で現状維持するため、旧試行の遅延した `mark*` は無視される。不変条件は `src/__tests__/lib/account-setup-session.node.test.ts` で固定。
 - しかしその**効力**は `isSettingsSetupLocked(state)` が `session.state × settingsCategory × settingsAccountId × settingsAddAccount` の組み合わせを毎回再判定する暗黙の第2マシンで、ほぼ全ての設定アクションに横断的に差し込まれている。しかもロック判定が**2実装で微妙に違う**（ストア側は `settingsAccountId` 一致のみ、モーダル側 `settings-modal-account-selection.ts:166-185` は導出済みアカウント一致でもロック）。
 - UX: `failed` でもロックされ、そのアカウント表示中は `closeSettings`／`setSettingsCategory` が no-op。**同期失敗時に設定画面から出られない。** `succeeded` の間はロック対象外で、succeeded セッションが残留したまま通常遷移が再開する。
 

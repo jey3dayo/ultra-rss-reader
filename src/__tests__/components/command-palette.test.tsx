@@ -424,7 +424,7 @@ describe("CommandPalette", () => {
   it("keeps sync actions available while a sync is active", async () => {
     useUiStore.setState({
       syncProgress: {
-        active: true,
+        status: "running",
         sessionId: 1,
         kind: "manual_all",
         stage: "account_started",
@@ -494,12 +494,13 @@ describe("CommandPalette", () => {
   });
 
   it("dispatches sync from the command palette while frontend sync progress is active", () => {
-    useUiStore.setState((state) => ({
-      syncProgress: {
-        ...state.syncProgress,
-        active: true,
-      },
-    }));
+    useUiStore.getState().applySyncProgress({
+      session_id: 1,
+      kind: "manual_all",
+      stage: "started",
+      total: 0,
+      completed: 0,
+    });
     const executeAction = vi.spyOn(actions, "executeAction").mockImplementation(() => {});
     const closePalette = vi.fn();
     const { result } = renderHook(() =>

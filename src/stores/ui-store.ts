@@ -18,11 +18,13 @@ import { createUiStoreSyncActions, getIdleSyncProgress } from "@/stores/ui-store
 import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "../constants/ui-runtime";
 
 export type {
+  SyncProgressRunningState,
   SyncProgressUiState,
   UiStoreReaderState,
   UiStoreSettingsState,
   UiStoreState,
 } from "@/stores/ui-store.types";
+export { isAccountSyncRunning } from "@/stores/ui-store-sync-actions";
 
 type ToastTimerEntry = {
   timeoutId: ReturnType<typeof setTimeout> | null;

@@ -56,7 +56,7 @@ async function attempt() {
   if (
     !current ||
     pending.status === "attempting" ||
-    (pending.status === "waiting" && useUiStore.getState().syncProgress.active)
+    (pending.status === "waiting" && useUiStore.getState().syncProgress.status === "running")
   )
     return;
   stopWatching();
@@ -77,12 +77,12 @@ async function attempt() {
       pending: { status: "waiting", kind: current.kind, version: current.version, requestId: id },
     });
     unsubscribe = useUiStore.subscribe((state, previous) => {
-      if (previous.syncProgress.active && !state.syncProgress.active) void attempt();
+      if (previous.syncProgress.status === "running" && state.syncProgress.status !== "running") void attempt();
     });
     timer = setInterval(() => {
       void attempt();
     }, 5_000);
-    if (firstAttempt && !useUiStore.getState().syncProgress.active) {
+    if (firstAttempt && useUiStore.getState().syncProgress.status !== "running") {
       firstAttempt = false;
       void attempt();
     }
@@ -114,11 +114,11 @@ export function startPendingUpdate(next: Request, initiallyBusy = false) {
       pending: { status: "waiting", kind: next.kind, version: next.version, requestId: id },
     });
     unsubscribe = useUiStore.subscribe((state, previous) => {
-      if (previous.syncProgress.active && !state.syncProgress.active) void attempt();
+      if (previous.syncProgress.status === "running" && state.syncProgress.status !== "running") void attempt();
     });
     timer = setInterval(() => {
       void attempt();
     }, 5_000);
-    if (!useUiStore.getState().syncProgress.active) void attempt();
+    if (useUiStore.getState().syncProgress.status !== "running") void attempt();
   } else void attempt();
 }
