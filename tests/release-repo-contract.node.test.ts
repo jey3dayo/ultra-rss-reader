@@ -850,6 +850,15 @@ describe("release repository contract", { timeout: 30_000 }, () => {
     }
   });
 
+  it("declares the urr-mcp App Execution Alias in the MSIX manifest", () => {
+    const { msixManifest } = releaseConfigSources;
+    expect(msixManifest).toContain('<uap3:Extension Category="windows.appExecutionAlias"');
+    expect(msixManifest).toContain('EntryPoint="Windows.FullTrustApplication"');
+    expect(msixManifest).toContain('Executable="urr-mcp.exe"');
+    expect(msixManifest).toContain("<uap3:AppExecutionAlias>");
+    expect(msixManifest).toContain('<desktop:ExecutionAlias Alias="urr-mcp.exe" />');
+  });
+
   it("checks release source and version parity before artifact creation", () => {
     expect(releaseWorkflow).toContain("Validate release source");
     expect(releaseWorkflow).toContain(["ref: $", "{{ github.ref }}"].join(""));

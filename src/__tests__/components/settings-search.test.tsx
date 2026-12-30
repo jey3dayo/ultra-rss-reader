@@ -156,29 +156,53 @@ describe("Settings search from the command palette", () => {
     },
   );
 
-  it.each(["ja", "en"] as const)("lands on the Store MCP reason from search (%s)", async (language) => {
-    await i18n.changeLanguage(language);
-    vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
-    const user = userEvent.setup();
-    const tSettings = i18n.getFixedT(language, "settings");
-    render(<SearchHarness />, { wrapper: createWrapper() });
+  it.each(["ja", "en"] as const)(
+    "lands on the normal MCP heading from search on Store installations (%s)",
+    async (language) => {
+      await i18n.changeLanguage(language);
+      vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
+      const user = userEvent.setup();
+      const tSettings = i18n.getFixedT(language, "settings");
+      const account = {
+        ...createSampleAccounts()[0],
+        id: "local",
+        name: "Local fixture",
+        kind: "Local",
+        server_url: null,
+      };
+      setupTauriMocks((cmd) => {
+        if (cmd === "list_accounts") return [account];
+        if (cmd === "get_local_mcp_access") {
+          return {
+            status: "disabled",
+            read_granted: false,
+            organization_granted: false,
+            organization_status: "disabled",
+            legacy_inbox_only: false,
+            command: null,
+          };
+        }
+        return undefined;
+      });
+      const { queryClient, wrapper } = createQueryWrapper();
+      queryClient.setQueryData(queryKeys.accounts.root, [account]);
+      render(<SearchHarness />, { wrapper });
 
-    const label = tSettings("nav.mcp");
-    const placeholder = i18n.getFixedT(language, "reader")("command_palette.placeholder");
-    await user.type(screen.getByPlaceholderText(placeholder), `>${label}`);
-    await user.click(await screen.findByRole("option", { name: label }));
+      const label = tSettings("nav.mcp");
+      const placeholder = i18n.getFixedT(language, "reader")("command_palette.placeholder");
+      await user.type(screen.getByPlaceholderText(placeholder), `>${label}`);
+      await user.click(await screen.findByRole("option", { name: label }));
 
-    const settings = await screen.findByRole("dialog", { name: tSettings("preferences") });
-    const heading = within(settings).getByRole("heading", {
-      name: tSettings("local_mcp.store_unsupported_heading"),
-    });
-    await waitFor(() => expect(heading).toHaveFocus());
-    expect(heading).toHaveAttribute("data-settings-control", "mcp-account");
-    expect(within(settings).getByText(tSettings("local_mcp.store_unsupported_reason"))).toBeVisible();
-    expect(within(settings).queryByRole("combobox")).not.toBeInTheDocument();
-    expect(useUiStore.getState().settingsCategory).toBe("mcp");
-    expect(useUiStore.getState().toastMessage).toBeNull();
-  });
+      const settings = await screen.findByRole("dialog", { name: tSettings("preferences") });
+      const heading = within(settings).getByRole("heading", { name: label });
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(heading).toHaveAttribute("data-settings-control", "mcp-account");
+      expect(heading).toHaveClass("focus:ring-2", "focus:ring-focus-ring");
+      expect(await within(settings).findByText("Local fixture", { selector: "strong" })).toBeVisible();
+      expect(useUiStore.getState().settingsCategory).toBe("mcp");
+      expect(useUiStore.getState().toastMessage).toBeNull();
+    },
+  );
 
   it("focuses the sync folder heading from the sync search catalog without an unavailable warning", async () => {
     await i18n.changeLanguage("ja");

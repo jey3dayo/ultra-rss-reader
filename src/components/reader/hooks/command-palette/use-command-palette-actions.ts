@@ -17,7 +17,7 @@ import type { PlatformInfo } from "@/api/schemas";
 import { useI18nResourceNamespace } from "@/lib/i18n/use-i18n-resource-namespace";
 import { useStableOpenTranslation } from "@/lib/i18n/use-stable-open-translation";
 import { getShortcutDisplay } from "@/lib/keyboard/keyboard-shortcuts";
-import { hasFeedTagFilter } from "@/lib/reader/reader-query";
+import { hasFeedTagFilter, standaloneFeedTagId } from "@/lib/reader/reader-query";
 import { buildSettingsSearchItems } from "@/lib/settings/settings-search-catalog";
 import { useUiStore } from "@/stores/ui-store";
 import type { PaletteAction } from "../../command-palette.types";
@@ -41,7 +41,7 @@ export function useCommandPaletteActions({
   selectedAccountId,
   includeSettingsSearch = false,
 }: UseCommandPaletteActionsParams): UseCommandPaletteActionsResult {
-  const bulkDisabled = useUiStore((s) => hasFeedTagFilter(s.selection));
+  const bulkDisabled = useUiStore((s) => hasFeedTagFilter(s.selection) && !standaloneFeedTagId(s.selection));
   const t = useStableOpenTranslation("reader", open);
   const tSidebar = useStableOpenTranslation("sidebar", open);
   const tSettings = useStableOpenTranslation("settings", open);

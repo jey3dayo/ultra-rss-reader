@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { FeedDto } from "@/api/tauri-commands";
+import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "@/components/reader/context-menu-action-policy";
 import { useArticleListData } from "@/components/reader/hooks/article-list/use-article-list-data";
 import { useArticleListPresentation } from "@/components/reader/hooks/article-list/use-article-list-presentation";
@@ -9,7 +9,24 @@ import { useFeedTaggedUnreadCount } from "@/hooks/use-feed-tags";
 import { openReaderDialog } from "@/lib/reader/open-reader-dialog";
 import { standaloneFeedTagId } from "@/lib/reader/reader-query";
 import { useUiStore } from "@/stores/ui-store";
-import type { UseArticleListViewPropsResult } from "./article-list-controller.types";
+import type { UseArticleListHeaderActionsParams, UseArticleListViewPropsResult } from "./article-list-controller.types";
+
+type FeedTagUnreadState = {
+  data: number | undefined;
+  isError: boolean;
+};
+
+function resolveFeedTagRead(
+  selectedTag: FeedTagDto | undefined,
+  tagUnread: FeedTagUnreadState,
+): UseArticleListHeaderActionsParams["feedTagRead"] {
+  if (!selectedTag) return undefined;
+  if (selectedTag.feed_ids.length === 0) {
+    return { accountId: selectedTag.account_id, tagId: selectedTag.id, count: 0 };
+  }
+  if (tagUnread.isError || typeof tagUnread.data !== "number") return undefined;
+  return { accountId: selectedTag.account_id, tagId: selectedTag.id, count: tagUnread.data };
+}
 
 export function useArticleListController(): UseArticleListViewPropsResult {
   const { t } = useTranslation("reader");
@@ -121,10 +138,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
       groupBy,
       feedNameMap,
       selectedFeed,
-      feedTagRead:
-        selectedTag && tagUnread.data && !tagUnread.isError
-          ? { accountId: selectedTag.account_id, tagId: selectedTag.id, count: tagUnread.data }
-          : undefined,
+      feedTagRead: resolveFeedTagRead(selectedTag, tagUnread),
       effectiveViewMode,
       fetchNextPage: searchScopeControls.broadened ? undefined : fetchNextPage,
       hasNextPage: !searchScopeControls.broadened && hasNextPage,

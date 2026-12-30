@@ -257,7 +257,10 @@ fn read_credential_from_security_cli_command(
     ]);
     let output = run_keyring_read_command(command, timeout).map_err(|failure| {
         failure.log(credential_kind, mode, timeout);
-        failure.credential_error(credential_kind.target())
+        match credential_kind.target() {
+            Some(target) => failure.credential_error(target),
+            None => DomainError::Keychain("Failed to read credential from OS keyring".into()),
+        }
     })?;
     decode_credential_output_with_failure(output.output).map_err(|failure| {
         log_keyring_read_failure(
@@ -269,7 +272,10 @@ fn read_credential_from_security_cli_command(
             None,
             failure.exit_code(),
         );
-        failure.into_domain_error(credential_kind.target())
+        match credential_kind.target() {
+            Some(target) => failure.into_domain_error(target),
+            None => DomainError::Keychain("Failed to read credential from OS keyring".into()),
+        }
     })
 }
 

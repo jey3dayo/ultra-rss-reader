@@ -150,7 +150,13 @@ describe("published release asset names", () => {
       ],
     });
     expect(workflowSource).toMatch(/"platform":"ubuntu-24\.04"[^}]*"direct_mcp":false/u);
-    expect(readFileSync(".github/workflows/store-msix.yml", "utf8")).not.toMatch(/local-mcp-(preview|direct)/u);
+    const storeMsixWorkflow = readFileSync(".github/workflows/store-msix.yml", "utf8");
+    expect(storeMsixWorkflow).toMatch(/pnpm tauri build[^\n]*--features local-mcp-preview,local-mcp-direct/u);
+    expect(storeMsixWorkflow).toMatch(
+      /cargo build[^\n]*--features local-mcp-preview,local-mcp-direct[^\n]*--bin urr-mcp/u,
+    );
+    expect(storeMsixWorkflow).toMatch(/Copy-Item src-tauri\\target\\release\\urr-mcp\.exe dist-msix\\/u);
+    expect(storeMsixWorkflow).toMatch(/GetEntry\("urr-mcp\.exe"\)/u);
   });
 
   it.each(publishedCoreAssets)(

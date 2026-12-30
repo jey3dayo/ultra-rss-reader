@@ -90,6 +90,7 @@ import {
   openExternalUrlArgs,
   openInBrowserArgs,
   revealExportedOpmlArgs,
+  saveToRaindropArgs,
   setPreferenceArgs,
   setRaindropTokenArgs,
 } from "./integration";
@@ -200,7 +201,7 @@ export const commandArgsSchemas = {
   set_preference: setPreferenceArgs,
   copy_to_clipboard: copyToClipboardArgs,
   add_to_reading_list: addToReadingListArgs,
-  save_to_raindrop: addToReadingListArgs,
+  save_to_raindrop: saveToRaindropArgs,
   set_raindrop_token: setRaindropTokenArgs,
   configure_feed_tag_sync: configureFeedTagSyncArgs,
   get_feed_tag_sync: getFeedTagSyncArgs,

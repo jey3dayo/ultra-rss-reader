@@ -1,7 +1,13 @@
 import { Result } from "@praha/byethrow";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { MockTauriCommandCall } from "@tests/helpers/tauri-types";
+import { parse } from "valibot";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  copyToClipboardArgs,
+  SHARE_COMMAND_TEXT_MAX_BYTES,
+  SHARE_COMMAND_TEXT_MAX_CHARS,
+} from "@/api/schemas/commands";
 import * as tauriCommands from "@/api/tauri-commands";
 import {
   addArticleToReadingList,
@@ -89,6 +95,178 @@ describe("article-browser-actions", () => {
     expect(calls).toContainEqual({
       cmd: "copy_to_clipboard",
       args: { text: "[The \\&copy; example](https://example.com/?q=\\&copy;)" },
+    });
+  });
+
+  describe("formatted article link clipboard limits", () => {
+    const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    const utf8Encoder = new TextEncoder();
+
+    function countNativeApproximateGraphemes(value: string): number {
+      const isExtendLike = (codePoint: number) =>
+        (codePoint >= 0x0300 && codePoint <= 0x036f) ||
+        (codePoint >= 0x1ab0 && codePoint <= 0x1aff) ||
+        (codePoint >= 0x1dc0 && codePoint <= 0x1dff) ||
+        (codePoint >= 0x20d0 && codePoint <= 0x20ff) ||
+        (codePoint >= 0xfe00 && codePoint <= 0xfe0f) ||
+        (codePoint >= 0xfe20 && codePoint <= 0xfe2f) ||
+        (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff);
+      let count = 0;
+      let joinsNext = false;
+      for (const character of value) {
+        const codePoint = character.codePointAt(0) ?? 0;
+        if (codePoint === 0x200d) {
+          joinsNext = count > 0;
+          continue;
+        }
+        if (joinsNext || isExtendLike(codePoint)) {
+          joinsNext = false;
+          continue;
+        }
+        joinsNext = false;
+        count += 1;
+      }
+      return count;
+    }
+
+    async function copyFormattedLink(url: string, format: "title" | "markdown", title: string): Promise<string> {
+      calls = [];
+      showToast.mockReset();
+      setupTauriMocks((cmd, args) => {
+        calls.push({ cmd, args });
+        return null;
+      });
+
+      await copyArticleLink(url, { format, title, showToast, successMessage: "Link copied" });
+
+      expect(showToast).toHaveBeenCalledWith("Link copied");
+      expect(showToast).not.toHaveBeenCalledWith(expect.objectContaining({ severity: "error" }));
+      const copyCall = calls.find((call) => call.cmd === "copy_to_clipboard");
+      expect(copyCall).toBeDefined();
+      const copiedText = copyCall?.args.text;
+      expect(typeof copiedText).toBe("string");
+      const text = String(copiedText);
+      expect(parse(copyToClipboardArgs, { text }).text).toBe(text);
+      expect(Array.from(graphemeSegmenter.segment(text)).length).toBeLessThanOrEqual(SHARE_COMMAND_TEXT_MAX_CHARS);
+      expect(countNativeApproximateGraphemes(text)).toBeLessThanOrEqual(SHARE_COMMAND_TEXT_MAX_CHARS);
+      expect(utf8Encoder.encode(text).length).toBeLessThanOrEqual(SHARE_COMMAND_TEXT_MAX_BYTES);
+      return text;
+    }
+
+    it.each(["title", "markdown"] as const)(
+      "truncates a >2048 grapheme title for %s copy while keeping the URL intact",
+      async (format) => {
+        const url = "https://example.com/article?id=42";
+        const text = await copyFormattedLink(url, format, "a".repeat(2500));
+
+        if (format === "title") {
+          expect(text.endsWith(` — ${url}`)).toBe(true);
+          expect(text.slice(0, -` — ${url}`.length).endsWith("…")).toBe(true);
+        } else {
+          expect(text.endsWith(`](${url})`)).toBe(true);
+          expect(text.startsWith("[")).toBe(true);
+          expect(text.slice(1, -`](${url})`.length).endsWith("…")).toBe(true);
+        }
+      },
+    );
+
+    it("caps escaped Markdown titles without leaving an orphan backslash", async () => {
+      const url = "https://example.com/article?id=42";
+      const text = await copyFormattedLink(url, "markdown", "[*]\\&".repeat(600));
+
+      expect(text.startsWith("[")).toBe(true);
+      expect(text.endsWith(`](${url})`)).toBe(true);
+      const label = text.slice(1, -`](${url})`.length);
+      expect(label.endsWith("…")).toBe(true);
+      const body = label.slice(0, -1);
+      const trailingBackslashes = body.length - body.replace(/\\+$/u, "").length;
+      expect(trailingBackslashes % 2).toBe(0);
+    });
+
+    it.each(["title", "markdown"] as const)(
+      "keeps ZWJ emoji titles within the UTF-8 byte limit for %s copy",
+      async (format) => {
+        const url = "https://example.com/article?id=42";
+        const emoji = "👨‍👩‍👧‍👦";
+        const text = await copyFormattedLink(url, format, emoji.repeat(600));
+
+        const label = format === "title" ? text.slice(0, -` — ${url}`.length) : text.slice(1, -`](${url})`.length);
+        expect(label.endsWith("…")).toBe(true);
+        const body = label.slice(0, -1);
+        const segments = Array.from(graphemeSegmenter.segment(body));
+        expect(segments.length).toBeGreaterThan(0);
+        for (const { segment } of segments) {
+          expect(segment).toBe(emoji);
+        }
+        expect(utf8Encoder.encode(text).length).toBeLessThanOrEqual(SHARE_COMMAND_TEXT_MAX_BYTES);
+      },
+    );
+
+    it.each(["title", "markdown"] as const)(
+      "keeps regional-indicator flags within the native approximate grapheme limit for %s copy",
+      async (format) => {
+        const url = "https://example.com/article?id=42";
+        const flag = "🇯🇵";
+        const title = flag.repeat(1200);
+        const full = format === "title" ? `${title} — ${url}` : `[${title}](${url})`;
+        expect(countNativeApproximateGraphemes(full)).toBeGreaterThan(SHARE_COMMAND_TEXT_MAX_CHARS);
+        expect(Array.from(graphemeSegmenter.segment(full)).length).toBeLessThanOrEqual(SHARE_COMMAND_TEXT_MAX_CHARS);
+
+        const text = await copyFormattedLink(url, format, title);
+
+        expect(text).not.toBe(url);
+        const fixed = format === "title" ? ` — ${url}` : `[](${url})`;
+        const maxFlags = Math.floor((SHARE_COMMAND_TEXT_MAX_CHARS - countNativeApproximateGraphemes(fixed) - 1) / 2);
+        const label = format === "title" ? text.slice(0, -` — ${url}`.length) : text.slice(1, -`](${url})`.length);
+        expect(label).toBe(`${flag.repeat(maxFlags)}…`);
+      },
+    );
+
+    it.each(["title", "markdown"] as const)(
+      "keeps flag, keycap, and ZWJ emoji sequences within every clipboard limit for %s copy",
+      async (format) => {
+        const url = "https://example.com/article?id=42";
+        const title = `🇯🇵1️⃣👨‍👩‍👧‍👦`.repeat(600);
+
+        const text = await copyFormattedLink(url, format, title);
+
+        expect(text).not.toBe(url);
+        expect(countNativeApproximateGraphemes(text)).toBeLessThanOrEqual(SHARE_COMMAND_TEXT_MAX_CHARS);
+      },
+    );
+
+    it("keeps the first escaped segment when only the non-ellipsis budget fits it", async () => {
+      const url = `https://example.com/${"a".repeat(2022)}`;
+      expect(url).toHaveLength(2042);
+
+      const text = await copyFormattedLink(url, "markdown", "[abcdef");
+
+      expect(text).toBe(`[\\[](${url})`);
+    });
+
+    it.each(["title", "markdown"] as const)(
+      "falls back to the bare URL when the URL leaves no label budget for %s copy",
+      async (format) => {
+        const url = `https://example.com/${"a".repeat(2025)}`;
+        expect(url).toHaveLength(2045);
+
+        const text = await copyFormattedLink(url, format, "Article title");
+
+        expect(text).toBe(url);
+      },
+    );
+
+    it("strips control characters from copied titles", async () => {
+      const url = "https://example.com/article";
+      const text = await copyFormattedLink(url, "title", " First\u0000\nArticle\u007f ");
+
+      expect(text).toBe(`First Article — ${url}`);
+    });
+
+    it("keeps short titles and Markdown labels unchanged", async () => {
+      const url = "https://example.com/article";
+      expect(await copyFormattedLink(url, "title", " Short Title ")).toBe(`Short Title — ${url}`);
+      expect(await copyFormattedLink(url, "markdown", "A [B] \\ C")).toBe(`[A \\[B\\] \\\\ C](${url})`);
     });
   });
 

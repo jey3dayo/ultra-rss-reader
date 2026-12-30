@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
-import { SHARE_COMMAND_TEXT_MAX_CHARS } from "@/api/schemas/commands";
+import { safeParse } from "valibot";
+import { SHARE_COMMAND_TEXT_MAX_CHARS, saveToRaindropArgs } from "@/api/schemas/commands";
 import { type ArticleDto, openExternalUrl, saveToRaindrop } from "@/api/tauri-commands";
 import { normalizeArticleExternalBrowserUrl } from "@/lib/articles/article-actions";
 
@@ -76,16 +77,22 @@ export async function openArticleEmailShare(article: ArticleDto): Promise<void> 
 const pendingRaindropLinks = new Set<string>();
 
 export async function saveArticleToRaindrop(url: string) {
-  if (pendingRaindropLinks.has(url)) return;
-  pendingRaindropLinks.add(url);
+  const parsed = safeParse(saveToRaindropArgs, { url });
+  if (!parsed.success) {
+    return "failed";
+  }
+  const normalizedUrl = parsed.output.url;
+
+  if (pendingRaindropLinks.has(normalizedUrl)) return;
+  pendingRaindropLinks.add(normalizedUrl);
   try {
-    const result = await saveToRaindrop(url);
+    const result = await saveToRaindrop(normalizedUrl);
     if (Result.isFailure(result)) {
       const { kind } = Result.unwrapError(result);
       return kind === "auth" || kind === "keychain" || kind === "rate_limited" ? kind : "failed";
     }
     return Result.unwrap(result) ? "saved" : "missing";
   } finally {
-    pendingRaindropLinks.delete(url);
+    pendingRaindropLinks.delete(normalizedUrl);
   }
 }
