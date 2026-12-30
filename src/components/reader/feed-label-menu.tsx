@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { Check, ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,33 +11,34 @@ import { contextMenuStyles } from "./context-menu-styles";
 import { ContextSubmenuPositioner } from "./context-submenu-positioner";
 
 type FeedLabelMenuOption = { tag: FeedTagDto; optionLabel: string };
-type FeedLabelMenuEntry =
-  ({ kind: "tag" } & FeedLabelMenuOption) | { kind: "group"; heading: string; options: FeedLabelMenuOption[] };
+type FeedLabelMenuGroup = { heading: string; options: FeedLabelMenuOption[] };
+type FeedLabelMenuBlocks = { standalone: FeedLabelMenuOption[]; groups: FeedLabelMenuGroup[] };
 
-function buildFeedLabelMenuEntries(tags: readonly FeedTagDto[]): FeedLabelMenuEntry[] {
-  const entries: FeedLabelMenuEntry[] = [];
-  const groups = new Map<string, Extract<FeedLabelMenuEntry, { kind: "group" }>>();
+function buildFeedLabelMenuBlocks(tags: readonly FeedTagDto[]): FeedLabelMenuBlocks {
+  const standalone: FeedLabelMenuOption[] = [];
+  const groups: FeedLabelMenuGroup[] = [];
+  const groupsByHeading = new Map<string, FeedLabelMenuGroup>();
 
   for (const tag of tags) {
     const colonIndex = tag.name.indexOf(":");
     const hasHeading = colonIndex > 0 && colonIndex < tag.name.length - 1;
     if (!hasHeading) {
-      entries.push({ kind: "tag", tag, optionLabel: tag.name });
+      standalone.push({ tag, optionLabel: tag.name });
       continue;
     }
 
     const heading = tag.name.slice(0, colonIndex);
     const optionLabel = tag.name.slice(colonIndex + 1);
-    let group = groups.get(heading);
+    let group = groupsByHeading.get(heading);
     if (!group) {
-      group = { kind: "group", heading, options: [] };
-      groups.set(heading, group);
-      entries.push(group);
+      group = { heading, options: [] };
+      groupsByHeading.set(heading, group);
+      groups.push(group);
     }
     group.options.push({ tag, optionLabel });
   }
 
-  return entries;
+  return { standalone, groups };
 }
 
 export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () => void }) {
@@ -69,26 +71,29 @@ export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () 
       { showToast, getToastMessage: () => t("feed_tags.assignment_failed") },
     )();
 
-  const renderOption = ({ tag, optionLabel }: FeedLabelMenuOption) => (
+  const renderOption = ({ tag, optionLabel }: FeedLabelMenuOption, nested: boolean) => (
     <ContextMenu.CheckboxItem
       key={`tag:${tag.id}`}
-      className={`${contextMenuStyles.item} gap-2`}
+      className={cn(nested ? contextMenuStyles.indentedItem : contextMenuStyles.item, "gap-2")}
       label={optionLabel}
       aria-label={tag.name}
       checked={tag.feed_ids.includes(feed.id)}
       disabled={pending.has(tag.id)}
       onCheckedChange={(checked) => setLabel(tag.id, checked)}
     >
+      <span className="min-w-0 flex-1 truncate" dir="auto" title={tag.name}>
+        {optionLabel}
+      </span>
       <span className="flex size-4 shrink-0 items-center justify-center">
         <ContextMenu.CheckboxItemIndicator>
           <Check aria-hidden="true" className="size-4" />
         </ContextMenu.CheckboxItemIndicator>
       </span>
-      <span className="truncate" dir="auto" title={tag.name}>
-        {optionLabel}
-      </span>
     </ContextMenu.CheckboxItem>
   );
+
+  const blocks = data ? buildFeedLabelMenuBlocks(data) : undefined;
+  const showBoundarySeparator = Boolean(blocks && blocks.standalone.length > 0 && blocks.groups.length > 0);
 
   return (
     <ContextMenu.SubmenuRoot>
@@ -99,23 +104,23 @@ export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () 
       <ContextMenu.Portal>
         <ContextSubmenuPositioner>
           <ContextMenu.Popup className={contextMenuStyles.submenuPopup}>
-            {isPending || isError || !data?.length ? (
+            {isPending || isError || !blocks || (blocks.standalone.length === 0 && blocks.groups.length === 0) ? (
               <ContextMenu.Item disabled className={contextMenuStyles.item}>
                 {t(isPending ? "feed_tags.loading" : isError ? "feed_tags.unavailable" : "feed_tags.empty")}
               </ContextMenu.Item>
             ) : (
-              buildFeedLabelMenuEntries(data).map((entry) =>
-                entry.kind === "group" ? (
-                  <ContextMenu.Group key={`group:${entry.heading}`}>
-                    <ContextMenu.GroupLabel className={contextMenuStyles.groupLabel} dir="auto" title={entry.heading}>
-                      {entry.heading}
+              <>
+                {blocks.standalone.map((option) => renderOption(option, false))}
+                {showBoundarySeparator ? <ContextMenu.Separator className={contextMenuStyles.separator} /> : null}
+                {blocks.groups.map((group) => (
+                  <ContextMenu.Group key={`group:${group.heading}`}>
+                    <ContextMenu.GroupLabel className={contextMenuStyles.groupLabel} dir="auto" title={group.heading}>
+                      {group.heading}
                     </ContextMenu.GroupLabel>
-                    {entry.options.map(renderOption)}
+                    {group.options.map((option) => renderOption(option, true))}
                   </ContextMenu.Group>
-                ) : (
-                  renderOption(entry)
-                ),
-              )
+                ))}
+              </>
             )}
             <ContextMenu.Separator className={contextMenuStyles.separator} />
             <ContextMenu.Item

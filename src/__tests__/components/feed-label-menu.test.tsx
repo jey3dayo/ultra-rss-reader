@@ -88,6 +88,7 @@ describe("FeedLabelMenu", () => {
     const rows = submenu.getAllByRole("menuitemcheckbox");
     expect(rows.map((row) => row.textContent)).toEqual(["Web", ":leading", "trailing:", ":"]);
     expect(submenu.queryByRole("group")).not.toBeInTheDocument();
+    expect(submenu.getAllByRole("separator")).toHaveLength(1);
     for (const name of ["Web", ":leading", "trailing:", ":"]) {
       expect(submenu.getByRole("menuitemcheckbox", { name })).toBeInTheDocument();
     }
@@ -111,13 +112,13 @@ describe("FeedLabelMenu", () => {
     const rows = submenu.getAllByRole("menuitemcheckbox");
     expect(rows.map((row) => row.textContent)).toEqual([
       "Web",
+      "Other",
+      ":leading",
+      "trailing:",
       "Primary",
       "Secondary",
       "a:b",
-      "Other",
       "comic-walker",
-      ":leading",
-      "trailing:",
     ]);
 
     expect(submenu.getByRole("menuitemcheckbox", { name: "@Shelf:Primary" })).toBeChecked();
@@ -135,6 +136,103 @@ describe("FeedLabelMenu", () => {
     expect(submenu.getByText("@Shelf")).toHaveAttribute("dir", "auto");
     expect(submenu.queryByRole("menuitem", { name: "@Shelf" })).not.toBeInTheDocument();
     expect(submenu.getByText("site")).not.toHaveAttribute("tabindex");
+    expect(submenu.getAllByRole("separator")).toHaveLength(2);
+  });
+
+  it("orders standalone tags first and puts a single separator before categories without mutating saved order", async () => {
+    const user = userEvent.setup();
+    const savedNames = [
+      "@Shelf:Primary",
+      "@Must Read",
+      "site:comic-walker",
+      "@Matter Read",
+      "@Shelf:Secondary",
+      "@huge",
+      "site:gaugau.futaban-very-long-category-label",
+      "@Shelf:Tertiary",
+      "site:manga-feeds",
+    ];
+    const tags = [
+      tag("shelf-primary", "@Shelf:Primary"),
+      tag("must-read", "@Must Read", true),
+      tag("site-comic", "site:comic-walker"),
+      tag("matter-read", "@Matter Read"),
+      tag("shelf-secondary", "@Shelf:Secondary"),
+      tag("huge", "@huge"),
+      tag("site-gaugau", "site:gaugau.futaban-very-long-category-label"),
+      tag("shelf-tertiary", "@Shelf:Tertiary"),
+      tag("site-manga", "site:manga-feeds", true),
+    ];
+    setup(tags);
+
+    const menu = await openFeedTagsSubmenu(user);
+    const submenu = within(menu);
+
+    expect(submenu.getAllByRole("menuitemcheckbox").map((row) => row.textContent)).toEqual([
+      "@Must Read",
+      "@Matter Read",
+      "@huge",
+      "Primary",
+      "Secondary",
+      "Tertiary",
+      "comic-walker",
+      "gaugau.futaban-very-long-category-label",
+      "manga-feeds",
+    ]);
+    expect(tags.map((entry) => entry.name)).toEqual(savedNames);
+    expect(submenu.getAllByRole("group")).toHaveLength(2);
+    expect(submenu.getByRole("menuitemcheckbox", { name: "@Must Read" })).toBeChecked();
+    expect(submenu.getByRole("menuitemcheckbox", { name: "@huge" })).not.toBeChecked();
+    expect(submenu.getByRole("menuitemcheckbox", { name: "site:manga-feeds" })).toBeChecked();
+
+    const children = Array.from(menu.children);
+    const separatorIndexes = children.flatMap((child, index) =>
+      child.getAttribute("role") === "separator" ? [index] : [],
+    );
+    expect(separatorIndexes).toHaveLength(2);
+    const boundarySeparator = children[separatorIndexes[0]];
+    expect(boundarySeparator.previousElementSibling).toHaveAttribute("aria-label", "@huge");
+    expect(boundarySeparator.nextElementSibling).toHaveAttribute("role", "group");
+  });
+
+  it("aligns standalone rows and group headings while indenting only category children with a right-edge check", async () => {
+    const user = userEvent.setup();
+    setup([
+      tag("must-read", "@Must Read", true),
+      tag("shelf-primary", "@Shelf:Primary", true),
+      tag("site-comic", "site:comic-walker"),
+    ]);
+
+    const submenu = within(await openFeedTagsSubmenu(user));
+    const standalone = submenu.getByRole("menuitemcheckbox", { name: "@Must Read" });
+    const heading = submenu.getByText("@Shelf");
+    const child = submenu.getByRole("menuitemcheckbox", { name: "@Shelf:Primary" });
+
+    expect(standalone).toHaveClass("px-3");
+    expect(standalone).not.toHaveClass("pl-6");
+    expect(heading).toHaveClass("px-3");
+    expect(child).toHaveClass("pl-6");
+    expect(child).toHaveClass("pr-3");
+
+    for (const row of submenu.getAllByRole("menuitemcheckbox")) {
+      const label = row.children[0];
+      const indicator = row.children[row.children.length - 1];
+      expect(label).toHaveClass("min-w-0", "flex-1", "truncate");
+      expect(label).toHaveAttribute("title");
+      expect(indicator).toHaveClass("size-4", "shrink-0");
+      expect(indicator).not.toBe(label);
+    }
+  });
+
+  it("omits the boundary separator when only categories exist", async () => {
+    const user = userEvent.setup();
+    setup([tag("shelf-primary", "@Shelf:Primary"), tag("site-comic", "site:comic-walker")]);
+
+    const submenu = within(await openFeedTagsSubmenu(user));
+
+    expect(submenu.getAllByRole("group")).toHaveLength(2);
+    expect(submenu.getAllByRole("separator")).toHaveLength(1);
+    expect(submenu.queryByRole("menuitemcheckbox", { name: "@Shelf" })).not.toBeInTheDocument();
   });
 
   it("matches grouped tags by their visible option label in typeahead", async () => {

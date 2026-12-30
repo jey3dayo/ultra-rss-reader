@@ -26,19 +26,33 @@ const feed = {
   created_at: null,
 } satisfies FeedDto;
 
-const tags: FeedTagDto[] = [
-  { id: "web", account_id: feed.account_id, name: "Web", feed_ids: [] },
+const issueTags: FeedTagDto[] = [
+  { id: "must-read", account_id: feed.account_id, name: "@Must Read", feed_ids: [] },
+  { id: "matter-read", account_id: feed.account_id, name: "@Matter Read", feed_ids: [] },
+  { id: "huge", account_id: feed.account_id, name: "@huge", feed_ids: [feed.id] },
   { id: "shelf-primary", account_id: feed.account_id, name: "@Shelf:Primary", feed_ids: [feed.id] },
   { id: "shelf-secondary", account_id: feed.account_id, name: "@Shelf:Secondary", feed_ids: [] },
-  {
-    id: "shelf-long",
-    account_id: feed.account_id,
-    name: "@Shelf:LongUnbrokenShelfLabelForNarrowMenuLayouts",
-    feed_ids: [feed.id],
-  },
+  { id: "shelf-tertiary", account_id: feed.account_id, name: "@Shelf:Tertiary", feed_ids: [] },
   { id: "site-comic", account_id: feed.account_id, name: "site:comic-walker", feed_ids: [] },
-  { id: "trailing", account_id: feed.account_id, name: "trailing:", feed_ids: [] },
+  {
+    id: "site-gaugau",
+    account_id: feed.account_id,
+    name: "site:gaugau.futaban-very-long-category-label",
+    feed_ids: [],
+  },
+  { id: "site-manga", account_id: feed.account_id, name: "site:manga-feeds", feed_ids: [feed.id] },
 ];
+
+const standaloneTags: FeedTagDto[] = issueTags.filter((entry) => !entry.name.includes(":"));
+const groupedTags: FeedTagDto[] = issueTags.filter((entry) => entry.name.includes(":"));
+
+function mockFeedTags(tags: FeedTagDto[]) {
+  mockIPC((command) => {
+    if (command === "list_feed_tags") return tags;
+    if (command === "add_feed_tag_links" || command === "remove_feed_tag_links") return null;
+    return undefined;
+  });
+}
 
 const meta = {
   title: "Reader/Menu/FeedLabelMenu",
@@ -51,11 +65,7 @@ const meta = {
   beforeEach: async () => {
     await loadI18nResourceNamespace(i18n, "reader");
     const restore = installStoryRuntimeTauriInternals();
-    mockIPC((command) => {
-      if (command === "list_feed_tags") return tags;
-      if (command === "add_feed_tag_links" || command === "remove_feed_tag_links") return null;
-      return undefined;
-    });
+    mockFeedTags(issueTags);
     return restore;
   },
   render: (args) => (
@@ -79,17 +89,69 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const GroupedTags: Story = {
+async function openSubmenu(canvasElement: HTMLElement) {
+  const page = within(canvasElement.ownerDocument.body);
+  const trigger = await page.findByRole("menuitem", { name: i18n.t("reader:feed_tags.title") });
+  trigger.focus();
+  await userEvent.keyboard("{ArrowRight}");
+  const editItem = await page.findByRole("menuitem", { name: i18n.t("reader:feed_tags.edit_menu") });
+  const menu = editItem.closest('[role="menu"]');
+  if (!(menu instanceof HTMLElement)) throw new Error("Expected feed tags submenu");
+  return { page, menu: within(menu) };
+}
+
+export const StandaloneAndGroupedTags: Story = {
   play: async ({ canvasElement }) => {
-    const page = within(canvasElement.ownerDocument.body);
-    const trigger = await page.findByRole("menuitem", { name: i18n.t("reader:feed_tags.title") });
-    trigger.focus();
-    await userEvent.keyboard("{ArrowRight}");
-    const primary = await page.findByRole("menuitemcheckbox", { name: "@Shelf:Primary" });
+    const { page, menu } = await openSubmenu(canvasElement);
+
+    await expect(menu.getAllByRole("menuitemcheckbox").map((row) => row.textContent)).toEqual([
+      "@Must Read",
+      "@Matter Read",
+      "@huge",
+      "Primary",
+      "Secondary",
+      "Tertiary",
+      "comic-walker",
+      "gaugau.futaban-very-long-category-label",
+      "manga-feeds",
+    ]);
+    await expect(menu.getAllByRole("separator")).toHaveLength(2);
+    await expect(menu.getByRole("menuitemcheckbox", { name: "@Must Read" })).not.toBeChecked();
+    await expect(menu.getByRole("menuitemcheckbox", { name: "@huge" })).toBeChecked();
+    await expect(menu.getByRole("menuitemcheckbox", { name: "site:manga-feeds" })).toBeChecked();
+    await expect(menu.getAllByRole("group")).toHaveLength(2);
+    await expect(page.findByText("@Shelf")).resolves.toBeInTheDocument();
+  },
+};
+
+export const StandaloneTagsOnly: Story = {
+  beforeEach: () => {
+    mockFeedTags(standaloneTags);
+  },
+  play: async ({ canvasElement }) => {
+    const { menu } = await openSubmenu(canvasElement);
+
+    await expect(menu.getAllByRole("menuitemcheckbox").map((row) => row.textContent)).toEqual([
+      "@Must Read",
+      "@Matter Read",
+      "@huge",
+    ]);
+    await expect(menu.queryByRole("group")).toBeNull();
+    await expect(menu.getAllByRole("separator")).toHaveLength(1);
+  },
+};
+
+export const GroupedTagsOnly: Story = {
+  beforeEach: () => {
+    mockFeedTags(groupedTags);
+  },
+  play: async ({ canvasElement }) => {
+    const { menu } = await openSubmenu(canvasElement);
+
+    await expect(menu.getAllByRole("group")).toHaveLength(2);
+    await expect(menu.getAllByRole("separator")).toHaveLength(1);
+    const primary = menu.getByRole("menuitemcheckbox", { name: "@Shelf:Primary" });
     await expect(primary).toBeChecked();
     await expect(primary).toHaveTextContent("Primary");
-    await expect(
-      page.findByRole("menuitemcheckbox", { name: "@Shelf:LongUnbrokenShelfLabelForNarrowMenuLayouts" }),
-    ).resolves.toHaveTextContent("LongUnbrokenShelfLabelForNarrowMenuLayouts");
   },
 };
