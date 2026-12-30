@@ -100,6 +100,7 @@ export type UiState = {
   settingsCategory: SettingsCategory;
   settingsAccountId: string | null;
   settingsLabelsAccountId: string | null;
+  settingsLabelsTagId: string | null;
   settingsSyncAccountId: string | null;
   settingsAddAccount: boolean;
   settingsAddAccountInitialKind: AddAccountProviderKind | null;
@@ -179,12 +180,13 @@ export type UiActions = {
   setIsFeedsSectionOpen: (open: boolean | ((current: boolean) => boolean)) => void;
   setIsTagsSectionOpen: (open: boolean | ((current: boolean) => boolean)) => void;
   setIsFeedTagsSectionOpen: (open: boolean | ((current: boolean) => boolean)) => void;
-  openSettings: (tab?: SettingsCategory, accountId?: string) => void;
+  openSettings: (tab?: SettingsCategory, accountId?: string, labelsTagId?: string) => void;
   openSettingsSearchTarget: (target: SettingsSearchTarget) => void;
   closeSettings: () => void;
   openAddFeedDialog: () => void;
   closeAddFeedDialog: () => void;
   setSettingsCategory: (cat: SettingsCategory) => void;
+  setSettingsLabelsTagId: (tagId: string | null) => void;
   openSettingsAccount: (id: string) => void;
   openSettingsAddAccount: (initialKind?: AddAccountProviderKind, destination?: SettingsFirstRunDestination) => void;
   setSettingsAccountId: (id: string | null) => void;
@@ -280,6 +282,7 @@ export type UiStoreSettingsState = Pick<
   | "settingsCategory"
   | "settingsAccountId"
   | "settingsLabelsAccountId"
+  | "settingsLabelsTagId"
   | "settingsSyncAccountId"
   | "settingsAddAccount"
   | "settingsAddAccountInitialKind"
@@ -340,6 +343,7 @@ export type UiStoreSettingsActions = Pick<
   | "openSettingsSearchTarget"
   | "closeSettings"
   | "setSettingsCategory"
+  | "setSettingsLabelsTagId"
   | "openSettingsAccount"
   | "openSettingsAddAccount"
   | "setSettingsAccountId"

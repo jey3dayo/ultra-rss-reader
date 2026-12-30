@@ -184,6 +184,7 @@ function SidebarFeedTagRow({
 }) {
   const { t } = useTranslation("reader");
   const selectFeedTag = useUiStore((s) => s.selectFeedTag);
+  const openSettings = useUiStore((s) => s.openSettings);
   const menuOpen = useRef(false);
   const hasFeeds = tag.feed_ids.length > 0;
   const scope: FeedTaggedArticleScope = { kind: "account", accountId: tag.account_id, tagIds: [tag.id] };
@@ -238,6 +239,12 @@ function SidebarFeedTagRow({
               {t("mark_all_as_read")}
             </ContextMenu.Item>
             <ContextMenu.Separator className={contextMenuStyles.separator} />
+            <ContextMenu.Item
+              className={contextMenuStyles.item}
+              onClick={() => openSettings("labels", tag.account_id, tag.id)}
+            >
+              {t("feed_tags.manage_subscriptions_menu")}
+            </ContextMenu.Item>
             <ContextMenu.Item className={contextMenuStyles.item} onClick={() => onOpenDialog("rename")}>
               {t("feed_tags.rename_menu")}
             </ContextMenu.Item>

@@ -81,7 +81,7 @@ function canApplySettingsAccountTransition(
 
 export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsActions {
   return {
-    openSettings: (tab?: SettingsCategory, accountId?: string) =>
+    openSettings: (tab?: SettingsCategory, accountId?: string, labelsTagId?: string) =>
       set((state) =>
         tab === undefined || isSettingsSetupLocked(state)
           ? { settingsOpen: true }
@@ -89,6 +89,7 @@ export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsAc
               settingsOpen: true,
               settingsCategory: tab,
               settingsLabelsAccountId: tab === "labels" ? (accountId ?? null) : null,
+              settingsLabelsTagId: tab === "labels" ? (labelsTagId ?? null) : null,
               settingsSyncAccountId: tab === "sync" ? (accountId ?? null) : null,
               ...getSettingsAccountsViewState(null, false),
             },
@@ -101,6 +102,7 @@ export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsAc
               settingsOpen: true,
               settingsCategory: target.category,
               settingsSearchRequest: { ...target, initial: true },
+              settingsLabelsTagId: null,
               ...getSettingsAccountsViewState(null, false),
             },
       ),
@@ -112,6 +114,7 @@ export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsAc
               settingsOpen: false,
               settingsSearchRequest: null,
               settingsLabelsAccountId: null,
+              settingsLabelsTagId: null,
               settingsSyncAccountId: null,
               settingsAddAccount: false,
               settingsAddAccountInitialKind: null,
@@ -126,6 +129,7 @@ export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsAc
           : {
               settingsCategory: category,
               settingsLabelsAccountId: null,
+              settingsLabelsTagId: null,
               settingsSyncAccountId: null,
               settingsAccountId: null,
               settingsAddAccount: false,
@@ -133,6 +137,7 @@ export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsAc
               settingsFirstRunIntent: null,
             },
       ),
+    setSettingsLabelsTagId: (tagId) => set({ settingsLabelsTagId: tagId }),
     openSettingsAccount: (accountId) =>
       set((state) =>
         !canApplySettingsAccountTransition(state, accountId, false)

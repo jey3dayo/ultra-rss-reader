@@ -170,6 +170,7 @@ const initialState: UiState = {
   settingsCategory: "general",
   settingsAccountId: null,
   settingsLabelsAccountId: null,
+  settingsLabelsTagId: null,
   settingsSyncAccountId: null,
   settingsAddAccount: false,
   settingsAddAccountInitialKind: null,

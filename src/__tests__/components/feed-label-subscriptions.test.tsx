@@ -197,6 +197,31 @@ it("opens a zero-subscription tag detail and returns to the list", async () => {
   expect(await screen.findByTestId("tags-settings-row-art")).toBeVisible();
 });
 
+it("opens the requested feed tag detail directly and returns to that account's tag list", async () => {
+  const user = userEvent.setup();
+  useUiStore.getState().openSettings("labels", "account-1", "other");
+  setup();
+
+  expect(await screen.findByRole("heading", { name: "Other" })).toBeVisible();
+  expect(screen.getByText("2 subscriptions")).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  expect(await screen.findByTestId("tags-settings-row-other")).toBeVisible();
+  expect(useUiStore.getState().settingsLabelsTagId).toBeNull();
+});
+
+it("switches the detail when another feed tag is requested while one is open", async () => {
+  const user = userEvent.setup();
+  setup();
+  await openDetail(user, "Work", 1);
+  expect(screen.getByRole("heading", { name: "Work" })).toBeVisible();
+
+  act(() => useUiStore.getState().openSettings("labels", "account-1", "art"));
+
+  expect(await screen.findByRole("heading", { name: "Art" })).toBeVisible();
+  expect(screen.getByText("No subscriptions have this feed tag yet.")).toBeVisible();
+});
+
 it("constrains the detail to the settings column and pairs back with add in one toolbar row", async () => {
   const user = userEvent.setup();
   setup();
