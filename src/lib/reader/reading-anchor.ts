@@ -1,4 +1,3 @@
-import { applyReaderContentPrivacyPolicy, normalizeArticleBodyHtml } from "@/lib/content/html";
 import type { ReadingPosition } from "@/schemas/reading-position";
 
 type Anchor = ReadingPosition["anchor"];
@@ -21,13 +20,6 @@ function resolveBlock(root: Element, anchor: Anchor) {
   if (preferred && fingerprint(preferred) === anchor.fingerprint) return preferred;
   const matches = Array.from(candidates).filter((candidate) => fingerprint(candidate) === anchor.fingerprint);
   return matches.length === 1 ? matches[0] : null;
-}
-
-export function hasReadingAnchor(html: string, feedName: string, anchor: Anchor) {
-  if (typeof DOMParser === "undefined") return false;
-  const body = applyReaderContentPrivacyPolicy(normalizeArticleBodyHtml(html, feedName), true);
-  const doc = new DOMParser().parseFromString(body, "text/html");
-  return Boolean(body && resolveBlock(doc.body, anchor));
 }
 
 export function captureReadingAnchor(viewport: HTMLElement): Anchor | null {

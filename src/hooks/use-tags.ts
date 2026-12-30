@@ -139,7 +139,7 @@ function normalizeTagId(tagId: string | null): string | null {
   return trimmedTagId ? trimmedTagId : null;
 }
 
-export function tagArticlesQueryOptions(tagId: string | null, accountId?: string | null, mode: ReaderFilter = "all") {
+function tagArticlesQueryOptions(tagId: string | null, accountId?: string | null, mode: ReaderFilter = "all") {
   const normalizedTagId = normalizeTagId(tagId);
   const normalizedAccountId = normalizeQueryAccountId(accountId);
   return articleQueryOptions(

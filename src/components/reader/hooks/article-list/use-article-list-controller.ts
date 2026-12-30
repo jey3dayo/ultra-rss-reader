@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "@/components/reader/context-menu-action-policy";
@@ -76,13 +76,6 @@ export function useArticleListController(): UseArticleListViewPropsResult {
     handleCloseSearch,
     setSearchQuery,
   } = useArticleListRuntime(t);
-  useEffect(
-    () =>
-      useUiStore.subscribe((state, previous) => {
-        if (state.readingResume && state.readingResume !== previous.readingResume) handleCloseSearch();
-      }),
-    [handleCloseSearch],
-  );
   const isActivePane = focusedPane === "list";
 
   const {

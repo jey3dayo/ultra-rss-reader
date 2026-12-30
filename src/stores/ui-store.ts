@@ -190,7 +190,6 @@ const initialState: UiState = {
   toastAnnouncements: [],
   recentlyReadIds: new Set(),
   retainedArticleIds: new Set(),
-  readingResume: null,
   articleReaderScrollPositions: new Map(),
   confirmDialog: {
     open: false,
