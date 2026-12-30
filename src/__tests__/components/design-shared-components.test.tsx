@@ -256,7 +256,14 @@ describe("Design-themed shared components", () => {
     const titleGroupDragRegion = screen.getByTestId("workspace-header-title-group-drag-region");
     const topRow = screen.getByTestId("workspace-header-top-row");
 
-    expect(backButton).toHaveClass("border-0", "bg-transparent", "hover:bg-transparent");
+    expect(backButton).toHaveClass(
+      "bg-transparent",
+      "text-(length:--font-size-sm)",
+      "hover:bg-[var(--workspace-header-action-surface)]",
+      "focus-visible:ring-2",
+      "focus-visible:ring-focus-ring",
+    );
+    expect(backButton).not.toHaveClass("hover:bg-transparent");
     expect(screen.getByTestId("workspace-header-drag-region")).toHaveAttribute("data-tauri-drag-region");
     expect(screen.getByTestId("workspace-header-drag-region")).toHaveStyle({
       width: "72px",

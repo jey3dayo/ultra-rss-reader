@@ -74,6 +74,13 @@ export const TagsUnavailable: Story = {
   },
 };
 
+export const ReorderFailure: Story = {
+  args: {
+    reorderFailure: { message: "Tag list is out of date. Try again.", orderedIds: ["tag-2", "tag-1"] },
+    onRetryReorder: fn(),
+  },
+};
+
 export const WithCreateForm: Story = {
   render: function TagsWithCreateFormPreview(args) {
     const { t } = useTranslation("settings");

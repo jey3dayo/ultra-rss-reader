@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
@@ -239,12 +239,39 @@ it("reports a clipboard rejection and allows retrying the same client configurat
   expect(await screen.findByText("Copy failed. Copy the settings below manually.")).toBeVisible();
   expect(screen.queryByText("Copied")).not.toBeInTheDocument();
   expect(screen.getByText(/"mcpServers"/)).toBeVisible();
+  expect(screen.getByText(/"mcpServers"/)).toHaveClass("overflow-x-auto", "border", "whitespace-pre");
+  expect(button).toHaveAttribute("data-copy-state", "failed");
 
   await user.click(button);
   expect(await screen.findByText("Copied")).toBeVisible();
+  expect(button).toHaveAttribute("data-copy-state", "copied");
+  expect(button.querySelector(".lucide-check")).not.toBeNull();
   const attempts = calls.filter(({ cmd }) => cmd === "copy_to_clipboard");
   expect(attempts).toHaveLength(2);
   expect(attempts[1]).toEqual(attempts[0]);
+});
+
+it("clears the transient copied check and status after a short delay", async () => {
+  const { calls } = setup({ initialReadGranted: true });
+  const button = await screen.findByRole("button", { name: "Copy connection settings" });
+  vi.useFakeTimers();
+  try {
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(screen.getByText("Copied")).toBeVisible();
+    expect(button).toHaveAttribute("data-copy-state", "copied");
+    expect(button.querySelector(".lucide-check")).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(screen.queryByText("Copied")).not.toBeInTheDocument();
+    expect(button).toHaveAttribute("data-copy-state", "idle");
+    expect(button.querySelector(".lucide-copy")).not.toBeNull();
+    expect(calls.some(({ cmd }) => cmd === "copy_to_clipboard")).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("renders the normal account picker, switches, and copy controls on Store installations", async () => {

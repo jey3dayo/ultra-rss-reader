@@ -232,7 +232,7 @@ describe("IconToolbarControl", () => {
       "rounded-lg",
       "text-inherit",
       "disabled:opacity-50",
-      "disabled:text-foreground-soft",
+      "disabled:text-foreground-muted",
     );
     expect(button).not.toHaveClass("md:size-8");
 

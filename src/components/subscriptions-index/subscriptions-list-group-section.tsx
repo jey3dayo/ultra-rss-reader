@@ -35,7 +35,7 @@ function SubscriptionGroupDisclosureButton({
       aria-controls={controlsId}
       onClick={() => onToggleGroup(group.key)}
       className={cn(
-        "motion-disclosure-trigger flex min-h-9 w-full items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-left text-foreground-soft transition-colors duration-150 hover:bg-[color:var(--subscriptions-list-row-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none",
+        "motion-disclosure-trigger flex min-h-9 w-full items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-left text-foreground-soft transition-colors duration-150 hover:bg-subscriptions-list-row-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none",
       )}
     >
       <ChevronDown

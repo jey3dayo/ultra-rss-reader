@@ -58,6 +58,8 @@ describe("SettingsNavView", () => {
     const appearanceButton = screen.getByRole("button", { name: "Custom category" });
 
     expect(generalButton).toHaveClass("bg-surface-selected");
+    expect(generalButton).toHaveClass("before:bg-primary/85");
+    expect(generalButton).not.toHaveClass("before:bg-border-strong");
     expect(generalButton).toHaveClass("rounded-md");
     expect(generalButton).toHaveClass("shrink-0");
     expect(generalButton).toHaveClass("text-(length:--font-size-sm)");
@@ -68,12 +70,14 @@ describe("SettingsNavView", () => {
     expect(appearanceButton).toHaveClass("rounded-md");
     expect(appearanceButton).toHaveClass("shrink-0");
     expect(screen.getByText("A").parentElement).toHaveClass("size-5");
-    expect(screen.getByText("A").parentElement).toHaveClass("text-sidebar-foreground/44");
+    expect(screen.getByText("A").parentElement).toHaveClass("text-sidebar-foreground/64");
+    expect(screen.getByText("A").parentElement).not.toHaveClass("group-hover:text-sidebar-foreground/64");
     expect(appearanceButton).not.toHaveAttribute("aria-current");
     expect(appearanceButton).not.toHaveAttribute("aria-pressed");
     expect(appearanceButton).toHaveClass("w-auto");
     expect(screen.getByRole("navigation")).toHaveClass("flex");
     expect(screen.getByRole("navigation")).toHaveClass("flex-wrap");
+    expect(screen.getByRole("navigation")).toHaveClass("gap-0.5");
     expect(screen.getByRole("navigation")).toHaveClass("overflow-visible");
 
     fireEvent.click(appearanceButton);

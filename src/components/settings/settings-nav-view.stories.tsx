@@ -68,3 +68,13 @@ export const AppearanceActive: Story = {
     ],
   },
 };
+
+export const MobileWrap: Story = {
+  decorators: [
+    (Story) => (
+      <div className="w-[200px] bg-sidebar text-sidebar-foreground">
+        <Story />
+      </div>
+    ),
+  ],
+};

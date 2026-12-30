@@ -5,7 +5,7 @@ import type { SubscriptionsKeptReset } from "./subscriptions-kept-banner";
 import { SUBSCRIPTIONS_LIST_LEFT_COLUMN } from "./subscriptions-list-layout";
 
 const bulkToggleLabelVariants = cva(
-  "col-start-1 row-start-1 transition-[opacity,visibility] duration-(--motion-duration-content-swap) ease-standard",
+  "col-start-1 row-start-1 transition-[opacity,visibility] duration-(--motion-duration-content-swap) ease-standard motion-reduce:transition-none",
   {
     variants: {
       active: {
@@ -65,9 +65,15 @@ export function SubscriptionsListTopBar({
     <div className={SUBSCRIPTIONS_LIST_LEFT_COLUMN.selectAllRow}>
       {bulkSelection ? <BulkSelectionToggle bulkSelection={bulkSelection} disabled={bulkToggleDisabled} /> : null}
       {keptReset ? (
-        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-[0.72rem]">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-(length:--font-size-2xs)">
           <p className="min-w-0 text-foreground-soft">{keptReset.scopeLabel}</p>
-          <Button type="button" variant="ghost" size="multiline" className="text-[0.8rem]" onClick={keptReset.onReset}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="multiline"
+            className="text-(length:--font-size-sm)"
+            onClick={keptReset.onReset}
+          >
             {keptReset.label}
           </Button>
         </div>

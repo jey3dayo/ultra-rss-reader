@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FormEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { DecisionButton } from "@/design-system";
+import { DecisionButton, denseDecisionButtonClassName } from "@/design-system";
 
 describe("DecisionButton", () => {
   it("maps keep and delete intents to distinct styles", () => {
@@ -44,6 +44,18 @@ describe("DecisionButton", () => {
 
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("keeps the dense decision width on the shared spacing scale", () => {
+    render(
+      <DecisionButton intent="neutral" className={denseDecisionButtonClassName}>
+        Decide
+      </DecisionButton>,
+    );
+
+    const button = screen.getByRole("button", { name: "Decide" });
+    expect(button).toHaveClass("min-w-30", "sm:min-w-34");
+    expect(button.className).not.toContain("min-w-[");
   });
 
   it("defaults to a non-submit button inside forms", async () => {

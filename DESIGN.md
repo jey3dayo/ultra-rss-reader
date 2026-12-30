@@ -138,7 +138,7 @@ Editorial / landing page display hierarchy (for `site/` and marketing-style surf
 | Sub-heading     | System UI Sans | 26px (1.63rem)   | 500    | 1.25 (tight) | -0.325px       | Card headings, sub-sections          |
 | Title Small     | System UI Sans | 22px (1.38rem)   | 500    | 1.30 (tight) | -0.11px        | Smaller titles, list headings        |
 
-The reader's article body is the exception to Body Reading: `article-content-view.tsx` sets it to 1.02rem (16.32px), weight 400, line height 2rem, and it scales with the `font_size` preference. Raising it to Body Reading would enlarge every article by about 18% at the default size, so change it only after comparing real articles on screen.
+The reader's article body is the exception to Body Reading: `article-content-view.tsx` sets it to 1.02rem (16.32px), weight 400, line height 2rem, and it scales with the `font_size` preference. Raising it to Body Reading would enlarge every article by about 18% at the default size, so change it only after comparing real articles on screen. The values live in the reader typography tokens `--reader-article-body-size`, `--reader-article-line-height`, `--reader-article-measure` (72ch), and `--reader-article-media-measure` (56rem) in `src/styles/global.css`.
 
 Implementation tokens: System Caption (13px) is `--font-size-sm`, System Compact (12px) is `--font-size-xs`, and System Micro (11px) is `--font-size-2xs`, all defined in `src/styles/global.css`.
 Use them as `text-(length:--font-size-sm)` / `text-(length:--font-size-xs)` / `text-(length:--font-size-2xs)`; a `text-` prefixed custom name is treated as a color by `cn`.

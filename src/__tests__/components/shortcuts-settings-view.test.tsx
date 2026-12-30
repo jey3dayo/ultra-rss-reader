@@ -137,7 +137,11 @@ describe("ShortcutsSettingsView", () => {
       />,
     );
 
-    expect(screen.queryByRole("button", { name: "Reset Next article shortcut" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Reset Next article shortcut" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reset Next article shortcut" })).toHaveAttribute(
+      "data-shortcut-reset-slot",
+      "true",
+    );
     const rowReset = screen.getByRole("button", {
       name: "Reset Previous article shortcut",
     });
@@ -258,8 +262,12 @@ describe("ShortcutsSettingsView", () => {
     expect(recordingButton).not.toHaveClass("w-full");
     expect(recordingButton).toHaveClass("min-h-8");
     expect(recordingButton).toHaveClass("bg-ring/14");
+    expect(recordingButton).toHaveAttribute("data-recording", "true");
+    expect(recordingButton).toHaveClass("border-focus-ring");
     expect(screen.getByRole("button", { name: "Reset all to defaults" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Reset Next article shortcut" })).toBeDisabled();
+    const recordingResetButton = screen.getByRole("button", { name: "Reset Next article shortcut" });
+    expect(recordingResetButton).toBeDisabled();
+    expect(recordingResetButton).toHaveAttribute("data-shortcut-reset-slot", "true");
 
     await waitFor(() => {
       expect(recordingButton).toHaveFocus();

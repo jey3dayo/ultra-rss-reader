@@ -59,6 +59,7 @@
   --color-overlay-action-surface-subtle: var(--overlay-action-surface-subtle);
   --color-overlay-action-surface-chrome-hover: var(--overlay-action-surface-chrome-hover);
   --color-overlay-action-surface-chrome-active: var(--overlay-action-surface-chrome-active);
+  --color-subscriptions-list-row-hover: var(--subscriptions-list-row-hover);
   --color-state-warning-surface: var(--state-warning-surface);
   --color-state-warning-surface-hover: var(--state-warning-surface-hover);
   --color-state-warning-border: var(--state-warning-border);
@@ -555,6 +556,11 @@
   --font-size-xl: 20px;
   --font-size-title: 26px;
   --font-size-body: 17px;
+  /* DESIGN.md Typography: article body is the documented exception to Body Reading. */
+  --reader-article-body-size: 1.02rem;
+  --reader-article-line-height: 2rem;
+  --reader-article-measure: 72ch;
+  --reader-article-media-measure: min(100%, 56rem);
   --icon-size-sm: 16px;
   --icon-size-md: 20px;
   --icon-size-lg: 24px;

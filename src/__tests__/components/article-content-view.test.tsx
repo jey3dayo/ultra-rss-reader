@@ -140,9 +140,12 @@ describe("ArticleContentView", () => {
     expect(screen.getByRole("link", { name: "link" })).toHaveAttribute("rel", "noopener noreferrer");
     const prose = container.querySelector(".prose");
     expect(prose).not.toBeNull();
-    expect(prose).toHaveClass("text-[1.02rem]");
-    expect(prose).toHaveClass("leading-8");
+    expect(prose).toHaveClass("text-(length:--reader-article-body-size)");
+    expect(prose).toHaveClass("leading-[var(--reader-article-line-height)]");
     expect(prose).toHaveClass("text-foreground");
+    expect(prose).not.toHaveClass("prose-stone");
+    expect(prose?.className).toContain("max-w-[var(--reader-article-measure)]");
+    expect(prose?.className).toContain("max-w-[var(--reader-article-media-measure)]");
   });
 
   it("omits the thumbnail wrapper when no image is provided", () => {

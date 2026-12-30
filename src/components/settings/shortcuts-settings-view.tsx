@@ -60,28 +60,30 @@ type ShortcutKeyButtonProps = ComponentPropsWithoutRef<"button"> & {
 
 function ShortcutResetButton({
   item,
-  disabled = item.resetDisabled,
-  forceVisible = false,
+  disabled = false,
+  hidden = false,
   describedBy,
 }: {
   item: ShortcutsSettingsItem;
   disabled?: boolean;
-  forceVisible?: boolean;
+  hidden?: boolean;
   describedBy?: string;
 }) {
-  if (!forceVisible && item.resetDisabled !== false) {
-    return null;
-  }
+  const unavailable = disabled || item.resetDisabled !== false || !item.onReset;
+  const hiddenFromAssistiveTech = hidden || !item.resetAriaLabel;
 
   return (
     <SettingsActionButton
       type="button"
       size="icon"
       tone="subtle"
-      disabled={disabled}
+      disabled={unavailable}
       onClick={item.onReset}
       aria-label={item.resetAriaLabel}
+      aria-hidden={hiddenFromAssistiveTech || undefined}
+      tabIndex={hiddenFromAssistiveTech ? -1 : undefined}
       aria-describedby={describedBy}
+      data-shortcut-reset-slot="true"
     >
       <RotateCcw className="size-3.5" aria-hidden="true" />
     </SettingsActionButton>
@@ -98,10 +100,10 @@ const shortcutKeyButtonVariants = cva(
     variants: {
       state: {
         default: [
-          "cursor-pointer bg-surface-1 text-foreground-soft hover:border-border-strong hover:bg-surface-2 hover:text-foreground",
+          "cursor-pointer bg-surface-1 text-foreground-soft hover:border-border-strong hover:bg-surface-2 hover:text-foreground active:border-border-strong active:bg-surface-3 active:text-foreground",
           SETTINGS_CONTROL_SURFACE_CLASS,
         ],
-        recording: "border-ring bg-ring/14 text-foreground",
+        recording: "border-focus-ring bg-ring/14 text-foreground shadow-[inset_0_0_0_1px_var(--focus-ring)]",
         conflict: "border-state-danger-border bg-state-danger-surface text-state-danger-foreground",
       },
     },
@@ -121,6 +123,7 @@ export function ShortcutKeyButton({
     <button
       ref={ref}
       type={type}
+      data-recording={recording ? "true" : undefined}
       className={cn(
         shortcutKeyButtonVariants({ state: recording ? "recording" : conflict ? "conflict" : "default" }),
         className,
@@ -230,7 +233,7 @@ export function ShortcutsSettingsView({
         <ShortcutSettingRow key={item.id} item={item}>
           {item.isLocked ? (
             <div className="flex items-center justify-end gap-1">
-              <ShortcutResetButton item={item} disabled={true} forceVisible={showLockedReset} />
+              <ShortcutResetButton item={item} disabled={true} hidden={!showLockedReset} />
               <Kbd
                 data-testid={`shortcut-badge-${item.id}`}
                 className={cn(

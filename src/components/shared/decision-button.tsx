@@ -13,7 +13,7 @@ const decisionIntentClassName: Record<DecisionButtonProps["intent"], string> = {
   delete: stateSurfaceButtonVariants({ tone: "danger" }),
 };
 
-export const denseDecisionButtonClassName = "min-w-[7.5rem] sm:min-w-[8.5rem]";
+export const denseDecisionButtonClassName = "min-w-30 sm:min-w-34";
 
 export function DecisionButton({
   intent,

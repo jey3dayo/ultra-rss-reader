@@ -111,6 +111,14 @@ export const Default: Story = {
 };
 
 export const DisabledHistory: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Back and forward actions are disabled and read one tonal step quieter than the resting chrome; enabled chrome actions keep the shared press scale.",
+      },
+    },
+  },
   args: {
     controller: createController({
       browserState: {
