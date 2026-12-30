@@ -41,6 +41,7 @@ export function ArticleContextMenu({
   const [feedEditTarget, setFeedEditTarget] = useState<FeedDto | null>(null);
   const [tagCreateTarget, setTagCreateTarget] = useState<ArticleDto | null>(null);
   const showToast = useUiStore((s) => s.showToast);
+  const selectFeedFromCurrentContext = useUiStore((s) => s.selectFeedFromCurrentContext);
   const commands = useArticleCommands(targetArticle);
 
   return (
@@ -99,6 +100,16 @@ export function ArticleContextMenu({
               onManage={() => openReaderDialog(() => setFeedEditTarget(targetSourceFeed))}
             />
           ) : undefined
+        }
+        openSourceFeedLabel={targetSourceFeed ? t("open_source_feed_articles") : undefined}
+        onOpenSourceFeed={
+          targetSourceFeed
+            ? createMenuActionHandler(
+                CONTEXT_MENU_ACTION_IDS.articleOpenSourceFeed,
+                () => selectFeedFromCurrentContext(targetSourceFeed.id),
+                { showToast },
+              )
+            : undefined
         }
         editSourceFeedLabel={targetSourceFeed ? t("edit_source_feed_ellipsis") : undefined}
         onEditSourceFeed={

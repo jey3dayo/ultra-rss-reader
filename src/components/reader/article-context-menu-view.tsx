@@ -11,6 +11,7 @@ type ArticleContextMenuViewProps = {
   openInBrowserLabel?: string;
   copyArticleLinkLabel?: string;
   openFeedSiteLabel?: string;
+  openSourceFeedLabel?: string;
   editSourceFeedLabel?: string;
   tagsMenu?: ReactNode;
   feedTagsMenu?: ReactNode;
@@ -19,6 +20,7 @@ type ArticleContextMenuViewProps = {
   onOpenInBrowser?: () => void;
   onCopyArticleLink?: () => void;
   onOpenFeedSite?: () => void;
+  onOpenSourceFeed?: () => void;
   onEditSourceFeed?: () => void;
 };
 
@@ -29,6 +31,7 @@ export function ArticleContextMenuView({
   openInBrowserLabel,
   copyArticleLinkLabel,
   openFeedSiteLabel,
+  openSourceFeedLabel,
   editSourceFeedLabel,
   tagsMenu,
   feedTagsMenu,
@@ -37,6 +40,7 @@ export function ArticleContextMenuView({
   onOpenInBrowser,
   onCopyArticleLink,
   onOpenFeedSite,
+  onOpenSourceFeed,
   onEditSourceFeed,
 }: ArticleContextMenuViewProps) {
   const hasSecondaryActions =
@@ -96,16 +100,27 @@ export function ArticleContextMenuView({
               )}
             </>
           )}
-          {onEditSourceFeed && editSourceFeedLabel && (
+          {(onOpenSourceFeed || onEditSourceFeed) && (
             <>
               <ContextMenu.Separator className={contextMenuStyles.separator} />
-              <ContextMenu.Item
-                data-action-id={CONTEXT_MENU_ACTION_IDS.articleSourceFeedEdit}
-                className={contextMenuStyles.item}
-                onClick={onEditSourceFeed}
-              >
-                {editSourceFeedLabel}
-              </ContextMenu.Item>
+              {onOpenSourceFeed && openSourceFeedLabel && (
+                <ContextMenu.Item
+                  data-action-id={CONTEXT_MENU_ACTION_IDS.articleOpenSourceFeed}
+                  className={contextMenuStyles.item}
+                  onClick={onOpenSourceFeed}
+                >
+                  {openSourceFeedLabel}
+                </ContextMenu.Item>
+              )}
+              {onEditSourceFeed && editSourceFeedLabel && (
+                <ContextMenu.Item
+                  data-action-id={CONTEXT_MENU_ACTION_IDS.articleSourceFeedEdit}
+                  className={contextMenuStyles.item}
+                  onClick={onEditSourceFeed}
+                >
+                  {editSourceFeedLabel}
+                </ContextMenu.Item>
+              )}
             </>
           )}
         </ContextMenu.Popup>

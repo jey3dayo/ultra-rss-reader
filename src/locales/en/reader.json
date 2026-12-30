@@ -220,6 +220,7 @@
   "open_in_browser": "Open Web Preview",
   "open_article_in_browser": "Open in external browser",
   "open_feed_site": "Open feed site",
+  "open_source_feed_articles": "Open source feed articles",
   "add_feed": "Add feed",
   "add_feed_description": "Enter a feed URL or site URL to discover feeds automatically.",
   "add_feed_account": "Add to: {{accountName}}",
