@@ -145,6 +145,7 @@ type SettingsContentProps = {
   focusCredentialStorage: boolean;
   onCredentialStorageFocused: () => void;
   onOpenSyncSettings: (accountId?: string) => void;
+  guardLeave: (leave: () => void) => void;
 };
 
 function SettingsContent({
@@ -157,6 +158,7 @@ function SettingsContent({
   focusCredentialStorage,
   onCredentialStorageFocused,
   onOpenSyncSettings,
+  guardLeave,
 }: SettingsContentProps) {
   if (selectedAccount) {
     return (
@@ -171,7 +173,7 @@ function SettingsContent({
   }
   if (settingsCategory === "accounts") {
     if (settingsAddAccount) {
-      return <AddAccountForm initialKind={settingsAddAccountInitialKind ?? undefined} />;
+      return <AddAccountForm initialKind={settingsAddAccountInitialKind ?? undefined} guardLeave={guardLeave} />;
     }
     return null;
   }
@@ -458,6 +460,7 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
           });
         }}
         onOpenSyncSettings={(accountId) => openGuardedSettings("sync", accountId)}
+        guardLeave={guardLeave}
       />
     ),
     footer,

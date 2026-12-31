@@ -693,6 +693,200 @@ describe("SettingsModal", () => {
     });
   });
 
+  describe("with the add-account config form", () => {
+    function openAddAccountConfig(initialKind: "FreshRss" | "Local", destination?: "url" | "opml") {
+      useUiStore.setState(useUiStore.getInitialState());
+      useUiStore.getState().openSettingsAddAccount(initialKind, destination);
+    }
+
+    async function typeFreshRssFields(user: ReturnType<typeof userEvent.setup>) {
+      await user.type(await screen.findByLabelText("Name"), "Work RSS");
+      await user.type(screen.getByLabelText("Server URL"), "https://freshrss.example.com");
+    }
+
+    it("asks before discarding typed values when going back to service selection", async () => {
+      const user = userEvent.setup();
+      openAddAccountConfig("FreshRss");
+
+      render(<SettingsModal />, { wrapper: createWrapper() });
+      await typeFreshRssFields(user);
+
+      const backButton = screen.getByRole("button", { name: "Back to service selection" });
+      await user.click(backButton);
+      const confirmDialog = await screen.findByRole("dialog", { name: "Save your changes?" });
+
+      expect(within(confirmDialog).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+      expect(within(confirmDialog).getByRole("button", { name: "Discard" })).toBeInTheDocument();
+      expect(within(confirmDialog).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+
+      await user.click(within(confirmDialog).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog", { name: "Save your changes?" })).not.toBeInTheDocument();
+      });
+      expect(screen.getByLabelText("Name")).toHaveValue("Work RSS");
+      expect(screen.getByLabelText("Server URL")).toHaveValue("https://freshrss.example.com");
+      expect(screen.queryByText("Local Feeds")).not.toBeInTheDocument();
+      expect(backButton).toHaveFocus();
+    });
+
+    it("treats Escape in the leave dialog like cancel and keeps typed values", async () => {
+      const user = userEvent.setup();
+      openAddAccountConfig("FreshRss");
+
+      render(<SettingsModal />, { wrapper: createWrapper() });
+      await typeFreshRssFields(user);
+
+      await user.click(screen.getByRole("button", { name: "Back to service selection" }));
+      await screen.findByRole("dialog", { name: "Save your changes?" });
+      await user.keyboard("{Escape}");
+
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog", { name: "Save your changes?" })).not.toBeInTheDocument();
+      });
+      expect(screen.getByLabelText("Name")).toHaveValue("Work RSS");
+      expect(screen.getByLabelText("Server URL")).toHaveValue("https://freshrss.example.com");
+    });
+
+    it("returns to service selection after discarding typed values", async () => {
+      const user = userEvent.setup();
+      openAddAccountConfig("FreshRss");
+
+      render(<SettingsModal />, { wrapper: createWrapper() });
+      await typeFreshRssFields(user);
+
+      await user.click(screen.getByRole("button", { name: "Back to service selection" }));
+      const confirmDialog = await screen.findByRole("dialog", { name: "Save your changes?" });
+      await user.click(within(confirmDialog).getByRole("button", { name: "Discard" }));
+
+      await waitFor(() => {
+        expect(screen.getByText("Local Feeds")).toBeInTheDocument();
+      });
+      expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+    });
+
+    it("asks before discarding typed values when cancelling the form", async () => {
+      const user = userEvent.setup();
+      openAddAccountConfig("FreshRss");
+
+      render(<SettingsModal />, { wrapper: createWrapper() });
+      await typeFreshRssFields(user);
+
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      const confirmDialog = await screen.findByRole("dialog", { name: "Save your changes?" });
+      expect(within(confirmDialog).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+
+      await user.click(within(confirmDialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog", { name: "Save your changes?" })).not.toBeInTheDocument();
+      });
+      expect(useUiStore.getState().settingsAddAccount).toBe(true);
+      expect(screen.getByLabelText("Name")).toHaveValue("Work RSS");
+
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      const secondDialog = await screen.findByRole("dialog", { name: "Save your changes?" });
+      await user.click(within(secondDialog).getByRole("button", { name: "Discard" }));
+
+      await waitFor(() => {
+        expect(useUiStore.getState().settingsAddAccount).toBe(false);
+      });
+    });
+
+    it("leaves immediately without a dialog when no add-account values are typed", async () => {
+      const user = userEvent.setup();
+      openAddAccountConfig("FreshRss");
+
+      render(<SettingsModal />, { wrapper: createWrapper() });
+
+      await user.click(await screen.findByRole("button", { name: "Back to service selection" }));
+      expect(screen.queryByRole("dialog", { name: "Save your changes?" })).not.toBeInTheDocument();
+      expect(screen.getByText("Local Feeds")).toBeInTheDocument();
+
+      const picker = screen.getByTestId("service-picker-surface");
+      await user.click(within(picker).getByRole("button", { name: /FreshRSS/ }));
+      await user.click(await screen.findByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog", { name: "Save your changes?" })).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(useUiStore.getState().settingsAddAccount).toBe(false);
+      });
+    });
+
+    it("keeps the Local first-run choice when cancelling the leave dialog and clears it after discard", async () => {
+      const user = userEvent.setup();
+      openAddAccountConfig("Local", "opml");
+
+      render(<SettingsModal />, { wrapper: createWrapper() });
+      await user.type(await screen.findByLabelText("Name"), "First Local");
+
+      await user.click(screen.getByRole("button", { name: "Back to service selection" }));
+      const confirmDialog = await screen.findByRole("dialog", { name: "Save your changes?" });
+      await user.click(within(confirmDialog).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog", { name: "Save your changes?" })).not.toBeInTheDocument();
+      });
+      expect(useUiStore.getState().settingsFirstRunIntent).toEqual({ phase: "create", destination: "opml" });
+      expect(screen.getByLabelText("Name")).toHaveValue("First Local");
+
+      await user.click(screen.getByRole("button", { name: "Back to service selection" }));
+      const secondDialog = await screen.findByRole("dialog", { name: "Save your changes?" });
+      await user.click(within(secondDialog).getByRole("button", { name: "Discard" }));
+
+      await waitFor(() => {
+        expect(screen.getByText("Local Feeds")).toBeInTheDocument();
+      });
+      expect(useUiStore.getState().settingsFirstRunIntent).toBeNull();
+    });
+
+    it("keeps back and cancel disabled while the account is being added", async () => {
+      const user = userEvent.setup();
+      let resolveAddAccount: ((value: unknown) => void) | undefined;
+      setupTauriMocks((cmd) => {
+        if (cmd === "add_account") {
+          return new Promise((resolve) => {
+            resolveAddAccount = resolve;
+          });
+        }
+        return undefined;
+      });
+      openAddAccountConfig("FreshRss");
+
+      render(<SettingsModal />, { wrapper: createWrapper() });
+      await typeFreshRssFields(user);
+      await user.type(screen.getByLabelText("Username"), "alice");
+      await user.type(screen.getByLabelText("API password"), "secret");
+      await user.click(screen.getByRole("button", { name: "Add" }));
+
+      await waitFor(() => {
+        expect(useUiStore.getState().accountSetupSession).toMatchObject({
+          owner: "add-account",
+          state: "verifying",
+        });
+      });
+      const backButton = screen.getByRole("button", { name: "Back to service selection" });
+      expect(backButton).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+
+      await user.click(backButton);
+      expect(screen.queryByRole("dialog", { name: "Save your changes?" })).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Server URL")).toHaveValue("https://freshrss.example.com");
+
+      resolveAddAccount?.({
+        ...sampleAccounts[1],
+        id: "acc-new",
+        kind: "FreshRss",
+        name: "FreshRSS",
+        username: "alice",
+        server_url: "https://freshrss.example.com",
+        sync_interval_secs: 3600,
+        sync_on_startup: true,
+        sync_on_wake: false,
+        sync_enabled: true,
+        keep_read_items_days: 30,
+      });
+    });
+  });
+
   it("does not open the leave dialog when re-selecting the active add-account item", async () => {
     const user = userEvent.setup();
 

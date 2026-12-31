@@ -12,9 +12,10 @@ type Step = { type: "pick" } | { type: "config"; kind: AddAccountProviderKind };
 export type AddAccountFormProps = {
   initialKind?: AddAccountProviderKind;
   debugState?: AccountConfigFormProps["debugState"];
+  guardLeave?: AccountConfigFormProps["guardLeave"];
 };
 
-export function AddAccountForm({ initialKind, debugState }: AddAccountFormProps = {}) {
+export function AddAccountForm({ initialKind, debugState, guardLeave }: AddAccountFormProps = {}) {
   const { t } = useTranslation("settings");
   const [step, setStep] = useState<Step>(() =>
     initialKind ? { type: "config", kind: initialKind } : { type: "pick" },
@@ -37,7 +38,7 @@ export function AddAccountForm({ initialKind, debugState }: AddAccountFormProps 
         {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
         className={`min-h-0 flex-1 overflow-y-auto ${MOTION_CONTENT_SWAP_CLASS_NAME}`}
       >
-        <AccountConfigForm kind={step.kind} onBack={handleBack} debugState={debugState} />
+        <AccountConfigForm kind={step.kind} onBack={handleBack} debugState={debugState} guardLeave={guardLeave} />
       </div>
     );
   }
