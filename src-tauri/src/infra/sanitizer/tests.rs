@@ -480,14 +480,14 @@ fn prefilter_leaves_comments_and_raw_text_untouched() {
     assert_eq!(prefilter_srcset_attributes(textarea), textarea);
 
     let mixed =
-        format!("{comment}<img srcset=\"https://example.com/b.jpg 1x, javascript:alert(1) 2x\">");
+        format!("{comment}<img srcset=\"https://example.com/b.jpg 1x, vbscript:evil 2x\">");
     let output = prefilter_srcset_attributes(&mixed);
     assert!(
         output.starts_with(comment),
         "comment should stay verbatim: {output}"
     );
     assert!(output.contains("srcset=\"https://example.com/b.jpg 1x\""));
-    assert!(!output.contains("javascript:"));
+    assert!(!output.contains("vbscript:"));
 }
 
 #[test]
