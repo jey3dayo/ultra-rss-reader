@@ -125,10 +125,10 @@ function buildBulkSelection(overrides: Partial<SubscriptionsBulkSelection> = {})
     skippedKeptCount: 0,
     toggleButtonRef: { current: null },
     labels: {
-      start: "まとめて選択",
-      end: "選択を終了",
-      selectAllVisible: (count) => `展開中をすべて選択(${count}件)`,
-      selectAllVisibleAria: "展開中の購読をすべて選択",
+      start: "一括選択",
+      end: "一括選択を終了",
+      selectAllVisible: (count) => `表示中のすべてを選択(${count}件)`,
+      selectAllVisibleAria: "表示中のフィードをすべて選択",
       selectAllMatching: (count) => `検索結果をすべて選択(${count}件)`,
       skippedKept: (count) => `見直し対象外の${count}件は含みません`,
       rowSelectAria: (title) => `${title}を選択`,
@@ -195,9 +195,9 @@ describe("SubscriptionsListPane bulk selection", () => {
 
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(screen.getByText("まとめて選択")).toHaveClass("motion-reduce:transition-none");
+    expect(screen.getByText("一括選択")).toHaveClass("motion-reduce:transition-none");
 
-    await user.click(screen.getByRole("button", { name: "まとめて選択" }));
+    await user.click(screen.getByRole("button", { name: "一括選択" }));
 
     expect(onStart).toHaveBeenCalledTimes(1);
   });
@@ -208,11 +208,11 @@ describe("SubscriptionsListPane bulk selection", () => {
     renderListPane(buildBulkRows(), { bulkSelection: buildBulkSelection({ onEnd }) });
 
     const section = screen.getByRole("region", { name: "全購読" });
-    const headerToggle = within(section).getAllByRole("button", { name: "選択を終了" })[0];
+    const headerToggle = within(section).getAllByRole("button", { name: "一括選択を終了" })[0];
     await user.click(headerToggle);
 
     expect(onEnd).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "まとめて選択" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "一括選択" })).not.toBeInTheDocument();
   });
 
   it("toggles a row checkbox without selecting the row, and still opens the row on click", async () => {
@@ -298,7 +298,7 @@ describe("SubscriptionsListPane bulk selection", () => {
     });
 
     const row = screen.getByRole("checkbox", { name: "beta feedを選択" });
-    const selectAll = screen.getByRole("checkbox", { name: "展開中の購読をすべて選択" });
+    const selectAll = screen.getByRole("checkbox", { name: "表示中のフィードをすべて選択" });
 
     for (const checkbox of [row, selectAll]) {
       expect(checkbox).toHaveAttribute("data-tone", "neutral");
@@ -326,19 +326,19 @@ describe("SubscriptionsListPane bulk selection", () => {
       bulkSelection: buildBulkSelection({ allVisibleCheckState: "some", onToggleAllVisible }),
     });
 
-    const selectAll = screen.getByRole("checkbox", { name: "展開中の購読をすべて選択" });
+    const selectAll = screen.getByRole("checkbox", { name: "表示中のフィードをすべて選択" });
     expect(selectAll).toHaveAttribute("aria-checked", "mixed");
     expect(selectAll).toHaveAttribute("data-indeterminate", "");
-    expect(screen.getByText("展開中をすべて選択(2件)")).toBeInTheDocument();
+    expect(screen.getByText("表示中のすべてを選択(2件)")).toBeInTheDocument();
 
-    await user.click(screen.getByText("展開中をすべて選択(2件)"));
+    await user.click(screen.getByText("表示中のすべてを選択(2件)"));
     expect(onToggleAllVisible).toHaveBeenCalledTimes(1);
   });
 
   it("shows select-all as checked when every visible row is checked", () => {
     renderListPane(buildBulkRows(), { bulkSelection: buildBulkSelection({ allVisibleCheckState: "all" }) });
 
-    expect(screen.getByRole("checkbox", { name: "展開中の購読をすべて選択" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "表示中のフィードをすべて選択" })).toBeChecked();
   });
 
   it("keeps select-all neutral and disabled when no visible row is selectable", () => {
@@ -346,7 +346,7 @@ describe("SubscriptionsListPane bulk selection", () => {
       bulkSelection: buildBulkSelection({ allVisibleCheckState: "none", visibleSelectableCount: 0 }),
     });
 
-    const selectAll = screen.getByRole("checkbox", { name: "展開中の購読をすべて選択" });
+    const selectAll = screen.getByRole("checkbox", { name: "表示中のフィードをすべて選択" });
     expect(selectAll).toHaveAttribute("aria-disabled", "true");
     expect(selectAll).toHaveAttribute("data-tone", "neutral");
     expect(selectAll).not.toBeChecked();
@@ -418,7 +418,7 @@ describe("SubscriptionsListPane bulk selection", () => {
       expect(panel).toHaveAttribute("aria-hidden", "true");
       expect(panel).toHaveAttribute("inert");
     }
-    expect(screen.queryByRole("checkbox", { name: "展開中の購読をすべて選択" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "表示中のフィードをすべて選択" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "購読解除…" })).not.toBeInTheDocument();
   });
 
@@ -444,12 +444,23 @@ describe("SubscriptionsListPane bulk selection", () => {
 
   it("keeps one list-top toggle element whose accessible name is only the active label", () => {
     const { rerender } = render(buildBulkPaneElement(buildBulkSelection({ mode: false })));
-    const toggle = screen.getByRole("button", { name: "まとめて選択" });
-    expect(toggle).toHaveAccessibleName("まとめて選択");
+    const toggle = screen.getByRole("button", { name: "一括選択" });
+    expect(toggle).toHaveAccessibleName("一括選択");
+    expect(toggle).toHaveClass("bg-transparent", "text-(length:--font-size-xs)");
 
     rerender(buildBulkPaneElement(buildBulkSelection({ mode: true })));
     expect(toggle).toBeInTheDocument();
-    expect(toggle).toHaveAccessibleName("選択を終了");
+    expect(toggle).toHaveAccessibleName("一括選択を終了");
+    expect(toggle).toHaveClass("border-border-strong", "bg-surface-1", "text-(length:--font-size-xs)");
+  });
+
+  it("renders the action bar as a sibling after the scrolling list so it stays visible in every layout", () => {
+    renderListPane(buildBulkRows(), { bulkSelection: buildBulkSelection() });
+
+    const scrollRegion = screen.getByTestId("subscriptions-list-scroll-region");
+    const actionBar = screen.getByTestId("subscriptions-bulk-action-bar-panel");
+    expect(scrollRegion.contains(actionBar)).toBe(false);
+    expect(actionBar.previousElementSibling).toBe(scrollRegion);
   });
 
   it("ends selection from the action bar and returns focus to the list-top toggle", async () => {
@@ -460,11 +471,11 @@ describe("SubscriptionsListPane bulk selection", () => {
     });
 
     const actionBar = screen.getByTestId("subscriptions-bulk-action-bar-panel");
-    await user.click(within(actionBar).getByRole("button", { name: "選択を終了" }));
+    await user.click(within(actionBar).getByRole("button", { name: "一括選択を終了" }));
 
     expect(onEnd).toHaveBeenCalledTimes(1);
     const headerToggle = within(screen.getByRole("region", { name: "全購読" }))
-      .getAllByRole("button", { name: "選択を終了" })
+      .getAllByRole("button", { name: "一括選択を終了" })
       .find((button) => !actionBar.contains(button));
     expect(headerToggle).toHaveFocus();
   });
@@ -1287,7 +1298,7 @@ describe("SubscriptionsListPane load state", () => {
     expect(screen.getByTestId("subscriptions-list-skeleton")).toHaveTextContent("購読を読み込み中");
     expect(screen.queryByText("一致する購読はありません。")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /alpha feed/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "まとめて選択" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "一括選択" })).toBeDisabled();
   });
 
   it("replaces the empty state with a retryable alert when loading failed", async () => {
@@ -1308,7 +1319,7 @@ describe("SubscriptionsListPane load state", () => {
       loadState: { status: "error", failure: loadFailure, hasData: false },
       bulkSelection: buildBulkSelection({ mode: false }),
     });
-    expect(screen.getByRole("button", { name: "まとめて選択" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "一括選択" })).toBeDisabled();
     unmount();
 
     renderListPane([], { loadState: { status: "error", failure: loadFailure, hasData: true } });

@@ -265,12 +265,12 @@ describe("SubscriptionsIndexPage", () => {
     const groupA = await screen.findByTestId("subscriptions-folder-row-folder-1");
     const groupB = screen.getByTestId("subscriptions-folder-row-folder-2");
     await user.click(groupB);
-    await user.click(screen.getByRole("button", { name: "まとめて選択" }));
+    await user.click(screen.getByRole("button", { name: "一括選択" }));
     expect(screen.getByRole("button", { name: "絞り込み結果をすべて選択（6件）" })).toBeInTheDocument();
 
     await user.type(screen.getByRole("searchbox"), "Match");
-    expect(screen.getByText("展開中をすべて選択（2件）")).toBeInTheDocument();
-    const selectExpanded = screen.getByRole("checkbox", { name: "展開中のフィードをすべて選択" });
+    expect(screen.getByText("表示中のすべてを選択（2件）")).toBeInTheDocument();
+    const selectExpanded = screen.getByRole("checkbox", { name: "表示中のフィードをすべて選択" });
     await user.click(selectExpanded);
     expect(screen.getByText("2件を選択中")).toBeInTheDocument();
 
@@ -583,7 +583,7 @@ describe("SubscriptionsIndexPage", () => {
     expect(await screen.findByTestId("subscriptions-list-skeleton")).toHaveTextContent("購読を読み込み中");
     expect(screen.queryByText("一致する購読はありません。")).not.toBeInTheDocument();
     expect(screen.queryByText("0")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "まとめて選択" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "一括選択" })).toBeDisabled();
 
     await act(async () => {
       feeds.resolve(feedRows);
@@ -2882,7 +2882,7 @@ describe("SubscriptionsIndexPage", () => {
       expect(button).toHaveFocus();
     }
     await user.tab();
-    expect(screen.getByRole("button", { name: "まとめて選択" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "一括選択" })).toHaveFocus();
 
     await user.click(addFeed);
 

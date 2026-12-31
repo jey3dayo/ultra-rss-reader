@@ -129,7 +129,7 @@ async function openRowFolderSubmenu(user: ReturnType<typeof userEvent.setup>, ti
 }
 
 async function openBulkLabels(user: ReturnType<typeof userEvent.setup>, ...titles: string[]) {
-  const start = screen.queryByRole("button", { name: "まとめて選択" });
+  const start = screen.queryByRole("button", { name: "一括選択" });
   if (start) {
     await waitFor(() => expect(start).toBeEnabled());
     await user.click(start);
@@ -353,7 +353,7 @@ describe("Labels", () => {
     await user.click(await screen.findByRole("menuitem", { name: "フィードタグを編集…" }));
     expect(await screen.findByRole("dialog", { name: "「Beta」のフィードタグ" })).toBeVisible();
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "まとめて選択" }));
+    await user.click(screen.getByRole("button", { name: "一括選択" }));
     expect(screen.getByRole("button", { name: /^Beta/ })).toBe(beta);
     expect(fireEvent.contextMenu(beta, { clientX: 80, clientY: 30 })).toBe(true);
     expect(screen.queryByRole("menuitem", { name: "フィードタグ" })).not.toBeInTheDocument();
@@ -445,7 +445,7 @@ describe("Labels", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("menuitem", { name: "フィードタグ" })).not.toBeInTheDocument());
 
-    await user.click(screen.getByRole("button", { name: "まとめて選択" }));
+    await user.click(screen.getByRole("button", { name: "一括選択" }));
     expect(screen.getByRole("checkbox", { name: "Alpha を選択" })).toBeInTheDocument();
     expect(fireEvent.contextMenu(alpha, { clientX: 48, clientY: 24 })).toBe(true);
     expect(screen.queryByRole("menuitem", { name: "フィードタグ" })).not.toBeInTheDocument();
@@ -510,7 +510,7 @@ describe("Labels", () => {
     const bulk = within(await screen.findByRole("dialog"));
     expect(bulk.queryByRole("button", { name: /^0件/ })).not.toBeInTheDocument();
     await user.click(bulk.getByRole("button", { name: "閉じる" }));
-    await user.click(screen.getAllByRole("button", { name: "選択を終了" })[0]);
+    await user.click(screen.getAllByRole("button", { name: "一括選択を終了" })[0]);
     await openRowLabels(user);
     const dialog = within(await screen.findByRole("dialog"));
     expect(dialog.getByText(/フィードタグはまだありません/)).toBeVisible();
@@ -853,7 +853,7 @@ describe("Labels", () => {
     });
     const retry = await screen.findByRole("button", { name: "フィードタグを再読み込み" });
     expect(await screen.findByRole("button", { name: /Beta/ })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "まとめて選択" }));
+    await user.click(screen.getByRole("button", { name: "一括選択" }));
     await user.click(screen.getByRole("checkbox", { name: "Alpha を選択" }));
     const bulk = screen.getByRole("button", { name: "フィードタグを付ける" });
     expect(screen.getByText(/フィードタグ以外の条件で表示しています/)).toBeVisible();

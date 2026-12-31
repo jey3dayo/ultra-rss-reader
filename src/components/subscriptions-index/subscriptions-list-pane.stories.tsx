@@ -298,10 +298,10 @@ const bulkSelection = {
   skippedKeptCount: 1,
   toggleButtonRef: { current: null },
   labels: {
-    start: "Select multiple",
-    end: "Done selecting",
-    selectAllVisible: (count) => `Select all expanded (${count})`,
-    selectAllVisibleAria: "Select all expanded feeds",
+    start: "Bulk select",
+    end: "End bulk selection",
+    selectAllVisible: (count) => `Select all shown (${count})`,
+    selectAllVisibleAria: "Select all shown feeds",
     selectAllMatching: (count) => `Select all matching feeds (${count})`,
     skippedKept: (count) => `${count} feed excluded from review is not included`,
     rowSelectAria: (title) => `Select ${title}`,
@@ -332,7 +332,7 @@ export const BulkSelecting: Story = {
     },
   },
   play: async ({ canvas }) => {
-    const selectAll = await canvas.findByRole("checkbox", { name: "Select all expanded feeds" });
+    const selectAll = await canvas.findByRole("checkbox", { name: "Select all shown feeds" });
     await expect(selectAll).toHaveAttribute("aria-checked", "mixed");
     await expect(selectAll).toHaveAttribute("data-tone", "neutral");
     await expect(canvas.getByRole("checkbox", { name: "Select Fresh Feed" })).toBeChecked();
@@ -350,7 +350,7 @@ export const BulkSelectingAll: Story = {
     },
   },
   play: async ({ canvas }) => {
-    const selectAll = await canvas.findByRole("checkbox", { name: "Select all expanded feeds" });
+    const selectAll = await canvas.findByRole("checkbox", { name: "Select all shown feeds" });
     await expect(selectAll).toBeChecked();
     await expect(canvas.getByRole("checkbox", { name: "Select Example Feed" })).toBeChecked();
     await expect(canvas.getByRole("checkbox", { name: "Select Fresh Feed" })).toBeChecked();
@@ -367,7 +367,7 @@ export const BulkSelectingNone: Story = {
     },
   },
   play: async ({ canvas }) => {
-    const selectAll = await canvas.findByRole("checkbox", { name: "Select all expanded feeds" });
+    const selectAll = await canvas.findByRole("checkbox", { name: "Select all shown feeds" });
     await expect(selectAll).not.toBeChecked();
     await expect(canvas.getByRole("checkbox", { name: "Select Example Feed" })).not.toBeChecked();
     await expect(canvas.getByRole("checkbox", { name: "Select Fresh Feed" })).not.toBeChecked();
