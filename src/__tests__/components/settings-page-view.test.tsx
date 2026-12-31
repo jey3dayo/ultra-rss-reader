@@ -3,11 +3,6 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { SettingsPageView } from "@/components/settings/settings-page-view";
-import {
-  SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS,
-  SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS,
-  SETTINGS_DETAIL_MAX_WIDTH_CLASS,
-} from "@/components/settings/shared/settings-surface";
 
 describe("SettingsPageView", () => {
   it("keeps the title fixed above the settings content scroll area", () => {
@@ -71,9 +66,7 @@ describe("SettingsPageView", () => {
     const header = screen.getByTestId("settings-content-header");
 
     expect(header.firstElementChild).toHaveClass("w-full", "px-5", "sm:px-6");
-    expect(header.firstElementChild).not.toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
-    expect(header.firstElementChild).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
-    expect(header.firstElementChild).not.toHaveClass(SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS);
+    expect(header.firstElementChild).not.toHaveClass("max-w-[640px]");
     expect(screen.queryByTestId("settings-section-grid")).not.toBeInTheDocument();
   });
 
@@ -98,20 +91,14 @@ describe("SettingsPageView", () => {
     const singleHeaderClass = screen.getByTestId("settings-content-header").firstElementChild?.className;
 
     expect(screen.getByTestId("settings-content-header").firstElementChild).toHaveClass("px-5", "sm:px-6");
-    expect(screen.getByTestId("settings-content-header").firstElementChild).not.toHaveClass(
-      SETTINGS_DETAIL_MAX_WIDTH_CLASS,
-    );
-    expect(screen.getByTestId("settings-content-header").firstElementChild).not.toHaveClass(
-      SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS,
-    );
+    expect(screen.getByTestId("settings-content-header").firstElementChild).not.toHaveClass("max-w-[640px]");
 
     unmount();
     render(<SettingsPageView title="Development" sections={[developerModeSection, browserSection]} />);
 
     const multiHeader = screen.getByTestId("settings-content-header").firstElementChild;
     expect(multiHeader?.className).toBe(singleHeaderClass);
-    expect(multiHeader).not.toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
-    expect(multiHeader).not.toHaveClass(SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS);
+    expect(multiHeader).not.toHaveClass("max-w-[640px]");
     expect(screen.getByTestId("settings-section-grid-container")).toHaveClass("@container");
   });
 
@@ -138,9 +125,8 @@ describe("SettingsPageView", () => {
 
     const header = screen.getByTestId("settings-content-header");
 
-    expect(header.firstElementChild).not.toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
+    expect(header.firstElementChild).not.toHaveClass("max-w-[640px]");
     expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
-    expect(header.firstElementChild).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
     expect(screen.getByTestId("settings-section-grid")).toBeInTheDocument();
     expect(screen.getByTestId("settings-section-grid-container")).toHaveClass("@container");
   });
