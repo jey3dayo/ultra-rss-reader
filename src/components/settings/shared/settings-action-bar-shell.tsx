@@ -49,7 +49,7 @@ export function SettingsActionBarShell({
           {message}
         </p>
       ) : null}
-      <div className="sm:w-auto">{children}</div>
+      <div className="sm:ms-auto sm:w-auto">{children}</div>
     </>
   );
 

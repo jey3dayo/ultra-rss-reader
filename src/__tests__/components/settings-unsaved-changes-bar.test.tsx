@@ -79,6 +79,22 @@ describe("SettingsUnsavedChangesBar", () => {
     expect(bar).not.toHaveClass("sm:px-8");
   });
 
+  it("keeps wrapped action buttons trailing-aligned when the message and actions do not fit on one row", () => {
+    render(
+      <SettingsUnsavedChangesBar
+        message="You have unsaved changes"
+        discardLabel="Discard"
+        saveLabel="Save & Test Connection"
+        savingLabel="Saving…"
+        saving={false}
+        onDiscard={vi.fn()}
+        onSave={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("settings-unsaved-changes-bar").lastElementChild).toHaveClass("sm:ms-auto", "sm:w-auto");
+  });
+
   it("calls onDiscard when the discard button is clicked", async () => {
     const user = userEvent.setup();
     const onDiscard = vi.fn();

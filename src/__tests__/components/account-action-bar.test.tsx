@@ -139,4 +139,13 @@ describe("AccountActionBar", () => {
       SETTINGS_CARD_CONTENT_INSET_CLASS,
     );
   });
+
+  it("keeps wrapped action buttons trailing-aligned in the detail bar", () => {
+    render(<AccountActionBar {...buildProps({ hasUnsavedChanges: true })} />);
+
+    expect(screen.getByTestId("account-action-bar").firstElementChild?.lastElementChild).toHaveClass(
+      "sm:ms-auto",
+      "sm:w-auto",
+    );
+  });
 });

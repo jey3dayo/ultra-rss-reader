@@ -13,15 +13,16 @@ describe("PreferenceSaveFailureBanner", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save");
   });
 
-  it("uses the content pane horizontal inset", () => {
+  it("uses the content pane inset and reserves the same scrollbar gutter as the content", () => {
     render(<PreferenceSaveFailureBanner message="Couldn't save" retryLabel="Retry" onRetry={vi.fn()} />, {
       wrapper: createWrapper(),
     });
 
     const alert = screen.getByRole("alert");
+    const frame = alert.parentElement;
 
-    expect(alert).toHaveClass("mx-5", "sm:mx-6");
-    expect(alert).not.toHaveClass("sm:mx-8");
+    expect(frame).toHaveClass("px-5", "sm:px-6", "overflow-hidden", "[scrollbar-gutter:stable_both-edges]", "pt-4");
+    expect(alert).not.toHaveClass("mx-5", "sm:mx-6", "sm:mx-8");
   });
 
   it("reports the retry through onRetry", async () => {
