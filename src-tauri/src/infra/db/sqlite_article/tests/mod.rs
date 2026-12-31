@@ -9,7 +9,6 @@ mod remote_state;
 mod search;
 mod search_scope;
 mod starred_counts;
-mod stats;
 mod unread;
 
 pub(super) use super::search::{

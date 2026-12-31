@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use chrono::{DateTime, Utc};
 use rusqlite::types::Type;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -53,16 +51,6 @@ pub struct OrphanedFeedGroup {
     pub article_count: i64,
     pub latest_article_title: Option<String>,
     pub latest_article_published_at: Option<String>,
-}
-
-/// Per-feed article aggregates for the `urr feed list` / `feed diagnose` CLI
-/// commands. Not part of `ArticleReadRepository` or `ArticleListRepository`:
-/// those serve the app's own read paths.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct FeedArticleStats {
-    pub article_count: i64,
-    pub latest_published_at: Option<DateTime<Utc>>,
-    pub latest_fetched_at: Option<DateTime<Utc>>,
 }
 
 impl<'a> SqliteArticleRepository<'a> {
