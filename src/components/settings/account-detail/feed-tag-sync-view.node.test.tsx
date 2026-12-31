@@ -5,7 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred } from "@tests/helpers/deferred";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
 import { openSyncFolder } from "@/api/tauri-commands/sync";
 import { APP_EVENTS } from "@/constants/events";

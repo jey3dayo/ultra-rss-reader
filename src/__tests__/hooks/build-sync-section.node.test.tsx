@@ -1,7 +1,7 @@
 import { createAccountDetailControllerStub } from "@tests/helpers/account-detail-controller-stub";
 import { sampleAccounts } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { AccountSyncStatusDto } from "@/api/tauri-commands";
 import { buildSyncSection } from "@/components/settings/hooks/account-detail/build-sync-section";
 

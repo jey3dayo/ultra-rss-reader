@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { resolveArticleListItemPresentation } from "@/lib/articles/article-list-item-presentation";
 
 function buildPresentation(summary: string | null | undefined) {

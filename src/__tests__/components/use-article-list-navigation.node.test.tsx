@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { sampleArticles } from "@tests/helpers/fixtures";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ArticleDto } from "@/api/tauri-commands";
 import { useArticleListEffects } from "@/components/reader/hooks/article-list/use-article-list-effects";
 import { useArticleListNavigation } from "@/components/reader/hooks/article-list/use-article-list-navigation";

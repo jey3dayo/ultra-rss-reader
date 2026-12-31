@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createSampleAccounts, requireSampleFeed } from "@tests/helpers/api-fixtures";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import type { SyncResultDto } from "@/api/schemas";
 import { SubscriptionsIndexPage } from "@/components/subscriptions-index/subscriptions-index-page";
 import { __resetFeedRetryStateForTests } from "@/hooks/use-local-feed-sync-statuses";

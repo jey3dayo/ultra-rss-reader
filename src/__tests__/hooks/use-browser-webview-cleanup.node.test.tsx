@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { parseAppErrorOrNull } from "@/api/schemas/error";
 import { closeBrowserWebview } from "@/api/tauri-commands";
 import { useBrowserWebviewCleanup } from "@/components/reader/hooks/browser/use-browser-webview-cleanup";

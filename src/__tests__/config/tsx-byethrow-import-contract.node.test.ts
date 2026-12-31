@@ -4,7 +4,7 @@ import {
   listSourceFiles,
   readRepoSource,
 } from "@tests/helpers/ts-source-scan";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const BYETHROW_SPECIFIER = "@praha/byethrow";
 const repoRoot = process.cwd();

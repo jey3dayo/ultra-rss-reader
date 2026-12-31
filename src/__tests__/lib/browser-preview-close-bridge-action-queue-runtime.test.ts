@@ -1,5 +1,5 @@
 import { runInThisContext } from "node:vm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import browserWebviewBridgeSource from "../../../src-tauri/src/browser_webview/bridge.rs?raw";
 
 /**

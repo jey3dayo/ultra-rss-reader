@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { Copy } from "lucide-react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { Input, LabeledInputRow } from "@/design-system";
 
 describe("LabeledInputRow", () => {

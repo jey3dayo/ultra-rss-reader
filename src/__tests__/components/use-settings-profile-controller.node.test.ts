@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred } from "@tests/helpers/deferred";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { SETTINGS_PROFILE_IMPORT_MAX_BYTES } from "@/api/schemas/commands/settings-profile";
 import { exportSettingsProfileToFile, importSettingsProfile, previewSettingsProfileImport } from "@/api/tauri-commands";
 import { useSettingsProfileController } from "@/components/settings/hooks/use-settings-profile-controller";

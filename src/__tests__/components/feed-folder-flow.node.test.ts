@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { expectTauriCommandError, suppressConsoleError } from "@tests/helpers/console-spies";
 import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppError } from "@/api/tauri-commands";
 import { createFolderIfNeededResult } from "@/components/reader/feed-folder-flow";
 

@@ -1,5 +1,5 @@
 import { installNodeTestStorage } from "@tests/helpers/node-test-storage";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MAX_STORED_FEED_TAG_SYNC_WARNINGS_STORAGE_LENGTH, STORAGE_KEYS } from "@/constants/storage";
 import { FeedTagSyncWarningsSchema } from "@/schemas/feed-tag-sync-warnings";
 import { parseJsonWithSchemaOrNull } from "@/schemas/parse";

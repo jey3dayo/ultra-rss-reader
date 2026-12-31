@@ -5,7 +5,7 @@ import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper
 import { createDeferred } from "@tests/helpers/deferred";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ComponentProps } from "react";
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type { SyncResultDto } from "@/api/schemas";
 import type { FeedArticleSummaryDto, FeedDto, LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import { createAddedFeedToast } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";

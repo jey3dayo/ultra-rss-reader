@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { subscribeMatchMediaChange } from "@/lib/runtime/match-media-listener";
 
 function createMediaQueryList(overrides: Partial<MediaQueryList> = {}): MediaQueryList {

@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { useSidebarFolderDragState } from "@/components/reader/hooks/sidebar/use-sidebar-folder-drag-state";
 
 setupBrowserTestDom();

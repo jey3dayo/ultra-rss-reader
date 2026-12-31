@@ -4,7 +4,7 @@ import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { suppressConsoleError } from "@tests/helpers/console-spies";
 import { createDeferred } from "@tests/helpers/deferred";
 import { useRef, useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppError, BrowserWebviewState } from "@/api/tauri-commands";
 import { getActiveBrowserPreviewRequest } from "@/components/reader/hooks/browser/use-browser-url-effect";
 import { useBrowserViewActions } from "@/components/reader/hooks/browser/use-browser-view-actions";

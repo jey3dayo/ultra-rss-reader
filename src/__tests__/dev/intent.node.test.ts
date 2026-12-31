@@ -1,5 +1,5 @@
 import { Result } from "@praha/byethrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const { getDevRuntimeOptionsMock, hasTauriRuntimeMock } = vi.hoisted(() => ({
   getDevRuntimeOptionsMock: vi.fn(),

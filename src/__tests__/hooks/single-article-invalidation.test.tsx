@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { sampleArticles } from "@tests/helpers/fixtures";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import * as tauriCommands from "@/api/tauri-commands";
 import { useArticleCommands } from "@/components/reader/hooks/article/use-article-commands";
 import { useAccountUnreadCount } from "@/hooks/use-account-unread-count";

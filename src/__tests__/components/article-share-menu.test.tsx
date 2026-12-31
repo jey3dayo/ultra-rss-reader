@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { SHARE_COMMAND_TEXT_MAX_CHARS } from "@/api/schemas/commands";
 import type { ArticleDto } from "@/api/tauri-commands";
 import * as commands from "@/api/tauri-commands";

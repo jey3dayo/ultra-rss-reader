@@ -5,7 +5,7 @@ import {
   type PluginFixture,
   type PluginFixtureRun,
 } from "@tests/helpers/biome-plugin-fixtures";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 function fixture(name: string, markup: string, flagged: boolean): PluginFixture {
   return { name, source: `export const View = () => ${markup};\n`, flagged };

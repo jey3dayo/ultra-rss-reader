@@ -1,5 +1,5 @@
 import { installNodeTestStorage } from "@tests/helpers/node-test-storage";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { STORAGE_KEYS } from "@/constants/storage";
 import { recordLaunch } from "@/hooks/updater/use-upgrade-notice";
 import { parseLaunchVersion } from "@/schemas/stable-version";

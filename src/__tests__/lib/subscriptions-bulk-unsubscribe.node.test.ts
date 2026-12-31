@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { FeedDto } from "@/api/tauri-commands";
 import { resolveBulkSelectableFeedIds, resolveBulkUnsubscribeTargets } from "@/lib/subscriptions/bulk-unsubscribe";
 import { buildSubscriptionListRows } from "@/lib/subscriptions/subscriptions-index";

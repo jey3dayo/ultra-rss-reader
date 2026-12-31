@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { sampleFeeds, sampleFolders } from "@tests/helpers/fixtures";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useSidebarFeedSectionController } from "@/components/reader/hooks/sidebar/use-sidebar-feed-section-controller";
 import type { SidebarFeedSectionParams } from "@/components/reader/sidebar-feed-section.types";
 import i18n from "@/lib/i18n";

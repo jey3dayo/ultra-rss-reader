@@ -8,7 +8,7 @@ import { setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
 import type { MockTauriCommandCall } from "@tests/helpers/tauri-types";
 import { flushTestResizeObservers } from "@tests/setup";
 import { StrictMode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { BrowserView } from "@/components/reader/browser-view";
 import type { BrowserOverlayToolbarAction } from "@/components/reader/browser-view.types";
 import type { UseBrowserViewControllerParams } from "@/components/reader/hooks/browser/use-browser-view-controller";

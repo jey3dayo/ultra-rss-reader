@@ -6,7 +6,7 @@ import {
   requireSampleStarredArticle,
   requireSampleUnreadArticle,
 } from "@tests/helpers/reader-fixtures";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ArticleDto } from "@/api/tauri-commands";
 import {
   areArticleListsEquivalent,

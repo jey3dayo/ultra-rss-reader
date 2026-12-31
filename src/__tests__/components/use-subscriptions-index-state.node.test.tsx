@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import type { FeedDto } from "@/api/tauri-commands";
 import { useSubscriptionsIndexState } from "@/components/subscriptions-index/use-subscriptions-index-state";
 import { buildSubscriptionListRows } from "@/lib/subscriptions/subscriptions-index";

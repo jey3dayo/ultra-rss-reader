@@ -5,7 +5,7 @@ import {
   extractMiseRunTasks,
   extractReservedPreviewVersion,
 } from "@tests/helpers/repo-contract-parser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import storybookConfig from "../../../.storybook/main";
 import {
   STORYBOOK_A11Y_TEST_MODE,
@@ -464,7 +464,7 @@ describe("repository static contracts", () => {
     );
   });
 
-  it("keeps Storybook, Vite, and Vitest aliases aligned", () => {
+  it("keeps Storybook and Vite aliases aligned", () => {
     const expectedAliases = {
       "@": "src",
       "@tests": "tests",
@@ -472,7 +472,6 @@ describe("repository static contracts", () => {
 
     expect(extractConfigAliases(readRepoFile(".storybook/main.ts"), ".storybook/main.ts")).toEqual(expectedAliases);
     expect(extractConfigAliases(readRepoFile("vite.config.ts"), "vite.config.ts")).toEqual(expectedAliases);
-    expect(extractConfigAliases(readRepoFile("vitest.config.ts"), "vitest.config.ts")).toEqual(expectedAliases);
   });
 
   it("keeps Storybook story named exports limited to stories or allowlisted helpers", () => {

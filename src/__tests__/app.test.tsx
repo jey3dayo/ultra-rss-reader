@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { stubNavigatorPlatform } from "@tests/helpers/navigator-platform";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { AppLayout } from "@/components/app-layout";
 import { ARTICLE_LIST_PANE_WIDTH_PX, SIDEBAR_PANE_WIDTH_PX } from "@/constants/ui-layout";
 import { shouldUseDesktopOverlayTitlebar } from "@/lib/window/window-chrome";

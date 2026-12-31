@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createAccountDetailErrorToast } from "@/components/settings/account-detail/toast";
 import i18n from "@/lib/i18n";
 import { useUiStore } from "@/stores/ui-store";

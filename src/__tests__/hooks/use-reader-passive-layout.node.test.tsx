@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { mockObserverConstructors } from "@tests/helpers/typed-test-factories";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   READER_PASSIVE_LAYOUT_FALLBACK_CARD_STATE,
   useReaderPassiveLayout,

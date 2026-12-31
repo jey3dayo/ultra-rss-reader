@@ -8,7 +8,7 @@ import i18n from "@tests/helpers/i18n-setup";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { MockTauriCommandCall } from "@tests/helpers/tauri-types";
 import { I18nextProvider } from "react-i18next";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { FeedDto, FeedStarredCountDto, FolderDto } from "@/api/tauri-commands";
 import { AppConfirmDialog } from "@/components/app-confirm-dialog";
 import { AccountPane } from "@/components/reader/account-pane";

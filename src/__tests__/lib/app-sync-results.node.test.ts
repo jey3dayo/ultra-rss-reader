@@ -1,5 +1,5 @@
 import { Result } from "@praha/byethrow";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { logStartupSyncResult, logWakeSyncResult } from "@/lib/sync/app-sync-results";
 
 it("logs command failures separately for startup and wake sync", () => {

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createTypeSurfaceHelper } from "@tests/helpers/type-surface";
 import { remainingTypeSurface, remainingTypeSurfaceAllowlist } from "@tests/helpers/type-surface-allowlist";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 function writeRepoFile(repoRoot: string, path: string, source: string) {
   const filePath = join(repoRoot, path);

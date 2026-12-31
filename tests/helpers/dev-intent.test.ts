@@ -1,5 +1,5 @@
 import { createDevIntentState, resetDevIntentState } from "@tests/helpers/dev-intent";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 describe("dev intent test state helpers", () => {
   it("creates mutable state with no active intent", () => {

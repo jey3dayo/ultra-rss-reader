@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   ACCOUNT_PANE_NAVIGATION_TARGET_ATTRIBUTE,
   ACCOUNT_PANE_SELECTED_TARGET_ATTRIBUTE,

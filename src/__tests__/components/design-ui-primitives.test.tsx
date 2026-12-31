@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { extractSortedUniqueRegistryMatches, sortedRegistryValues } from "@tests/helpers/design-registry";
 import { compile } from "tailwindcss";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { CommandDialog } from "@/components/ui/command";
 import {
   MOTION_BROWSER_LOADING_BAR_CLASS_NAME,

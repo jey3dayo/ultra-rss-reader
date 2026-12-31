@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { deleteFeed, downloadUpdate, getDatabaseInfo, restartApp } from "@/api/tauri-commands";
 import { setupDevMocks } from "@/dev/mocks";
 

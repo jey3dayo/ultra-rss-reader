@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const repoRoot = process.cwd();
 
@@ -10,14 +10,14 @@ function readRepoFile(path: string): string {
 
 describe("test isolation policy contract", () => {
   it("keeps Vitest projects split without disabling file isolation", () => {
-    const vitestConfig = readRepoFile("vitest.config.ts");
+    const viteConfig = readRepoFile("vite.config.ts");
 
-    expect(vitestConfig).not.toMatch(/src\/__tests__\/components\/\*\*/);
-    expect(vitestConfig).not.toMatch(/src\/__tests__\/lib\/\*\*/);
-    expect(vitestConfig).not.toMatch(/\bisolate\s*:\s*false\b/);
-    expect(vitestConfig).not.toMatch(/\bmaxWorkers\s*:/);
-    expect(vitestConfig).not.toMatch(/\benvironmentMatchGlobs\s*:/);
-    expect(vitestConfig).not.toMatch(/\bpoolOptions\s*:/);
+    expect(viteConfig).not.toMatch(/src\/__tests__\/components\/\*\*/);
+    expect(viteConfig).not.toMatch(/src\/__tests__\/lib\/\*\*/);
+    expect(viteConfig).not.toMatch(/\bisolate\s*:\s*false\b/);
+    expect(viteConfig).not.toMatch(/\bmaxWorkers\s*:/);
+    expect(viteConfig).not.toMatch(/\benvironmentMatchGlobs\s*:/);
+    expect(viteConfig).not.toMatch(/\bpoolOptions\s*:/);
   });
 
   it("keeps reset-resistant Rust OnceLock state wrapped in mutex-owned contracts", () => {

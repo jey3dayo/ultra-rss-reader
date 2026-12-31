@@ -17,7 +17,7 @@ export default defineConfig({
   outputDir: "test-results/storybook-a11y",
   reporter: [["list"], ["html", { outputFolder: "playwright-report/storybook-a11y", open: "never" }]],
   webServer: {
-    command: "pnpm exec vite preview --outDir storybook-static --host 127.0.0.1 --port 6006 --strictPort",
+    command: "pnpm exec vp preview --outDir storybook-static --host 127.0.0.1 --port 6006 --strictPort",
     url: "http://127.0.0.1:6006/index.json",
     reuseExistingServer: false,
     timeout: 30000,

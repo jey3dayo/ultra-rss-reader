@@ -2,7 +2,7 @@ import { cleanup, render, renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useAccountStarredCount } from "@/hooks/use-articles";
 import {
   ACCOUNT_SWITCH_MEMORY_BUDGET_BYTES,

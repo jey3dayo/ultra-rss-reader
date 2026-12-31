@@ -1,6 +1,6 @@
 import { cleanup, screen } from "@testing-library/react";
 import { renderStory } from "@tests/helpers/render-story";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import addAccountFormMeta, { FreshRSSConfig } from "@/components/settings/add-account/add-account-form.stories";
 import workspaceHeaderMeta, { BrowserPreview, MacDesktop } from "@/components/shared/workspace-header.stories";
 import { removeStoryRuntimeTauriInternals } from "@/components/storybook/story-tauri-runtime";

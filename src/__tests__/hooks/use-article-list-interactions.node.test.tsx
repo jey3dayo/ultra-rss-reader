@@ -2,7 +2,7 @@ import { fireEvent, render, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { sampleArticles } from "@tests/helpers/fixtures";
 import { requireSampleArticle } from "@tests/helpers/reader-fixtures";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { UseArticleListInteractionsParams } from "@/components/reader/hooks/article-list/article-list-controller.types";
 import {
   isArticleListNearBottom,

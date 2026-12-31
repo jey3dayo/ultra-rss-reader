@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const initMock = vi.hoisted(() => vi.fn());
 const reactErrorHandlerMock = vi.hoisted(() => vi.fn(() => vi.fn()));

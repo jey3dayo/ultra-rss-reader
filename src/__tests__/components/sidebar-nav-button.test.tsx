@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { createModernMatchMedia } from "@tests/helpers/match-media";
 import { createRef } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { SidebarNavButton } from "@/components/reader/sidebar-nav-button";
 import { MOTION_SIDEBAR_BADGE_EXIT_DURATION_MS } from "@/constants";
 

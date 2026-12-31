@@ -1,5 +1,5 @@
 import { renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ArticleCommands } from "@/components/reader/hooks/article/use-article-commands";
 import { useArticlePaneShortcuts } from "@/components/reader/hooks/article/use-article-pane-shortcuts";
 import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";

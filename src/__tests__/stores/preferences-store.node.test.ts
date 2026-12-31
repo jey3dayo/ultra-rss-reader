@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import "@testing-library/jest-dom/vitest";
 import i18n from "i18next";
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { getPreferences, setPreference } from "@/api/tauri-commands";
 import { STORAGE_KEYS } from "@/constants/storage";
 import { getLikelyPreferenceKeyTypo, type PreferenceWritableKey, resolvePreferenceValue } from "@/schemas/preferences";

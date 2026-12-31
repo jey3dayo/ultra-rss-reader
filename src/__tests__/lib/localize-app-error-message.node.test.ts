@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { suppressConsoleError } from "@tests/helpers/console-spies";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { parseAppErrorOrNull } from "@/api/schemas/error";
 import { addToReadingList, checkBrowserEmbedSupport, discoverFeeds, openInBrowser } from "@/api/tauri-commands";
 import { normalizeArticleExternalBrowserUrl } from "@/lib/articles/article-actions";

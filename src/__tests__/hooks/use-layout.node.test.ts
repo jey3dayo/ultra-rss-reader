@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   ARTICLE_LIST_PANE_WIDTH_PX,
   COMPACT_LAYOUT_BREAKPOINT_PX,

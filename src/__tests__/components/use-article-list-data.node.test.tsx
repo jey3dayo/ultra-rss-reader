@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { buildArticleListDataParams, buildArticleListDataSourcePlan } from "@tests/helpers/article-list-data-params";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { sampleArticles } from "@tests/helpers/fixtures";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { UseArticleListDataParams } from "@/components/reader/hooks/article-list/article-list-controller.types";
 import { useArticleListData } from "@/components/reader/hooks/article-list/use-article-list-data";
 import * as articleList from "@/lib/articles/article-list";

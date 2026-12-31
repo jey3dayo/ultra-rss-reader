@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { sampleArticles, sampleFeeds } from "@tests/helpers/fixtures";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ArticleDto, FeedDto, FolderDto } from "@/api/tauri-commands";
 import type { ArticleListSelection } from "@/components/reader/hooks/article-list/article-list-controller.types";
 import { useArticleListSources } from "@/components/reader/hooks/article-list/use-article-list-sources";

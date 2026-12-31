@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 setupBrowserTestDom();
 

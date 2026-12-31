@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 import { renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as tauriCommands from "@/api/tauri-commands";
 import { useFeedArticleSummaries } from "@/hooks/use-feed-article-summaries";
 

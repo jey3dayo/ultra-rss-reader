@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Copy } from "lucide-react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ActionsSettingsView } from "@/components/settings/actions-settings-view";
 import { AppearanceSettingsView } from "@/components/settings/appearance-settings-view";
 import { GeneralSettingsView } from "@/components/settings/general-settings-view";

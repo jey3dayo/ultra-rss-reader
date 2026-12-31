@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import miseSetupTasks from "../../../mise/setup.toml?raw";
 import pnpmWorkspaceConfig from "../../../pnpm-workspace.yaml?raw";
 import guardedPnpmUpdateRunner from "../../../scripts/run-guarded-pnpm-update.ts?raw";

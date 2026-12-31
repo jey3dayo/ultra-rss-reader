@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createFeedTreePointerDragSession } from "@/lib/sidebar/feed-tree-drag-session";
 import { createFolderTreePointerDragSession } from "@/lib/sidebar/folder-tree-drag-session";
 import type { FeedTreeFeedViewModel, FeedTreeFolderViewModel } from "@/lib/sidebar/sidebar-feed-tree";

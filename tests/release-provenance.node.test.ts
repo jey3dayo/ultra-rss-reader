@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { buildReleaseProvenanceRecord, ReleaseProvenanceError } from "../scripts/release/artifacts.ts";
 
 const SCRATCH_ROOT = resolve("tmp/provenance-fixture-1009");

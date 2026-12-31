@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { stubNavigatorPlatform } from "@tests/helpers/navigator-platform";
 import { resetTauriRuntimeFlags, setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   ArticleFilterToggleButton,
   ControlChipButton,

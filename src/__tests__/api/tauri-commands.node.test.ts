@@ -3,7 +3,7 @@ import { expectTauriCommandValidationError, suppressConsoleError } from "@tests/
 import { sampleAccounts, sampleArticles, sampleFeeds } from "@tests/helpers/fixtures";
 import { runValidationCommandCases } from "@tests/helpers/tauri-command-contract";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type {
   CloudflareAccessUpdate,
   LocalAccountSyncExportReportDto,

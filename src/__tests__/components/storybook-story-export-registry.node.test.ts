@@ -1,5 +1,5 @@
 import { installTestDom } from "@tests/helpers/browser-test-globals";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vite-plus/test";
 
 const testDom = installTestDom();
 const {

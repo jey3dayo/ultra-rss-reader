@@ -5,7 +5,7 @@ import { extractRustStructFields, extractSafeInvokeCommandsWithArgs } from "@tes
 import { readTauriCommandsSource } from "@tests/helpers/tauri-command-source";
 import type { BaseIssue, BaseSchema } from "valibot";
 import { is, parse, safeParse, unwrap } from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   AccountDtoSchema,
   AccountSyncStatusSchema,

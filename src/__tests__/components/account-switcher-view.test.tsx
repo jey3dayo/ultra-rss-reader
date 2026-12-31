@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { sampleAccounts } from "@tests/helpers/fixtures";
 import { renderStory } from "@tests/helpers/render-story";
 import { createRef, type RefObject } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { AccountSwitcherView } from "@/components/reader/account-switcher-view";
 import accountSwitcherStories, {
   Expanded as AccountSwitcherExpanded,

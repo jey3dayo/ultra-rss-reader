@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { confirmWithKeyboard, makeTarget, renderDialog, setupDeleteFeed } from "@tests/helpers/bulk-unsubscribe-dialog";
 import { createDeferred } from "@tests/helpers/deferred";
 import { holdToConfirm } from "@tests/helpers/hold-to-confirm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as tauriCommands from "@/api/tauri-commands";
 import { MOTION_HOLD_CONFIRM_DURATION_MS } from "@/constants";
 import { useBulkUnsubscribeStore } from "@/stores/bulk-unsubscribe-store";

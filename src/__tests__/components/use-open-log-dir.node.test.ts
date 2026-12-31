@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { openLogDir } from "@/api/tauri-commands";
 import { useOpenLogDir } from "@/components/settings/hooks/use-open-log-dir";
 import type { ToastData } from "@/lib/ui/toast.types";

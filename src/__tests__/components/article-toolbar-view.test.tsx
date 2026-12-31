@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ArticleShareMenu } from "@/components/reader/article-share-menu";
 import {
   ARTICLE_TOOLBAR_ACTION_RESOLVER_CONTRACT,

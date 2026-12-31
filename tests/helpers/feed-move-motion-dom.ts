@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { vi } from "vite-plus/test";
 import { FEED_MOVE_FEED_ROW_ATTRIBUTE, FEED_MOVE_FOLDER_ROW_ATTRIBUTE } from "@/lib/sidebar/feed-move-animation";
 import { FOLDER_REORDER_FOLDER_ID_ATTRIBUTE } from "@/lib/sidebar/folder-tree-drop-target";
 

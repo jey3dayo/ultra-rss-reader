@@ -1,6 +1,6 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { useBrowserOverlayShortcuts } from "@/components/reader/hooks/browser/use-browser-overlay-shortcuts";
 import { useKeyboard } from "@/hooks/use-keyboard";
 import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";

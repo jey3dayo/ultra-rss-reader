@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, screen, within } from "@testing-library/react";
 import { renderStory } from "@tests/helpers/render-story";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { MAX_DEV_WINDOW_DIMENSION_PX } from "@/api/schemas/platform-info";
 import articleListScreenMeta, {
   DenseNarrowViewport as ArticleListDenseNarrowViewport,

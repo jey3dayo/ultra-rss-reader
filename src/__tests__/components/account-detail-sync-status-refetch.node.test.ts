@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { refetchAccountSyncStatusWithErrorSurface } from "@/components/settings/account-detail/sync-status-refetch";
 
 describe("refetchAccountSyncStatusWithErrorSurface", () => {

@@ -5,7 +5,7 @@ import { clearMocks } from "@tauri-apps/api/mocks";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
 import { parse } from "valibot";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   AccountDtoListSchema,
   AccountDtoSchema,

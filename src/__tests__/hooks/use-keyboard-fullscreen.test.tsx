@@ -1,5 +1,5 @@
 import { fireEvent, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { PlatformKind } from "@/constants/platform";
 import { useKeyboard } from "@/hooks/use-keyboard";
 import { usePlatformStore } from "@/stores/platform-store";

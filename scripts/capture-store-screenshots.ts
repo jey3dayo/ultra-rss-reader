@@ -124,7 +124,7 @@ function parseArgs(argv: string[]): CliOptions {
 
 function resolveViteBin(): string {
   const require = createRequire(import.meta.url);
-  return path.join(path.dirname(require.resolve("vite/package.json")), "bin", "vite.js");
+  return path.join(path.dirname(require.resolve("vite-plus/package.json")), "bin", "vp");
 }
 
 function isPortInUse(port: number): Promise<boolean> {
@@ -149,15 +149,19 @@ async function startVite(port: number, language: ScreenshotLanguage): Promise<Vi
     );
   }
 
-  const child = spawn(process.execPath, [resolveViteBin(), "--host", HOST, "--port", String(port), "--strictPort"], {
-    cwd: REPO_ROOT,
-    stdio: ["ignore", "inherit", "inherit"],
-    env: {
-      ...process.env,
-      VITE_DEV_MOCK_LOCALE: SCREENSHOT_LANGUAGE[language].seedLocale,
-      VITE_DEV_INTENT: SCENARIO_ID,
+  const child = spawn(
+    process.execPath,
+    [resolveViteBin(), "dev", "--host", HOST, "--port", String(port), "--strictPort"],
+    {
+      cwd: REPO_ROOT,
+      stdio: ["ignore", "inherit", "inherit"],
+      env: {
+        ...process.env,
+        VITE_DEV_MOCK_LOCALE: SCREENSHOT_LANGUAGE[language].seedLocale,
+        VITE_DEV_INTENT: SCENARIO_ID,
+      },
     },
-  });
+  );
   const exited = new Promise<number | null>((resolve) => child.once("exit", (code) => resolve(code)));
   const spawnFailed = new Promise<never>((_, reject) => child.once("error", reject));
 

@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { is, safeParse } from "valibot";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { getSyncState, recordNotificationHistoryEntry } from "@/api/tauri-commands";
 import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "@/constants/ui-runtime";
 import type { AccountSetupSessionOwner } from "@/lib/account/account-setup-session.types";

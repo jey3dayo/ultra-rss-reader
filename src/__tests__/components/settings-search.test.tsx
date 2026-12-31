@@ -5,7 +5,7 @@ import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper
 import { createDeferred } from "@tests/helpers/deferred";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { type ComponentType, lazy, Suspense } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { CommandPalette } from "@/components/reader/command-palette";
 import { SettingsModal } from "@/components/settings/settings-modal";
 import { SettingsModalView } from "@/components/settings/settings-modal-view";

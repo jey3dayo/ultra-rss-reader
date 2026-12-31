@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { readTauriCommandsSource } from "@tests/helpers/tauri-command-source";
 import { parse } from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { commandArgsSchemas, PlatformInfoSchema } from "@/api/schemas";
 import { DEFAULT_PLATFORM_INFO } from "@/constants/platform";
 import { DEV_MOCK_PLATFORM_INFO } from "@/dev/mocks";

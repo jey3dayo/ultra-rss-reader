@@ -1,5 +1,5 @@
 import { sampleAccounts } from "@tests/helpers/fixtures";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import {
   getActiveSetupAccountId,
   getFirstRunOpmlAccountId,

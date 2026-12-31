@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseAst } from "vite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 // Structural regression guard for the global.css -> motion.css extraction.
 // motion.css's rules must keep winning the cascade the same way they did as

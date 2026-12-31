@@ -1,5 +1,5 @@
 import { integer, minValue, number, object, pipe, string, ValiError } from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { isSchemaParseError, parseJsonWithSchema, parseJsonWithSchemaOrNull, parseWithSchema } from "@/schemas/parse";
 
 const userSchema = object({

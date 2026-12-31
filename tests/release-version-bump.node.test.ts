@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { run, writeChanges } from "../scripts/release/bump-version.ts";
 import { validateReleaseConfig } from "../scripts/release/validate-release-config.ts";
 

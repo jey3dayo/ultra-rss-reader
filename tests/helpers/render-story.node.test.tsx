@@ -1,7 +1,7 @@
 import type { Decorator, StoryContext } from "@storybook/react-vite";
 import "@testing-library/jest-dom/vitest";
 import { createElement } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import preview from "../../.storybook/preview";
 import { setupBrowserTestDom } from "./browser-test-globals";
 import { renderStory, type StoryDecorator, type StoryLike, type StoryMeta } from "./render-story";

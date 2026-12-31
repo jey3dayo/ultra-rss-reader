@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { holdToConfirm } from "@tests/helpers/hold-to-confirm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { AppConfirmDialog } from "@/components/app-confirm-dialog";
 import { useUiStore } from "@/stores/ui-store";
 

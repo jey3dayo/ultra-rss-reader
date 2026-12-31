@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Globe, Rss } from "lucide-react";
 import { createRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { FeedEditDialogView } from "@/components/reader/feed-edit-dialog-view";
 
 describe("FeedEditDialogView", () => {

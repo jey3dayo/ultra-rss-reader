@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { resolveBrowserViewPresentation } from "@/components/reader/browser-view-presentation";
 
 describe("browser-view-presentation", () => {

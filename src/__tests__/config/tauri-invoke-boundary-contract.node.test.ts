@@ -12,7 +12,7 @@ import {
   walkAst,
 } from "@tests/helpers/ts-source-scan";
 import { parseAst } from "vite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const repoRoot = process.cwd();
 const INVOKE_OWNER_FILE = "src/api/tauri-commands/runtime.ts";

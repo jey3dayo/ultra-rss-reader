@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import i18n from "@tests/helpers/i18n-setup";
 import type { ReactElement } from "react";
 import { I18nextProvider } from "react-i18next";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { BrowserOverlayChrome } from "@/components/reader/browser-overlay-chrome";
 import type {
   BrowserOverlayChromeController,

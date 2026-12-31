@@ -1,5 +1,5 @@
 import { createRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { FeedEditDialogController } from "@/components/reader/feed-edit-dialog.types";
 import { buildFeedEditDialogViewProps } from "@/components/reader/lib/feed-edit-dialog-view-props";
 import i18n from "@/lib/i18n";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { normalizeArticleDisplayTitle } from "@/lib/articles/article-list-item-presentation";
 import { formatSidebarUnreadCount } from "@/lib/sidebar/format-sidebar-unread-count";
 

@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { createDeferred } from "@tests/helpers/deferred";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { PlatformInfo } from "@/api/schemas";
 import { DEFAULT_PLATFORM_CAPABILITIES, DEFAULT_PLATFORM_INFO } from "@/constants/platform";
 

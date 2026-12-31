@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { MockTauriCommandCall } from "@tests/helpers/tauri-types";
 import { parse } from "valibot";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   copyToClipboardArgs,
   SHARE_COMMAND_TEXT_MAX_BYTES,

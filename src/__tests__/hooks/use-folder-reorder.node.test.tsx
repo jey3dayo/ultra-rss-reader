@@ -5,7 +5,7 @@ import { suppressConsoleError } from "@tests/helpers/console-spies";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppError, FolderDto } from "@/api/tauri-commands";
 import { useReorderFolders } from "@/hooks/use-folder-reorder";
 import { queryKeys } from "@/lib/query/query-keys";

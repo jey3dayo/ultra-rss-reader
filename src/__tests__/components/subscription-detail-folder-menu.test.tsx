@@ -4,7 +4,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { sampleAccounts, sampleFeeds } from "@tests/helpers/fixtures";
 import type { MockHandler } from "@tests/helpers/tauri-mocks";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AccountDto, FolderDto } from "@/api/tauri-commands";
 import { SubscriptionDetailFolderMenu } from "@/components/subscriptions-index/subscription-detail-folder-menu";
 import { useUiStore } from "@/stores/ui-store";

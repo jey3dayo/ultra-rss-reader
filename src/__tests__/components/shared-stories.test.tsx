@@ -8,7 +8,7 @@ import {
   type StoryMeta,
 } from "@tests/helpers/render-story";
 import { storybookStoryExportRegistry } from "@tests/helpers/storybook-story-export-registry";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import appToastMeta, { AllVariants as AppToastAllVariants } from "@/components/shared/app-toast-view.stories";
 import copyableReadonlyFieldMeta, {
   Default as CopyableReadonlyFieldDefault,

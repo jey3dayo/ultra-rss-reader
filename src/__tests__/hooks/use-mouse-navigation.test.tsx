@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useMouseNavigation } from "@/hooks/use-mouse-navigation";
 
 const { emitDebugInputTraceMock, executeActionMock } = vi.hoisted(() => ({

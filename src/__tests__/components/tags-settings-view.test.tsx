@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { createDeferred } from "@tests/helpers/deferred";
 import { type ComponentProps, useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { TagsSettingsView } from "@/components/settings/tags-settings-view";
 import i18n from "@/lib/i18n";
 

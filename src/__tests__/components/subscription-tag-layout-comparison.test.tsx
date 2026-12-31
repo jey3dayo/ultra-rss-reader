@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { renderStory } from "@tests/helpers/render-story";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import comparisonMeta, {
   LightBoundary,
   LightCompact,

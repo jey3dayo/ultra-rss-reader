@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { mockDataSeedsEn } from "@/dev/mock-data-demo-en";
 import {
   STORE_SCREENSHOT_ACCOUNT_ID,

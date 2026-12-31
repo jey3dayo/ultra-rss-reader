@@ -1,5 +1,5 @@
 import { safeParse } from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { AccountSyncWarningDetailSchema, AccountSyncWarningSchema, SyncResultSchema } from "@/api/schemas/sync-result";
 
 const retryScheduledWarning = {

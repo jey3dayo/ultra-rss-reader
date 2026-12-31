@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { sampleArticles } from "@tests/helpers/fixtures";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { ArticleDto } from "@/api/tauri-commands";
 import { ArticleContextMenu } from "@/components/reader/article-context-menu";
 import { ArticleTagChips } from "@/components/reader/article-tag-chips";

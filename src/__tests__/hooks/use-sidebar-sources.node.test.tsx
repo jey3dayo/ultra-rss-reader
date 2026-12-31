@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createWrapper } from "@tests/helpers/create-wrapper";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { FeedDto } from "@/api/tauri-commands";
 import { useSidebarSources } from "@/components/reader/hooks/sidebar/use-sidebar-sources";
 

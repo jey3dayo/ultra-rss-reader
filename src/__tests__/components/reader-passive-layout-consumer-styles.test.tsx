@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { mockObserverConstructors } from "@tests/helpers/typed-test-factories";
 import type { RefObject } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ArticleListScreenView } from "@/components/reader/article-list-screen-view";
 import { SelectionSummaryEmptyState } from "@/components/reader/article-selection-summary";
 import { ReaderPassiveLayoutProvider } from "@/components/reader/reader-passive-layout";

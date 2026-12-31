@@ -1,5 +1,5 @@
 import { safeParse } from "valibot";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { useGeneralSettingsViewProps as buildGeneralSettingsViewProps } from "@/components/settings/hooks/use-general-settings-view-props";
 import i18n from "@/lib/i18n";
 import { i18nResourceLocales } from "@/lib/i18n-resources";

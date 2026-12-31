@@ -5,7 +5,7 @@ import { createDeferred } from "@tests/helpers/deferred";
 import { sampleAccounts, sampleFeeds } from "@tests/helpers/fixtures";
 import type { MockHandler } from "@tests/helpers/tauri-mocks";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AccountDto, FolderDto } from "@/api/tauri-commands";
 import { FeedFolderMenu } from "@/components/reader/feed-folder-menu";
 import { ContextMenu } from "@/design-system/context-menu";

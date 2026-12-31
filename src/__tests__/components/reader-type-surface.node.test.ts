@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTypeSurfaceHelper, type TypeSurfaceContract } from "@tests/helpers/type-surface";
 import { remainingTypeSurfaceAllowlist } from "@tests/helpers/type-surface-allowlist";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const repoRoot = process.cwd();
 

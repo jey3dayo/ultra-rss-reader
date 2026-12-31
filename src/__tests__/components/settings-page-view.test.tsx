@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { SettingsPageView } from "@/components/settings/settings-page-view";
 import {
   SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS,

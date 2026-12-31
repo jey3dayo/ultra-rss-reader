@@ -1,5 +1,5 @@
 import { act, fireEvent } from "@testing-library/react";
-import { vi } from "vitest";
+import { vi } from "vite-plus/test";
 import { MOTION_HOLD_CONFIRM_DURATION_MS } from "@/constants";
 
 /**

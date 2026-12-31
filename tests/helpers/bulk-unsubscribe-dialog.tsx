@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
-import { expect, vi } from "vitest";
+import { expect, vi } from "vite-plus/test";
 import type { FeedDto } from "@/api/tauri-commands";
 import { BulkUnsubscribeDialog } from "@/components/subscriptions-index/bulk-unsubscribe-dialog";
 import { BulkUnsubscribeRunner } from "@/components/subscriptions-index/bulk-unsubscribe-runner";

@@ -1,5 +1,5 @@
 import type { Result } from "@praha/byethrow";
-import { expect } from "vitest";
+import { expect } from "vite-plus/test";
 import { expectTauriCommandValidationError, suppressConsoleError } from "./console-spies";
 
 export type CommandValidationBoundary = "args" | "response";

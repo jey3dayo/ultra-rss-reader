@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { extractCommandNames, extractRegisteredRustCommandNames } from "@tests/helpers/tauri-command-contract";
 import { readTauriCommandsSource } from "@tests/helpers/tauri-command-source";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const RUST_COMMANDS_WITHOUT_FRONTEND_WRAPPER: ReadonlySet<string> = new Set(["create_tag_and_assign_article"]);
 

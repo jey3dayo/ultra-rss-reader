@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useArticleListSearch } from "@/components/reader/hooks/article-list/use-article-list-search";
 import { ARTICLE_SEARCH_DEBOUNCE_MS } from "@/constants/reader";
 

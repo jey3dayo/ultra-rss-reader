@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import hookSource from "@/lib/i18n/use-stable-open-translation?raw";
 
 // This is the only automated guard on the fix. The defect appears only when a concurrent

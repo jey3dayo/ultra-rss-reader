@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { FeedDto, LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import type { FetchErrorLabels } from "@/components/subscriptions-index/subscription-detail-fetch-status-card";
 import { SubscriptionDetailPane } from "@/components/subscriptions-index/subscription-detail-pane";

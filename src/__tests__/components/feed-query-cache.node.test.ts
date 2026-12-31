@@ -1,5 +1,5 @@
 import { createTestQueryClient } from "@tests/helpers/create-wrapper";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   invalidateFeedQueries,
   isLatestFeedMutation,

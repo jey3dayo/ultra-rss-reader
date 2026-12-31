@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import type { ReactElement } from "react";
 import { useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ShortcutsHelpModal } from "@/components/reader/shortcuts-help-modal";
 import i18n from "@/lib/i18n";
 import { shortcutDefinitions } from "@/lib/keyboard/keyboard-shortcuts";

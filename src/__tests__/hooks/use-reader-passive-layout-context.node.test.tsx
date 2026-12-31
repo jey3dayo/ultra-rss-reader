@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { mockObserverConstructors } from "@tests/helpers/typed-test-factories";
 import { useCallback } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   useReaderPassiveLayoutBodyRef,
   useReaderPassiveLayoutCard,

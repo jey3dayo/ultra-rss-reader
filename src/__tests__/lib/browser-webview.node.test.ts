@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { toBrowserWebviewBounds, toBrowserWebviewBoundsResult } from "@/lib/browser/browser-webview";
 
 setupBrowserTestDom();

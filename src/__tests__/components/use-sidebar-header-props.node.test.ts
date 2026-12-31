@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { buildSidebarHeaderProps } from "@/components/reader/lib/sidebar-header-props";
 import i18n from "@/lib/i18n";
 

@@ -3,7 +3,7 @@ import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { settingsPreferenceLabelKeys } from "@tests/helpers/settings-fixtures";
 import { safeParse } from "valibot";
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { useAppearanceSettingsViewProps } from "@/components/settings/hooks/use-appearance-settings-view-props";
 import { useGeneralSettingsViewProps } from "@/components/settings/hooks/use-general-settings-view-props";
 import { useReadingSettingsViewProps } from "@/components/settings/hooks/use-reading-settings-view-props";

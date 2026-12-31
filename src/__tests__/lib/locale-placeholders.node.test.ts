@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import enCommon from "@/locales/en/common.json";
 import enReader from "@/locales/en/reader.json";
 import enSettings from "@/locales/en/settings.json";

@@ -4,7 +4,7 @@ import { createSampleAccounts, requireSampleFeed } from "@tests/helpers/api-fixt
 import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { addFeedTagLinksArgs } from "@/api/schemas";
 import type { FeedTagDto } from "@/api/tauri-commands";
 import { SubscriptionsIndexPage } from "@/components/subscriptions-index/subscriptions-index-page";

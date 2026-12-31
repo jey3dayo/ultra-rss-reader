@@ -1,5 +1,5 @@
 import { flushTestMutationObservers } from "@tests/setup";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   FOLDER_REORDER_FOLDER_ID_ATTRIBUTE,
   FOLDER_REORDER_TARGET_ATTRIBUTE,

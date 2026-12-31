@@ -1,5 +1,5 @@
 import i18n from "@tests/helpers/i18n-setup";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { buildCredentialFailureNotice } from "@/components/settings/hooks/account-detail/build-credential-failure-notice";
 import type { CredentialFailureNotice } from "@/lib/account/credential-failure";
 

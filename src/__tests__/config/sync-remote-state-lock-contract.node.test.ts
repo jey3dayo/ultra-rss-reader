@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { collectRustFiles } from "@tests/helpers/rust-source-files";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import accountRsSource from "../../../src-tauri/src/service/sync/freshrss/account/remote_state.rs?raw";
 import unreadReconcileSource from "../../../src-tauri/src/service/sync/freshrss/unread/mod.rs?raw";
 

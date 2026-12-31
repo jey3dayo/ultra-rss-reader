@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { buildLinuxReleaseProvenance } from "../scripts/release/lib/linux-release-provenance.ts";
 import { runLinuxProvenanceCli } from "../scripts/release/lib/linux-release-provenance-cli.ts";
 import { LINUX_PROVENANCE_ASSET_NAME } from "../scripts/release/release-artifact-contract.ts";

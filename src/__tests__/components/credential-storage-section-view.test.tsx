@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { CredentialStorageSectionView } from "@/components/settings/credential-storage-section-view";
 
 type ViewProps = Parameters<typeof CredentialStorageSectionView>[0];

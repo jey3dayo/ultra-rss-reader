@@ -5,7 +5,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import "@tests/helpers/i18n-setup";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { FeedTagSyncStatus } from "@/api/schemas";
 import { SyncSettings } from "@/components/settings/sync-settings";
 import { queryKeys } from "@/lib/query/query-invalidation";

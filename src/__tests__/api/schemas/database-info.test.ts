@@ -1,5 +1,5 @@
 import { parse, safeParse } from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { type DatabaseInfoDto, DatabaseInfoDtoSchema } from "@/api/schemas/database-info";
 
 const getDatabaseInfoResponseFixture = {

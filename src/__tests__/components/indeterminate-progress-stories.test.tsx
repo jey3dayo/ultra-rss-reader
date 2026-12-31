@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { renderStory } from "@tests/helpers/render-story";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { SettingsModalView } from "@/components/settings/settings-modal-view";
 import settingsModalStories, { Loading } from "@/components/settings/settings-modal-view.stories";
 import indeterminateProgressStories, { ToolbarPreview } from "@/components/shared/indeterminate-progress.stories";

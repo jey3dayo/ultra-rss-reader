@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import type { PropsWithChildren } from "react";
 import { useLayoutEffect, useRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   canSaveDirtySettingsEntries,
   createSettingsDirtyStateSnapshot,

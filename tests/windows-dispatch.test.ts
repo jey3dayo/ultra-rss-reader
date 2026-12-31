@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { pickWindowsEnvOverrides, WINDOWS_DISPATCH_ENV_SCHEMA } from "../scripts/lib/windows-dispatch";
 

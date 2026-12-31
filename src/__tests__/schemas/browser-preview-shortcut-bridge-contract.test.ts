@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { APP_ACTIONS } from "@/lib/app-actions";
 import { isShortcutPreferenceKey, shortcutDefinitions, shortcutPrefKey } from "@/lib/keyboard/keyboard-shortcuts";
 import browserWebviewBridgeSource from "../../../src-tauri/src/browser_webview/bridge.rs?raw";

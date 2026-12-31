@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { renderStory } from "@tests/helpers/render-story";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import tagsSettingsMeta, { Default, Empty } from "@/components/settings/tags-settings-view.stories";
 import { TAG_COLOR_PRESETS } from "@/design-system";
 

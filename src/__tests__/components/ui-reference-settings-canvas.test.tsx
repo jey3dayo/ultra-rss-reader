@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ButtonControlsCanvas } from "@/components/storybook/ui-reference-button-controls-canvas.stories";
 import * as controlSpecimens from "@/components/storybook/ui-reference-control-specimens";
 import * as foundationSpecimens from "@/components/storybook/ui-reference-foundation-specimens";

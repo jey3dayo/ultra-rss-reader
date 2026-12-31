@@ -1,5 +1,5 @@
 import { installNodeTestStorage } from "@tests/helpers/node-test-storage";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MAX_STORED_SUBSCRIPTION_REVIEW_STORAGE_LENGTH, STORAGE_KEYS } from "@/constants/storage";
 import { resetRuntimeDiagnosticOnceSuppressionForTests } from "@/lib/runtime/diagnostics";
 import {

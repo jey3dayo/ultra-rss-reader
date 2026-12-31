@@ -1,7 +1,7 @@
 import { render, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { resetTauriRuntimeFlags, setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { APP_EVENTS } from "@/constants/events";
 import { useMenuEvents } from "@/hooks/use-menu-events";
 import type { AppAction } from "@/lib/app-actions";

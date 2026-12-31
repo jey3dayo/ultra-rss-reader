@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 import { mockAccounts } from "@/dev/mock-data";
 import { resetDevMockDataState } from "@/dev/mock-state";
 import {

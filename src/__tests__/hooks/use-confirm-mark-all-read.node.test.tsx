@@ -2,7 +2,7 @@ import "@testing-library/react/dont-cleanup-after-each";
 import { Result } from "@praha/byethrow";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { closeBrowserWebview } from "@/api/tauri-commands";
 import { useConfirmMarkAllRead } from "@/hooks/use-confirm-mark-all-read";
 import { usePreferencesStore } from "@/stores/preferences-store";

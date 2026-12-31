@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createDeferred } from "@tests/helpers/deferred";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { TagsSettings } from "@/components/settings/tags-settings";
 import i18n from "@/lib/i18n";
 import { useUiStore } from "@/stores/ui-store";

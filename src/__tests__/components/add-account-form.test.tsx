@@ -7,7 +7,7 @@ import { sampleAccounts } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { AddAccountForm } from "@/components/settings/add-account/controller";
 import { ServicePicker } from "@/components/settings/add-account/service-picker";
 import { buildServicePickerCategories } from "@/components/settings/add-account/service-picker-categories";

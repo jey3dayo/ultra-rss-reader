@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   buildPortWaitTimeoutMessage,
   buildViteSpawnSpec,
@@ -15,6 +15,14 @@ describe("classifyPortOwnerCommandLine", () => {
 
   it("treats the vite node entrypoint as restartable", () => {
     expect(classifyPortOwnerCommandLine("node ./node_modules/vite/bin/vite.js")).toBe("vite");
+  });
+
+  it("treats pnpm exec vp dev as restartable", () => {
+    expect(classifyPortOwnerCommandLine("pnpm exec vp dev")).toBe("vite");
+  });
+
+  it("treats the vite-plus node entrypoint as restartable", () => {
+    expect(classifyPortOwnerCommandLine("node ./node_modules/vite-plus/bin/vp dev --port 1420")).toBe("vite");
   });
 
   it("treats quoted Windows vite entrypoints with args as restartable", () => {
@@ -112,15 +120,15 @@ describe("buildViteSpawnSpec", () => {
     const spawnSpec = buildViteSpawnSpec("file:///C:/repo/scripts/tauri-dev-vite-manager.ts");
 
     expect(spawnSpec.command).toBe(process.execPath);
-    expect(spawnSpec.args).toHaveLength(6);
-    expect(spawnSpec.args[0]).toMatch(/node_modules[\\/]+vite[\\/]+bin[\\/]+vite\.js$/);
-    expect(spawnSpec.args.slice(1)).toEqual(["--host", "127.0.0.1", "--port", "1420", "--strictPort"]);
+    expect(spawnSpec.args).toHaveLength(7);
+    expect(spawnSpec.args[0]).toMatch(/node_modules[\\/]+vite-plus[\\/]+bin[\\/]+vp$/);
+    expect(spawnSpec.args.slice(1)).toEqual(["dev", "--host", "127.0.0.1", "--port", "1420", "--strictPort"]);
   });
 
   it("uses the same explicit port that the manager checks before launch", () => {
     const spawnSpec = buildViteSpawnSpec("file:///C:/repo/scripts/tauri-dev-vite-manager.ts", 1432);
 
-    expect(spawnSpec.args.slice(1)).toEqual(["--host", "127.0.0.1", "--port", "1432", "--strictPort"]);
+    expect(spawnSpec.args.slice(1)).toEqual(["dev", "--host", "127.0.0.1", "--port", "1432", "--strictPort"]);
   });
 });
 

@@ -5,7 +5,7 @@ import { expectTauriCommandValidationError, suppressConsoleError } from "@tests/
 import { extractRustStructFields, runValidationCommandCases } from "@tests/helpers/tauri-command-contract";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { parse } from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   BrowserWebviewDiagnosticsPayloadSchema,
   BrowserWebviewFallbackPayloadSchema,

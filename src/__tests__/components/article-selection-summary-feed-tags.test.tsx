@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { sampleFeeds, sampleFolders } from "@tests/helpers/fixtures";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it } from "vite-plus/test";
 import type { FeedTagDto } from "@/api/tauri-commands";
 import { SelectionSummaryEmptyState } from "@/components/reader/article-selection-summary";
 import type { ArticleViewSummaryState } from "@/lib/articles/article-view";

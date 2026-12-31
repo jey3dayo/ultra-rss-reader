@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { sampleArticles, sampleFeeds, sampleTags } from "@tests/helpers/fixtures";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { FolderDto } from "@/api/tauri-commands";
 import {
   buildArticleViewSummaryResult,

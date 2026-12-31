@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { AppLayoutLazyPaneFallback, type AppLayoutLazyPaneKind } from "@/components/app-layout-lazy-pane-fallback";
 
 const PANE_SHELL_TEST_IDS: ReadonlyArray<[AppLayoutLazyPaneKind, string]> = [

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { FeedDto, RemoteFeedSyncStatusDto } from "@/api/tauri-commands";
 import { isBridgeFeedUrl, resolveRemoteFeedFetchFailures } from "@/lib/subscriptions/remote-feed-fetch-failure";
 

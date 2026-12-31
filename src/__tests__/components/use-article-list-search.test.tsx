@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { createRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ArticleListHeaderSearch } from "@/components/reader/article-list-header-search";
 
 describe("useArticleListSearch", () => {

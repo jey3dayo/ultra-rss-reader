@@ -1,4 +1,4 @@
-import { expect, vi } from "vitest";
+import { expect, vi } from "vite-plus/test";
 import type { AppError } from "@/api/tauri-commands";
 
 export function suppressConsoleError(): ReturnType<typeof vi.spyOn> {

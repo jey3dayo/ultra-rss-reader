@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { FeedDto, FolderDto } from "@/api/tauri-commands";
 import {
   resolveSidebarStartupExpandedFolderIds,

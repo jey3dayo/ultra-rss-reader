@@ -1,5 +1,5 @@
 import { renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { FeedDto } from "@/api/tauri-commands";
 import { useSameSiteFeedIndex } from "./use-same-site-feed-index";
 

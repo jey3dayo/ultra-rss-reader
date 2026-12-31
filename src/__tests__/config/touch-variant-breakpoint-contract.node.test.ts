@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { MOBILE_LAYOUT_BREAKPOINT_PX } from "@/constants/ui-layout";
 
 function readTouchVariantBlock(): string {

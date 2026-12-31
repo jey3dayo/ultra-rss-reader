@@ -1,5 +1,5 @@
 import { Result } from "@praha/byethrow";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   isWindowAlwaysOnTop,
   isWindowFullscreen,
