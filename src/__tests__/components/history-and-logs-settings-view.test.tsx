@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
@@ -36,6 +36,14 @@ function resetHistoryQuery() {
   historyQuery.data = [];
   historyQuery.isFetching = false;
   historyQuery.refetch.mockReset();
+}
+
+function getSectionByHeading(headingName: string): HTMLElement {
+  const section = screen.getByRole("heading", { name: headingName }).closest("section");
+  if (section === null) {
+    throw new Error(`Missing section for heading: ${headingName}`);
+  }
+  return section;
 }
 
 function buildEntries(count: number): HistoryAndLogsEntryViewModel[] {
@@ -284,23 +292,26 @@ describe("HistoryAndLogsSettings log directory", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     render(<HistoryAndLogsSettings />, { wrapper: createWrapper() });
 
-    expect(await screen.findByText("Failed notifications could not be loaded.")).toBeInTheDocument();
+    const logsSection = getSectionByHeading("Logs");
+    const historySection = getSectionByHeading("Warning and error records");
 
-    await user.click(screen.getByRole("button", { name: "Open log directory" }));
-    expect(
-      await screen.findByText("Failed to open log directory: Synthetic log directory failure"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Failed notifications could not be loaded.")).toBeInTheDocument();
+    expect(await within(historySection).findByRole("alert")).toHaveTextContent(
+      "Failed notifications could not be loaded.",
+    );
 
-    await user.click(screen.getByRole("button", { name: "Reload" }));
+    await user.click(within(logsSection).getByRole("button", { name: "Open log directory" }));
+    expect(await within(logsSection).findByRole("alert")).toHaveTextContent(
+      "Failed to open log directory: Synthetic log directory failure",
+    );
+    expect(within(historySection).getByRole("alert")).toHaveTextContent("Failed notifications could not be loaded.");
+
+    await user.click(within(historySection).getByRole("button", { name: "Reload" }));
     expect(historyQuery.refetch).toHaveBeenCalledTimes(1);
 
     failOpenLogDir = false;
-    await user.click(screen.getByRole("button", { name: "Open log directory" }));
+    await user.click(within(logsSection).getByRole("button", { name: "Open log directory" }));
     await waitFor(() => {
-      expect(
-        screen.queryByText("Failed to open log directory: Synthetic log directory failure"),
-      ).not.toBeInTheDocument();
+      expect(within(logsSection).queryByRole("alert")).not.toBeInTheDocument();
     });
     expect(recorder.calls.filter((call) => call.cmd === "open_log_dir")).toHaveLength(2);
   });
