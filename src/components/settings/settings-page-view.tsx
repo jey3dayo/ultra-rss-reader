@@ -4,10 +4,10 @@ import { SettingsLoadingActionButton } from "@/components/settings/settings-load
 import type { SettingsPageControl, SettingsPageViewProps } from "@/components/settings/settings-page.types";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
+import { SettingsEditorGrid } from "@/components/settings/shared/settings-editor-grid";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import {
   SETTINGS_CONTROL_SURFACE_CLASS,
-  SETTINGS_DETAIL_MAX_WIDTH_CLASS,
   SETTINGS_SECTION_PADDING_CLASS,
 } from "@/components/settings/shared/settings-surface";
 import { MOTION_CONTENT_SWAP_CLASS_NAME } from "@/constants/motion";
@@ -179,16 +179,10 @@ const sectionNoteVariants = cva("", {
   variants: { density: { default: "", compact: "mt-1 text-(length:--font-size-xs) leading-4 sm:mt-1" } },
 });
 
-const sectionColumnKeys = ["primary", "secondary"] as const;
-
 export function SettingsPageView({ title, sections, sectionSurface = "flat" }: SettingsPageViewProps) {
   const usesSectionGrid = sections.length > 1;
-  const singleSectionAlign = sections[0]?.density === "compact" ? "dense" : "compact";
-  const gridColumns = usesSectionGrid
-    ? [sections.filter((_, index) => index % 2 === 0), sections.filter((_, index) => index % 2 === 1)]
-    : [sections];
 
-  const renderSection = (section: SettingsPageViewProps["sections"][number], index: number) => (
+  const renderSection = (section: SettingsPageViewProps["sections"][number]) => (
     <SettingsSection
       key={section.id}
       heading={section.heading}
@@ -198,7 +192,6 @@ export function SettingsPageView({ title, sections, sectionSurface = "flat" }: S
       className={cn(
         section.motionPhase && MOTION_CONTENT_SWAP_CLASS_NAME,
         sectionSurface === "flat" && sectionPaddingVariants({ density: section.density }),
-        !usesSectionGrid && index !== sections.length - 1 && "mb-4 sm:mb-5",
       )}
       headingClassName={sectionHeadingVariants({ density: section.density })}
       noteClassName={sectionNoteVariants({ density: section.density })}
@@ -219,28 +212,27 @@ export function SettingsPageView({ title, sections, sectionSurface = "flat" }: S
     </SettingsSection>
   );
 
+  const gridColumns = usesSectionGrid
+    ? [
+        {
+          key: "primary",
+          content: sections.filter((_, index) => index % 2 === 0).map(renderSection),
+        },
+        {
+          key: "secondary",
+          content: sections.filter((_, index) => index % 2 === 1).map(renderSection),
+        },
+      ]
+    : [{ key: "primary", content: sections.map(renderSection) }];
+
   return (
-    <SettingsContentLayout
-      title={title}
-      titleLayout="stacked-left"
-      maxWidthClassName={usesSectionGrid ? undefined : SETTINGS_DETAIL_MAX_WIDTH_CLASS}
-      alignTitleToCardContent={usesSectionGrid ? undefined : singleSectionAlign}
-      outerTestId="settings-page-root"
-    >
-      <div
-        data-testid={usesSectionGrid ? "settings-section-grid" : undefined}
-        className={cn(usesSectionGrid ? "grid gap-3 xl:grid-cols-2 xl:items-start xl:gap-4" : undefined)}
-      >
-        {gridColumns.map((columnSections, columnIndex) => (
-          <div
-            key={sectionColumnKeys[columnIndex] ?? columnSections.map((section) => section.id).join(":")}
-            data-testid={usesSectionGrid ? "settings-section-column" : undefined}
-            className={cn(usesSectionGrid && "grid gap-3 xl:gap-4")}
-          >
-            {columnSections.map((section, index) => renderSection(section, index))}
-          </div>
-        ))}
-      </div>
+    <SettingsContentLayout title={title} outerTestId="settings-page-root">
+      <SettingsEditorGrid
+        columns={gridColumns}
+        containerTestId={usesSectionGrid ? "settings-section-grid-container" : undefined}
+        gridTestId={usesSectionGrid ? "settings-section-grid" : undefined}
+        columnTestId={usesSectionGrid ? "settings-section-column" : undefined}
+      />
     </SettingsContentLayout>
   );
 }

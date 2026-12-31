@@ -54,7 +54,7 @@ describe("SettingsPageView", () => {
     expect(screen.getByRole("combobox", { name: "Language" })).toHaveClass("w-full");
   });
 
-  it("caps single-section pages at the detail width with compact card alignment", () => {
+  it("uses the full content pane width for single-section pages", () => {
     render(
       <SettingsPageView
         title="Info"
@@ -70,31 +70,49 @@ describe("SettingsPageView", () => {
 
     const header = screen.getByTestId("settings-content-header");
 
-    expect(header.firstElementChild).toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
-    expect(header.firstElementChild).toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+    expect(header.firstElementChild).toHaveClass("w-full", "px-5", "sm:px-6");
+    expect(header.firstElementChild).not.toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
+    expect(header.firstElementChild).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+    expect(header.firstElementChild).not.toHaveClass(SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS);
     expect(screen.queryByTestId("settings-section-grid")).not.toBeInTheDocument();
   });
 
-  it("uses dense card alignment for a single compact-density section", () => {
-    render(
-      <SettingsPageView
-        title="Development"
-        sections={[
-          {
-            id: "developer-mode",
-            heading: "Developer mode",
-            density: "compact",
-            controls: [{ id: "dev-mode", type: "switch", label: "Developer mode", checked: false, onChange: vi.fn() }],
-          },
-        ]}
-      />,
+  it("keeps the header and body alignment identical when developer mode adds sections", () => {
+    const developerModeSection = {
+      id: "developer-mode",
+      heading: "Developer mode",
+      density: "compact" as const,
+      controls: [
+        { id: "dev-mode", type: "switch" as const, label: "Developer mode", checked: false, onChange: vi.fn() },
+      ],
+    };
+    const browserSection = {
+      id: "browser",
+      heading: "Browser",
+      controls: [
+        { id: "browser-hud", type: "switch" as const, label: "Show layout HUD", checked: true, onChange: vi.fn() },
+      ],
+    };
+
+    const { unmount } = render(<SettingsPageView title="Development" sections={[developerModeSection]} />);
+    const singleHeaderClass = screen.getByTestId("settings-content-header").firstElementChild?.className;
+
+    expect(screen.getByTestId("settings-content-header").firstElementChild).toHaveClass("px-5", "sm:px-6");
+    expect(screen.getByTestId("settings-content-header").firstElementChild).not.toHaveClass(
+      SETTINGS_DETAIL_MAX_WIDTH_CLASS,
+    );
+    expect(screen.getByTestId("settings-content-header").firstElementChild).not.toHaveClass(
+      SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS,
     );
 
-    const headerContent = screen.getByTestId("settings-content-header").firstElementChild;
+    unmount();
+    render(<SettingsPageView title="Development" sections={[developerModeSection, browserSection]} />);
 
-    expect(headerContent).toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
-    expect(headerContent).toHaveClass(SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS);
-    expect(headerContent).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+    const multiHeader = screen.getByTestId("settings-content-header").firstElementChild;
+    expect(multiHeader?.className).toBe(singleHeaderClass);
+    expect(multiHeader).not.toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
+    expect(multiHeader).not.toHaveClass(SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS);
+    expect(screen.getByTestId("settings-section-grid-container")).toHaveClass("@container");
   });
 
   it("keeps multi-section pages full width with pane-edge header alignment", () => {
@@ -124,6 +142,7 @@ describe("SettingsPageView", () => {
     expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
     expect(header.firstElementChild).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
     expect(screen.getByTestId("settings-section-grid")).toBeInTheDocument();
+    expect(screen.getByTestId("settings-section-grid-container")).toHaveClass("@container");
   });
 
   it("keeps the card surface when explicitly requested", () => {
@@ -307,7 +326,7 @@ describe("SettingsPageView", () => {
     expect(command).not.toHaveClass("text-right");
   });
 
-  it("packs multiple settings sections into compact desktop columns", () => {
+  it("packs multiple settings sections into container-driven equal columns", () => {
     render(
       <SettingsPageView
         title="General"
@@ -357,13 +376,19 @@ describe("SettingsPageView", () => {
       />,
     );
 
-    expect(screen.getByTestId("settings-section-grid")).toHaveClass("gap-3", "xl:grid-cols-2", "xl:gap-4");
+    const grid = screen.getByTestId("settings-section-grid");
+    expect(grid).toHaveClass("grid", "items-start", "gap-4", "@min-[45rem]:grid-cols-2");
+    expect(grid).not.toHaveClass("xl:grid-cols-2", "md:grid-cols-2");
+    expect(grid.parentElement).toHaveClass("@container");
     const columns = screen.getAllByTestId("settings-section-column");
     expect(columns).toHaveLength(2);
-    expect(columns[0]).toHaveClass("gap-3", "xl:gap-4");
+    expect(columns[0]).toHaveClass("grid", "min-w-0", "gap-4");
+    expect(columns[1]).toHaveClass("grid", "min-w-0", "gap-4");
     expect(screen.getByRole("heading", { name: "App" }).parentElement?.parentElement).toBe(
       screen.getByRole("heading", { name: "Sync" }).parentElement?.parentElement,
     );
+    expect(columns[0]).toContainElement(screen.getByRole("heading", { name: "App" }));
+    expect(columns[1]).toContainElement(screen.getByRole("heading", { name: "Sidebar" }));
   });
 
   it("uses the shared labeled input row for text controls with inline actions", async () => {

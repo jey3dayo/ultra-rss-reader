@@ -158,186 +158,203 @@ export function MuteSettingsView({
 
   return (
     <>
-      <SettingsContentLayout
-        title={title}
-        titleLayout="stacked-left"
-        maxWidthClassName="max-w-[960px]"
-        outerTestId="mute-settings-root"
-      >
-        <SettingsEditorGrid>
-          <div className="grid gap-4">
-            <SettingsSection
-              heading={addHeading}
-              note={intro}
-              surface="flat"
-              className={SETTINGS_SECTION_PADDING_CLASS}
-            >
-              <form data-testid="mute-settings-add-row" onSubmit={handleAddSubmit} className="space-y-2.5">
-                <LabeledControlRow
-                  label={keywordLabel}
-                  htmlFor="mute-keyword"
-                  description={keywordHint}
-                  labelAccessory={
-                    <SettingsInfoPopover title={keywordLabel} content={keywordHelp} ariaLabel={keywordInfoAriaLabel} />
-                  }
-                  className="min-h-0 border-b-0 py-0 lg:grid-cols-1 lg:gap-y-1.5"
-                  labelClassName="text-(length:--font-size-xs)"
-                >
-                  {({ descriptionId }) => (
-                    <Input
-                      id="mute-keyword"
-                      name="mute_keyword"
-                      value={keywordValue}
-                      onChange={(event) => onKeywordChange(event.currentTarget.value)}
-                      placeholder={keywordPlaceholder}
-                      aria-describedby={descriptionId}
-                      className={SETTINGS_CONTROL_SURFACE_CLASS}
-                    />
-                  )}
-                </LabeledControlRow>
-                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
-                  <ActionSelectControl
-                    label={scopeAriaLabel}
-                    name="mute_keyword_scope"
-                    value={scopeValue}
-                    options={scopeOptions}
-                    onValueChange={(value) =>
-                      handleMuteKeywordScopeSelectValue(value, onScopeChange, {
-                        source: "add-row",
-                      })
-                    }
-                    triggerClassName={cn("w-full min-w-0", SETTINGS_CONTROL_SURFACE_CLASS)}
-                  />
-                  <SettingsLoadingActionButton
-                    type="submit"
-                    size="standalone"
-                    disabled={addDisabled}
-                    loading={addPending}
-                    loadingLabel={addPendingLabel}
+      <SettingsContentLayout title={title} outerTestId="mute-settings-root">
+        <SettingsEditorGrid
+          containerTestId="mute-settings-grid-container"
+          gridTestId="mute-settings-grid"
+          columnTestId="mute-settings-column"
+          columns={[
+            {
+              key: "primary",
+              content: (
+                <>
+                  <SettingsSection
+                    heading={addHeading}
+                    note={intro}
+                    surface="flat"
+                    className={SETTINGS_SECTION_PADDING_CLASS}
                   >
-                    {addLabel}
-                  </SettingsLoadingActionButton>
-                </div>
-                <MuteSettingsErrorAlert message={addErrorMessage} />
-              </form>
-            </SettingsSection>
-
-            <SettingsSection heading={autoMarkReadHeading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
-              <LabeledControlRow
-                label={autoMarkReadLabel}
-                description={autoMarkReadSummary}
-                labelAccessory={
-                  <SettingsInfoPopover
-                    title={autoMarkReadLabel}
-                    content={autoMarkReadHint}
-                    ariaLabel={autoMarkReadInfoAriaLabel}
-                  />
-                }
-              >
-                <GradientSwitch
-                  checked={autoMarkReadChecked}
-                  disabled={autoMarkReadDisabled}
-                  aria-label={autoMarkReadLabel}
-                  onCheckedChange={onAutoMarkReadChange}
-                />
-              </LabeledControlRow>
-              <MuteSettingsErrorAlert message={autoMarkReadErrorMessage} className="mt-2.5" />
-            </SettingsSection>
-          </div>
-
-          <SettingsSection
-            heading={savedHeading}
-            surface="flat"
-            className={SETTINGS_SECTION_PADDING_CLASS}
-            headingClassName="mb-2"
-          >
-            <MuteSettingsErrorAlert message={ruleScopeErrorMessage} className="mb-2" />
-            {loadRecovery && (
-              <div className="flex flex-wrap items-center gap-2">
-                {loadRecovery.retrying ? (
-                  <p role="status" className="min-w-0 flex-auto py-2 text-sm text-foreground-soft">
-                    {loadRecovery.message}
-                  </p>
-                ) : (
-                  <MuteSettingsErrorAlert message={loadRecovery.message} className="min-w-0 flex-auto" />
-                )}
-                <SettingsLoadingActionButton
-                  type="button"
-                  size="standalone"
-                  loading={loadRecovery.retrying}
-                  focusableWhenDisabled
-                  onClick={loadRecovery.onRetry}
-                >
-                  {loadRecovery.retryLabel}
-                </SettingsLoadingActionButton>
-              </div>
-            )}
-            {loadingMessage && (
-              <p role="status" className="py-2 text-sm text-foreground-soft">
-                {loadingMessage}
-              </p>
-            )}
-            {hasSavedList && rules.length === 0 && (
-              <p
-                {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
-                className={cn(
-                  MOTION_CONTENT_SWAP_CLASS_NAME,
-                  "border-b py-2 text-sm text-foreground-soft",
-                  SETTINGS_DIVIDER_CLASS,
-                )}
-              >
-                {emptyState}
-              </p>
-            )}
-            {rules.length > 0 && (
-              <div>
-                {rules.map((rule) => (
-                  <div
-                    key={rule.id}
-                    data-testid={`mute-settings-row-${rule.id}`}
-                    className={cn(
-                      "motion-contextual-surface flex items-center justify-between gap-3 border-b last:border-b-0",
-                      SETTINGS_LIST_ROW_CLASS,
-                      SETTINGS_DIVIDER_CLASS,
-                    )}
-                  >
-                    <span
-                      className="min-w-0 flex-1 truncate text-(length:--font-size-sm) leading-[1.35] text-[color:var(--form-row-label)]"
-                      dir="auto"
-                      title={rule.keyword}
-                    >
-                      {rule.keyword}
-                    </span>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <ActionSelectControl
-                        label={rule.keyword}
-                        ariaLabel={savedScopeAriaLabel(rule.keyword)}
-                        value={rule.scope}
-                        options={scopeOptions}
-                        onValueChange={(value) =>
-                          handleMuteKeywordScopeSelectValue(value, (scope) => onRuleScopeChange(rule.id, scope), {
-                            source: "saved-rule",
-                            ruleId: rule.id,
-                          })
+                    <form data-testid="mute-settings-add-row" onSubmit={handleAddSubmit} className="space-y-2.5">
+                      <LabeledControlRow
+                        label={keywordLabel}
+                        htmlFor="mute-keyword"
+                        description={keywordHint}
+                        labelAccessory={
+                          <SettingsInfoPopover
+                            title={keywordLabel}
+                            content={keywordHelp}
+                            ariaLabel={keywordInfoAriaLabel}
+                          />
                         }
-                        triggerClassName={cn("w-[9.5rem]", SETTINGS_CONTROL_SURFACE_CLASS)}
-                      />
-                      <SettingsActionButton
-                        type="button"
-                        size="icon"
-                        tone="danger"
-                        aria-label={deleteLabel}
-                        onClick={() => onRequestDelete(rule.id)}
+                        className="min-h-0 border-b-0 py-0 lg:grid-cols-1 lg:gap-y-1.5"
+                        labelClassName="text-(length:--font-size-xs)"
                       >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
-                      </SettingsActionButton>
+                        {({ descriptionId }) => (
+                          <Input
+                            id="mute-keyword"
+                            name="mute_keyword"
+                            value={keywordValue}
+                            onChange={(event) => onKeywordChange(event.currentTarget.value)}
+                            placeholder={keywordPlaceholder}
+                            aria-describedby={descriptionId}
+                            className={SETTINGS_CONTROL_SURFACE_CLASS}
+                          />
+                        )}
+                      </LabeledControlRow>
+                      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
+                        <ActionSelectControl
+                          label={scopeAriaLabel}
+                          name="mute_keyword_scope"
+                          value={scopeValue}
+                          options={scopeOptions}
+                          onValueChange={(value) =>
+                            handleMuteKeywordScopeSelectValue(value, onScopeChange, {
+                              source: "add-row",
+                            })
+                          }
+                          triggerClassName={cn("w-full min-w-0", SETTINGS_CONTROL_SURFACE_CLASS)}
+                        />
+                        <SettingsLoadingActionButton
+                          type="submit"
+                          size="standalone"
+                          disabled={addDisabled}
+                          loading={addPending}
+                          loadingLabel={addPendingLabel}
+                        >
+                          {addLabel}
+                        </SettingsLoadingActionButton>
+                      </div>
+                      <MuteSettingsErrorAlert message={addErrorMessage} />
+                    </form>
+                  </SettingsSection>
+
+                  <SettingsSection
+                    heading={autoMarkReadHeading}
+                    surface="flat"
+                    className={SETTINGS_SECTION_PADDING_CLASS}
+                  >
+                    <LabeledControlRow
+                      label={autoMarkReadLabel}
+                      description={autoMarkReadSummary}
+                      labelAccessory={
+                        <SettingsInfoPopover
+                          title={autoMarkReadLabel}
+                          content={autoMarkReadHint}
+                          ariaLabel={autoMarkReadInfoAriaLabel}
+                        />
+                      }
+                    >
+                      <GradientSwitch
+                        checked={autoMarkReadChecked}
+                        disabled={autoMarkReadDisabled}
+                        aria-label={autoMarkReadLabel}
+                        onCheckedChange={onAutoMarkReadChange}
+                      />
+                    </LabeledControlRow>
+                    <MuteSettingsErrorAlert message={autoMarkReadErrorMessage} className="mt-2.5" />
+                  </SettingsSection>
+                </>
+              ),
+            },
+            {
+              key: "saved",
+              content: (
+                <SettingsSection
+                  heading={savedHeading}
+                  surface="flat"
+                  className={SETTINGS_SECTION_PADDING_CLASS}
+                  headingClassName="mb-2"
+                >
+                  <MuteSettingsErrorAlert message={ruleScopeErrorMessage} className="mb-2" />
+                  {loadRecovery && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {loadRecovery.retrying ? (
+                        <p role="status" className="min-w-0 flex-auto py-2 text-sm text-foreground-soft">
+                          {loadRecovery.message}
+                        </p>
+                      ) : (
+                        <MuteSettingsErrorAlert message={loadRecovery.message} className="min-w-0 flex-auto" />
+                      )}
+                      <SettingsLoadingActionButton
+                        type="button"
+                        size="standalone"
+                        loading={loadRecovery.retrying}
+                        focusableWhenDisabled
+                        onClick={loadRecovery.onRetry}
+                      >
+                        {loadRecovery.retryLabel}
+                      </SettingsLoadingActionButton>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </SettingsSection>
-        </SettingsEditorGrid>
+                  )}
+                  {loadingMessage && (
+                    <p role="status" className="py-2 text-sm text-foreground-soft">
+                      {loadingMessage}
+                    </p>
+                  )}
+                  {hasSavedList && rules.length === 0 && (
+                    <p
+                      {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
+                      className={cn(
+                        MOTION_CONTENT_SWAP_CLASS_NAME,
+                        "border-b py-2 text-sm text-foreground-soft",
+                        SETTINGS_DIVIDER_CLASS,
+                      )}
+                    >
+                      {emptyState}
+                    </p>
+                  )}
+                  {rules.length > 0 && (
+                    <div>
+                      {rules.map((rule) => (
+                        <div
+                          key={rule.id}
+                          data-testid={`mute-settings-row-${rule.id}`}
+                          className={cn(
+                            "motion-contextual-surface flex items-center justify-between gap-3 border-b last:border-b-0",
+                            SETTINGS_LIST_ROW_CLASS,
+                            SETTINGS_DIVIDER_CLASS,
+                          )}
+                        >
+                          <span
+                            className="min-w-0 flex-1 truncate text-(length:--font-size-sm) leading-[1.35] text-[color:var(--form-row-label)]"
+                            dir="auto"
+                            title={rule.keyword}
+                          >
+                            {rule.keyword}
+                          </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <ActionSelectControl
+                              label={rule.keyword}
+                              ariaLabel={savedScopeAriaLabel(rule.keyword)}
+                              value={rule.scope}
+                              options={scopeOptions}
+                              onValueChange={(value) =>
+                                handleMuteKeywordScopeSelectValue(value, (scope) => onRuleScopeChange(rule.id, scope), {
+                                  source: "saved-rule",
+                                  ruleId: rule.id,
+                                })
+                              }
+                              triggerClassName={cn("w-[9.5rem]", SETTINGS_CONTROL_SURFACE_CLASS)}
+                            />
+                            <SettingsActionButton
+                              type="button"
+                              size="icon"
+                              tone="danger"
+                              aria-label={deleteLabel}
+                              onClick={() => onRequestDelete(rule.id)}
+                            >
+                              <Trash2 className="size-3.5" aria-hidden="true" />
+                            </SettingsActionButton>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </SettingsSection>
+              ),
+            },
+          ]}
+        />
       </SettingsContentLayout>
 
       <ConfirmDialogView
