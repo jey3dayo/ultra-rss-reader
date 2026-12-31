@@ -149,10 +149,18 @@ export function useSettingsModalViewProps({
     open: settingsOpen,
     title: t("preferences"),
     closeLabel: t("close_preferences"),
-    navigation: <SettingsNavView items={navItems} onSelectCategory={handleSelectCategory} disabled={setupLocked} />,
+    navigation: (
+      <SettingsNavView
+        ariaLabel={String(t("preferences"))}
+        items={navItems}
+        onSelectCategory={handleSelectCategory}
+        disabled={setupLocked}
+      />
+    ),
     accountsHeading: t("accounts_heading"),
     accountsNavigation: (
       <AccountsNavView
+        ariaLabel={String(t("accounts_heading"))}
         accounts={accountItems}
         addAccountLabel={t("add_account_ellipsis")}
         isAddAccountActive={settingsAddAccount}
@@ -175,6 +183,7 @@ export function useSettingsModalViewProps({
       settingsAddAccountInitialKind,
     }),
     isLoading: settingsLoading,
+    loadingLabel: String(t("common:loading")),
     isCloseDisabled: setupLocked,
     lockMessage: setupLockReason ?? undefined,
     onClose: () => {

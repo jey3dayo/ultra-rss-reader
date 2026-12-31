@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { useSettingsModalViewProps } from "@/components/settings/hooks/use-settings-modal-view-props";
+import i18n from "@/lib/i18n";
 
 const accountFixture = {
   id: "acc-1",
@@ -224,5 +225,83 @@ describe("useSettingsModalViewProps leave guard", () => {
     const viewProps = buildViewProps({ leaveConfirmation });
 
     expect(viewProps.leaveConfirmation).toBe(leaveConfirmation);
+  });
+});
+
+describe("useSettingsModalViewProps accessibility labels", () => {
+  afterEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+
+  const buildLocalizedViewProps = (settingsAccountId: string | null) => {
+    const t = (key: string): string =>
+      key === "common:loading" ? i18n.t("common:loading") : i18n.t(`settings:${key}`, { defaultValue: "" });
+    return useSettingsModalViewProps({
+      t,
+      settingsOpen: true,
+      settingsCategory: "general",
+      settingsAccountId,
+      settingsAddAccount: false,
+      settingsAddAccountInitialKind: null,
+      settingsLoading: true,
+      accounts: [accountFixture, { ...accountFixture, id: "acc-2", name: "Local", kind: "Local" }],
+      content: <div>Settings content</div>,
+      closeSettings: vi.fn(),
+      openSettings: vi.fn(),
+      setSettingsCategory: vi.fn(),
+      openSettingsAccount: vi.fn(),
+      openSettingsAddAccount: vi.fn(),
+    });
+  };
+
+  it.each([
+    {
+      language: "ja" as const,
+      navigationName: "環境設定",
+      accountsName: "アカウント",
+      loadingLabel: "読み込み中…",
+    },
+    {
+      language: "en" as const,
+      navigationName: "Settings",
+      accountsName: "Accounts",
+      loadingLabel: "Loading…",
+    },
+  ])(
+    "names the settings navigation, accounts group, and loading progress ($language)",
+    async ({ language, navigationName, accountsName, loadingLabel }) => {
+      await i18n.changeLanguage(language);
+      const viewProps = buildLocalizedViewProps(null);
+
+      expect(viewProps.loadingLabel).toBe(loadingLabel);
+
+      render(
+        <div>
+          {viewProps.navigation}
+          {viewProps.accountsNavigation}
+        </div>,
+      );
+
+      expect(screen.getByRole("navigation", { name: navigationName })).toBeInTheDocument();
+      expect(screen.getByRole("group", { name: accountsName })).toBeInTheDocument();
+      const currentItems = screen
+        .getAllByRole("button")
+        .filter((button) => button.getAttribute("aria-current") === "page");
+      expect(currentItems).toHaveLength(1);
+      expect(currentItems[0]).toHaveAccessibleName(i18n.t("settings:nav.general"));
+    },
+  );
+
+  it("keeps only the selected account current when an account detail is open", async () => {
+    await i18n.changeLanguage("ja");
+    const viewProps = buildLocalizedViewProps("acc-1");
+
+    render(<div>{viewProps.accountsNavigation}</div>);
+
+    const currentItems = screen
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("aria-current") === "page");
+    expect(currentItems).toHaveLength(1);
+    expect(currentItems[0]).toHaveAccessibleName(/FreshRSS/);
   });
 });

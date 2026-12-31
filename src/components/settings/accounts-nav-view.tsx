@@ -10,6 +10,7 @@ type AccountNavSelectHandler = (accountId: string) => void;
 export type { AccountNavItem } from "./accounts-nav-model";
 
 export type AccountsNavViewProps = {
+  ariaLabel?: string;
   accounts: AccountNavItem[];
   addAccountLabel: string;
   isAddAccountActive: boolean;
@@ -46,6 +47,7 @@ const ACCOUNT_ICON_BY_KIND: Record<string, ReactNode> = Object.fromEntries(
 );
 
 export function AccountsNavView({
+  ariaLabel,
   accounts,
   addAccountLabel,
   isAddAccountActive,
@@ -60,7 +62,7 @@ export function AccountsNavView({
   const idPrefix = useId();
 
   return (
-    <div className="flex flex-wrap gap-2 overflow-visible sm:block sm:space-y-1">
+    <div role="group" aria-label={ariaLabel} className="flex flex-wrap gap-2 overflow-visible sm:block sm:space-y-1">
       {accounts.map((account, index) => {
         const kindKey = account.kind.toLowerCase();
         const description = resolveAccountDescription(account, hasMultipleAccounts);

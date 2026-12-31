@@ -1,8 +1,24 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { BookOpen, Palette, Settings } from "lucide-react";
+import {
+  BellOff,
+  BookOpen,
+  Bug,
+  Command,
+  FolderSync,
+  History,
+  Info,
+  Palette,
+  Plug,
+  Settings,
+  Share2,
+} from "lucide-react";
+import type { ReactNode } from "react";
 import { fn } from "storybook/test";
 import { denseNarrowViewportParameters } from "@/components/storybook/viewport-fixtures";
+import { FeedTagIcon } from "@/design-system";
 import { AccountsNavView } from "./accounts-nav-view";
+import { GeneralSettingsView } from "./general-settings-view";
+import { buildSettingsNavItemModels } from "./lib/settings-modal-view-model";
 import { SettingsModalView } from "./settings-modal-view";
 import { SettingsNavView } from "./settings-nav-view";
 import { SettingsUnsavedChangesBar } from "./settings-unsaved-changes-bar";
@@ -11,6 +27,7 @@ import { SettingsUnsavedChangesDialog } from "./settings-unsaved-changes-dialog"
 function DefaultNavigation({ disabled = false }: { disabled?: boolean }) {
   return (
     <SettingsNavView
+      ariaLabel="Settings"
       items={[
         {
           id: "general",
@@ -40,8 +57,9 @@ function DefaultNavigation({ disabled = false }: { disabled?: boolean }) {
 function DefaultAccountsNavigation({ disabled = false }: { disabled?: boolean }) {
   return (
     <AccountsNavView
+      ariaLabel="Accounts"
       accounts={[
-        { id: "acc-1", name: "Local", kind: "local", isActive: true },
+        { id: "acc-1", name: "Local", kind: "local", isActive: false },
         { id: "acc-2", name: "FreshRSS", kind: "freshrss", isActive: false },
       ]}
       addAccountLabel="Add account…"
@@ -78,6 +96,7 @@ const meta = {
     open: true,
     title: "Settings",
     closeLabel: "Close settings",
+    loadingLabel: "Loading…",
     accountsHeading: "Accounts",
     navigation: <DefaultNavigation />,
     accountsNavigation: <DefaultAccountsNavigation />,
@@ -222,9 +241,11 @@ export const DenseNarrowViewport: Story = {
   args: {
     title: "環境設定",
     closeLabel: "環境設定を閉じる",
+    loadingLabel: "読み込み中…",
     accountsHeading: "アカウント",
     navigation: (
       <SettingsNavView
+        ariaLabel="環境設定"
         items={[
           {
             id: "general",
@@ -250,12 +271,13 @@ export const DenseNarrowViewport: Story = {
     ),
     accountsNavigation: (
       <AccountsNavView
+        ariaLabel="アカウント"
         accounts={[
           {
             id: "acc-long-local",
             name: "ローカル検証用アカウント",
             kind: "local",
-            isActive: true,
+            isActive: false,
           },
           {
             id: "acc-long-freshrss",
@@ -281,5 +303,141 @@ export const DenseNarrowViewport: Story = {
       </div>
     ),
     contentResetKey: "dense-narrow::false",
+  },
+};
+
+const fullNavigationLabels: Record<string, string> = {
+  "nav.general": "一般",
+  "nav.reading": "閲覧",
+  "nav.appearance": "外観",
+  "nav.mute": "ミュート",
+  "nav.labels": "フィードタグ",
+  "nav.tags": "記事タグ",
+  "nav.shortcuts": "ショートカット",
+  "nav.actions": "アクションと共有",
+  "nav.sync": "同期とデータ",
+  "nav.history_and_logs": "診断とログ",
+  "nav.mcp": "MCP",
+  "nav.debug": "開発",
+  "nav.info": "情報",
+};
+
+const fullNavigationIcons: Record<string, ReactNode> = {
+  general: <Settings className="size-5" />,
+  reading: <BookOpen className="size-5" />,
+  appearance: <Palette className="size-5" />,
+  mute: <BellOff className="size-5" />,
+  labels: <FeedTagIcon className="size-5" />,
+  tags: <FeedTagIcon className="size-5" />,
+  shortcuts: <Command className="size-5" />,
+  actions: <Share2 className="size-5" />,
+  sync: <FolderSync className="size-5" />,
+  history_and_logs: <History className="size-5" />,
+  mcp: <Plug className="size-5" />,
+  debug: <Bug className="size-5" />,
+  info: <Info className="size-5" />,
+};
+
+export const FullNavigationWithSettingRows: Story = {
+  args: {
+    title: "環境設定",
+    closeLabel: "環境設定を閉じる",
+    loadingLabel: "読み込み中…",
+    accountsHeading: "アカウント",
+    navigation: (
+      <SettingsNavView
+        ariaLabel="環境設定"
+        items={buildSettingsNavItemModels({
+          t: (key) => fullNavigationLabels[key] ?? key,
+          settingsCategory: "general",
+          settingsAccountId: null,
+          settingsAddAccount: false,
+        }).map((item) => ({ ...item, icon: fullNavigationIcons[item.id] }))}
+        onSelectCategory={fn()}
+      />
+    ),
+    accountsNavigation: (
+      <AccountsNavView
+        ariaLabel="アカウント"
+        accounts={[
+          { id: "acc-local", name: "ローカル", kind: "local", isActive: false },
+          {
+            id: "acc-freshrss",
+            name: "FreshRSS",
+            kind: "freshrss",
+            username: "alice",
+            serverUrl: "https://reader.example.test/api/greader.php",
+            isActive: false,
+          },
+          {
+            id: "acc-freshrss-work",
+            name: "仕事用 FreshRSS",
+            kind: "freshrss",
+            username: "work-reader",
+            serverUrl: "https://work.example.test/api/greader.php",
+            isActive: false,
+          },
+        ]}
+        addAccountLabel="アカウントを追加…"
+        isAddAccountActive={false}
+        onSelectAccount={fn()}
+        onAddAccount={fn()}
+      />
+    ),
+    content: (
+      <GeneralSettingsView
+        title="一般"
+        sections={[
+          {
+            id: "app",
+            heading: "アプリ",
+            controls: [
+              {
+                id: "language",
+                type: "select",
+                name: "language",
+                label: "言語",
+                value: "system",
+                options: [
+                  { value: "system", label: "システム設定に従う" },
+                  { value: "ja", label: "日本語" },
+                  { value: "en", label: "English" },
+                ],
+                onChange: fn(),
+              },
+            ],
+          },
+          {
+            id: "navigation",
+            heading: "サイドバー",
+            controls: [
+              {
+                id: "show-unread",
+                type: "switch",
+                label: "未読を表示",
+                checked: true,
+                onChange: fn(),
+              },
+              {
+                id: "show-starred",
+                type: "switch",
+                label: "スターを表示",
+                checked: true,
+                onChange: fn(),
+              },
+              {
+                id: "show-tags",
+                type: "switch",
+                label: "タグを表示",
+                checked: false,
+                onChange: fn(),
+              },
+            ],
+          },
+        ]}
+      />
+    ),
+    contentResetKey: "full-navigation::general",
+    footer: <UnsavedChangesFooter saving={false} />,
   },
 };
