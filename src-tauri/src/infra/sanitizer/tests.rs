@@ -14,7 +14,7 @@ struct SrcsetContractCase {
     expected: Option<&'static str>,
 }
 
-const SANITIZER_FIXTURE_POLICY_VERSION: u32 = 7;
+const SANITIZER_FIXTURE_POLICY_VERSION: u32 = 8;
 
 const SANITIZER_CORPUS: &[SanitizerCorpusCase] = &[
     SanitizerCorpusCase {
@@ -406,6 +406,110 @@ fn keeps_entity_encoded_safe_srcset_candidates() {
         output.contains(r#"srcset="https://example.com/a.jpg 1x, https://example.com/b.jpg 2x""#),
         "entity-encoded safe candidates should survive: {output}"
     );
+}
+
+#[test]
+fn keeps_srcset_candidates_with_semicolon_less_and_uppercase_hex_references() {
+    let input =
+        r#"<img srcset="https&#58//example.com/a.jpg 1x, https&#X3A;//example.com/b.jpg 2x">"#;
+
+    let output = sanitize_html(input);
+
+    assert!(
+        output.contains(r#"srcset="https://example.com/a.jpg 1x, https://example.com/b.jpg 2x""#),
+        "references browsers decode should survive: {output}"
+    );
+}
+
+#[test]
+fn keeps_srcset_candidates_with_named_ascii_references() {
+    let input = r#"<img srcset="https://example.com/a&sol;b.jpg 1x">"#;
+
+    let output = sanitize_html(input);
+
+    assert!(
+        output.contains(r#"srcset="https://example.com/a/b.jpg 1x""#),
+        "named references should decode before filtering: {output}"
+    );
+    assert!(!output.contains("&sol;"));
+}
+
+#[test]
+fn decodes_character_references_the_way_browsers_do() {
+    assert_eq!(
+        decode_html_entities("https&#58//example.com"),
+        "https://example.com"
+    );
+    assert_eq!(
+        decode_html_entities("https&#x3a;//example.com"),
+        "https://example.com"
+    );
+    assert_eq!(
+        decode_html_entities("https&#X3A;//example.com"),
+        "https://example.com"
+    );
+    assert_eq!(decode_html_entities("a&AMP;b"), "a&b");
+    assert_eq!(decode_html_entities("a&AMPb"), "a&AMPb");
+    assert_eq!(decode_html_entities("a&amp=b"), "a&amp=b");
+    assert_eq!(decode_html_entities("a&amp b"), "a& b");
+    assert_eq!(decode_html_entities("a&sol;b"), "a/b");
+    assert_eq!(decode_html_entities("a&Tab;b"), "a\tb");
+    assert_eq!(decode_html_entities("a&nosuch;b"), "a&nosuch;b");
+    assert_eq!(decode_html_entities("a&#x;b"), "a&#x;b");
+    assert_eq!(decode_html_entities("a&#;b"), "a&#;b");
+}
+
+#[test]
+fn prefilter_recognizes_srcset_after_a_form_feed() {
+    let input = "<img\x0Csrcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">";
+
+    let output = prefilter_srcset_attributes(input);
+
+    assert_eq!(output, "<img\x0Csrcset=\"https://example.com/a.jpg 1x\">");
+}
+
+#[test]
+fn prefilter_leaves_comments_and_raw_text_untouched() {
+    let comment = "<!-- <img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"> -->";
+    assert_eq!(prefilter_srcset_attributes(comment), comment);
+
+    let script = "<script>var s = \"<img srcset='https://example.com/a.jpg 1x, javascript:alert(1) 2x'>\";</script>";
+    assert_eq!(prefilter_srcset_attributes(script), script);
+
+    let textarea = "<textarea><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></textarea>";
+    assert_eq!(prefilter_srcset_attributes(textarea), textarea);
+
+    let mixed =
+        format!("{comment}<img srcset=\"https://example.com/b.jpg 1x, javascript:alert(1) 2x\">");
+    let output = prefilter_srcset_attributes(&mixed);
+    assert!(
+        output.starts_with(comment),
+        "comment should stay verbatim: {output}"
+    );
+    assert!(output.contains("srcset=\"https://example.com/b.jpg 1x\""));
+    assert!(!output.contains("javascript:"));
+}
+
+#[test]
+fn prefilter_opens_quoted_values_after_long_whitespace_runs() {
+    let input = "<img srcset  \t\n  =  \"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">";
+
+    let output = prefilter_srcset_attributes(input);
+
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "quoted value should be filtered: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+
+    let spaced_equals =
+        "<img alt  \t\n  =  \"quoted\" srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">";
+    let output = prefilter_srcset_attributes(spaced_equals);
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "srcset after a spaced quoted value should be filtered: {output}"
+    );
+    assert!(!output.contains("javascript:"));
 }
 
 #[test]

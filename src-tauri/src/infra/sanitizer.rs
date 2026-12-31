@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use crate::domain::url_policy;
 
-pub const SANITIZER_VERSION: u32 = 7;
+pub const SANITIZER_VERSION: u32 = 8;
 const SANITIZER_ADDED_TAGS: &[&str] = &[
     "img",
     "picture",
@@ -106,10 +106,16 @@ fn filter_srcset(srcset: &str) -> Option<String> {
     (!filtered.is_empty()).then_some(filtered)
 }
 
+const RAW_TEXT_TAG_NAMES: &[&str] = &["script", "style", "textarea", "title"];
+
 #[derive(Default)]
 struct PrefilterState {
     in_tag: bool,
     quote: Option<u8>,
+    last_significant: Option<u8>,
+    open_tag: Option<&'static str>,
+    raw_text: Option<&'static str>,
+    in_comment: bool,
 }
 
 impl PrefilterState {
@@ -146,15 +152,58 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
     let mut state = PrefilterState::default();
 
     while index < bytes.len() {
+        if state.in_comment {
+            let end = find_subsequence(bytes, index, b"-->")
+                .map(|start| start + 3)
+                .unwrap_or(bytes.len());
+            out.extend_from_slice(&bytes[index..end]);
+            index = end;
+            state.in_comment = false;
+            continue;
+        }
+
+        if let Some(tag_name) = state.raw_text {
+            match find_raw_text_end(bytes, index, tag_name) {
+                Some(end_tag_start) => {
+                    out.extend_from_slice(&bytes[index..end_tag_start]);
+                    index = end_tag_start;
+                    state.raw_text = None;
+                    continue;
+                }
+                None => {
+                    out.extend_from_slice(&bytes[index..]);
+                    break;
+                }
+            }
+        }
+
         let byte = bytes[index];
+        if !state.in_tag && byte == b'<' && bytes[index..].starts_with(b"<!--") {
+            state.in_comment = true;
+            out.extend_from_slice(b"<!--");
+            index += 4;
+            continue;
+        }
+
+        let was_in_tag = state.in_tag;
         if state.consume_plain(byte) {
+            if !was_in_tag && state.in_tag {
+                state.open_tag = raw_text_tag_at(bytes, index);
+                state.last_significant = None;
+            } else if was_in_tag && !state.in_tag {
+                state.raw_text = state.open_tag.take();
+                state.last_significant = None;
+            } else if state.in_tag && byte != b'<' && !byte.is_ascii_whitespace() {
+                state.last_significant = Some(byte);
+            }
             out.push(byte);
             index += 1;
             continue;
         }
 
-        if opens_quoted_value(bytes, index, byte) {
+        if opens_quoted_value(&state, byte) {
             state.quote = Some(byte);
+            state.last_significant = Some(byte);
             out.push(byte);
             index += 1;
             continue;
@@ -162,10 +211,16 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
 
         if let Some((value, next)) = read_srcset_attribute(raw, bytes, index) {
             write_filtered_srcset(&mut out, value);
+            if !bytes[next - 1].is_ascii_whitespace() {
+                state.last_significant = Some(bytes[next - 1]);
+            }
             index = next;
             continue;
         }
 
+        if !byte.is_ascii_whitespace() {
+            state.last_significant = Some(byte);
+        }
         out.push(byte);
         index += 1;
     }
@@ -173,25 +228,65 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
     String::from_utf8(out).expect("prefilter preserves valid UTF-8")
 }
 
+fn find_subsequence(bytes: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
+    bytes
+        .get(from..)?
+        .windows(needle.len())
+        .position(|window| window == needle)
+        .map(|offset| from + offset)
+}
+
+fn is_tag_name_boundary(byte: Option<u8>) -> bool {
+    matches!(
+        byte,
+        None | Some(b' ' | b'\t' | b'\n' | b'\x0C' | b'\r' | b'/' | b'>')
+    )
+}
+
+/// Returns the raw-text tag name when a start tag for one opens at
+/// `index`, which must point at its `<`.
+fn raw_text_tag_at(bytes: &[u8], index: usize) -> Option<&'static str> {
+    let rest = &bytes[index + 1..];
+    RAW_TEXT_TAG_NAMES.iter().copied().find(|name| {
+        let name_bytes = name.as_bytes();
+        rest.len() > name_bytes.len()
+            && rest[..name_bytes.len()].eq_ignore_ascii_case(name_bytes)
+            && is_tag_name_boundary(rest.get(name_bytes.len()).copied())
+    })
+}
+
+/// Finds the end tag closing a raw-text element, returning the offset
+/// of its `<`. The content before it is raw text, never markup.
+fn find_raw_text_end(bytes: &[u8], from: usize, tag_name: &str) -> Option<usize> {
+    let name_bytes = tag_name.as_bytes();
+    let mut cursor = from;
+    while let Some(start) = find_subsequence(bytes, cursor, b"</") {
+        let name_start = start + 2;
+        if bytes.len() >= name_start + name_bytes.len()
+            && bytes[name_start..name_start + name_bytes.len()].eq_ignore_ascii_case(name_bytes)
+            && is_tag_name_boundary(bytes.get(name_start + name_bytes.len()).copied())
+        {
+            return Some(start);
+        }
+        cursor = start + 2;
+    }
+    None
+}
+
 // A quote only opens a quoted value when it follows `=`; a quote
 // inside an unquoted value is literal text, not a delimiter.
-fn opens_quoted_value(bytes: &[u8], index: usize, byte: u8) -> bool {
-    if !matches!(byte, b'"' | b'\'') {
-        return false;
-    }
-    index > 0
-        && bytes[..index]
-            .iter()
-            .rev()
-            .find(|candidate| !candidate.is_ascii_whitespace())
-            .is_some_and(|candidate| *candidate == b'=')
+fn opens_quoted_value(state: &PrefilterState, byte: u8) -> bool {
+    matches!(byte, b'"' | b'\'') && state.last_significant == Some(b'=')
 }
 
 // Only treat `srcset` as an attribute when it follows whitespace,
 // `>`, or `/`, so `data-srcset` and similar names pass through.
 fn is_srcset_attribute_at(bytes: &[u8], index: usize) -> bool {
-    let preceded_by_separator =
-        index == 0 || matches!(bytes[index - 1], b' ' | b'\t' | b'\n' | b'\r' | b'>' | b'/');
+    let preceded_by_separator = index == 0
+        || matches!(
+            bytes[index - 1],
+            b' ' | b'\t' | b'\n' | b'\x0C' | b'\r' | b'>' | b'/'
+        );
     preceded_by_separator
         && bytes[index..].len() >= 6
         && bytes[index..index + 6].eq_ignore_ascii_case(b"srcset")
@@ -262,45 +357,123 @@ fn write_filtered_srcset(out: &mut Vec<u8>, value: &str) {
 
 /// Decode the character references a `srcset` value may carry before
 /// filtering, so `https&#58;//...` is judged on the URL ammonia would see.
+/// Follows the HTML tokenizer rules: numeric references decode with or
+/// without a trailing semicolon, hex references accept `x` and `X`, and
+/// named references decode when they name a single ASCII character (the
+/// set that can carry URL structure), plus the legacy semicolon-less
+/// names when they are not followed by `=` in an attribute value.
 /// Unknown or malformed references pass through unchanged.
 fn decode_html_entities(value: &str) -> String {
     let mut decoded = String::with_capacity(value.len());
     let mut rest = value;
     while let Some(index) = rest.find('&') {
         decoded.push_str(&rest[..index]);
-        rest = &rest[index + 1..];
-        let Some(end) = rest.find(';') else {
-            decoded.push('&');
-            break;
-        };
-        let body = &rest[..end];
-        let replacement = match body {
-            "amp" => Some('&'),
-            "quot" => Some('"'),
-            "apos" => Some('\''),
-            "lt" => Some('<'),
-            "gt" => Some('>'),
-            "colon" => Some(':'),
-            _ if body.starts_with('#') => body[1..]
-                .strip_prefix('x')
-                .and_then(|digits| u32::from_str_radix(digits, 16).ok())
-                .or_else(|| body[1..].parse::<u32>().ok())
-                .and_then(char::from_u32),
-            _ => None,
-        };
-        match replacement {
-            Some(character) => {
+        rest = &rest[index..];
+        match decode_character_reference(rest) {
+            Some((character, consumed)) => {
                 decoded.push(character);
-                rest = &rest[end + 1..];
+                rest = &rest[consumed..];
             }
             None => {
                 decoded.push('&');
-                rest = &rest[..end + 1];
+                rest = &rest[1..];
             }
         }
     }
     decoded.push_str(rest);
     decoded
+}
+
+/// Decodes one character reference at the start of `input`, which must
+/// begin with `&`. Returns the decoded character and the number of bytes
+/// consumed, including the leading `&` and any trailing `;`.
+fn decode_character_reference(input: &str) -> Option<(char, usize)> {
+    let bytes = input.as_bytes();
+    if bytes.get(1) == Some(&b'#') {
+        let (radix, digits_start) = match bytes.get(2) {
+            Some(b'x' | b'X') => (16, 3),
+            _ => (10, 2),
+        };
+        let digits_end = input[digits_start..]
+            .find(|character: char| !character.is_digit(radix))
+            .map(|offset| digits_start + offset)
+            .unwrap_or(input.len());
+        if digits_end == digits_start {
+            return None;
+        }
+        let value = u32::from_str_radix(&input[digits_start..digits_end], radix).ok()?;
+        let character = char::from_u32(value)?;
+        let consumed = digits_end + usize::from(bytes.get(digits_end) == Some(&b';'));
+        return Some((character, consumed));
+    }
+
+    let name_end = input[1..]
+        .find(|character: char| !character.is_ascii_alphanumeric())
+        .map(|offset| 1 + offset)
+        .unwrap_or(input.len());
+    if name_end == 1 {
+        return None;
+    }
+    let name = &input[1..name_end];
+    if bytes.get(name_end) == Some(&b';') {
+        return named_ascii_character_reference(name).map(|character| (character, name_end + 1));
+    }
+    if bytes.get(name_end) == Some(&b'=') {
+        return None;
+    }
+    legacy_named_character_reference(name).map(|character| (character, name_end))
+}
+
+/// Named references whose replacement is a single ASCII character.
+fn named_ascii_character_reference(name: &str) -> Option<char> {
+    Some(match name {
+        "Tab" => '\t',
+        "NewLine" => '\n',
+        "excl" => '!',
+        "quot" | "QUOT" => '"',
+        "num" => '#',
+        "dollar" => '$',
+        "percnt" => '%',
+        "amp" | "AMP" => '&',
+        "apos" => '\'',
+        "lpar" => '(',
+        "rpar" => ')',
+        "ast" => '*',
+        "plus" => '+',
+        "comma" => ',',
+        "hyphen" => '-',
+        "period" => '.',
+        "sol" => '/',
+        "colon" => ':',
+        "semi" => ';',
+        "lt" | "LT" => '<',
+        "equals" => '=',
+        "gt" | "GT" => '>',
+        "quest" => '?',
+        "commat" => '@',
+        "lsqb" => '[',
+        "bsol" => '\\',
+        "rsqb" => ']',
+        "hat" => '^',
+        "lowbar" => '_',
+        "grave" => '`',
+        "lcub" => '{',
+        "verbar" => '|',
+        "rcub" => '}',
+        "tilde" => '~',
+        _ => return None,
+    })
+}
+
+/// Named references the HTML tokenizer also accepts without a semicolon.
+fn legacy_named_character_reference(name: &str) -> Option<char> {
+    Some(match name {
+        "amp" | "AMP" => '&',
+        "quot" | "QUOT" => '"',
+        "lt" | "LT" => '<',
+        "gt" | "GT" => '>',
+        _ => return None,
+    })
 }
 
 fn srcset_candidates(srcset: &str) -> impl Iterator<Item = &str> {
