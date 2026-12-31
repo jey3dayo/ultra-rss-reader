@@ -273,18 +273,18 @@ it("uses neutral checkboxes and tints the selected row surface in assigned and c
 
   const assigned = screen.getByRole("checkbox", { name: "Alpha" });
   expect(assigned).toHaveAttribute("data-tone", "neutral");
-  expect(assigned.closest("label")).not.toHaveClass("bg-surface-2/40");
+  expect(assigned.closest("label")).not.toHaveClass("bg-surface-selected");
   await user.click(assigned);
   expect(assigned).toBeChecked();
-  expect(assigned.closest("label")).toHaveClass("bg-surface-2/40");
+  expect(assigned.closest("label")).toHaveClass("bg-surface-selected");
 
   await user.click(screen.getByRole("button", { name: "Add subscriptions" }));
   const candidate = screen.getByRole("checkbox", { name: "Beta" });
   expect(candidate).toHaveAttribute("data-tone", "neutral");
-  expect(candidate.closest("label")).not.toHaveClass("bg-surface-2/40");
+  expect(candidate.closest("label")).not.toHaveClass("bg-surface-selected");
   await user.click(candidate);
   expect(candidate).toBeChecked();
-  expect(candidate.closest("label")).toHaveClass("bg-surface-2/40");
+  expect(candidate.closest("label")).toHaveClass("bg-surface-selected");
 });
 
 it("renders the assigned bulk action as a right-aligned card footer with the selection count", async () => {

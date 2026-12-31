@@ -34,7 +34,7 @@ function FeedChecklist({ feeds, selected, disabled, onToggle }: FeedChecklistPro
               className={cn(
                 "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md",
                 SETTINGS_LIST_ROW_CLASS,
-                checked && "bg-surface-2/40",
+                checked && "bg-surface-selected",
               )}
             >
               <Checkbox

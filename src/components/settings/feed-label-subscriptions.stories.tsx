@@ -127,9 +127,11 @@ export const AssignedSelectionPartial: Story = {
     await userEvent.click(first);
     await userEvent.click(second);
     await expect(first).toBeChecked();
-    await expect(first.closest("label")).toHaveClass("bg-surface-2/40");
-    await expect(second.closest("label")).toHaveClass("bg-surface-2/40");
-    await expect(canvas.getByRole("checkbox", { name: "gori.me" }).closest("label")).not.toHaveClass("bg-surface-2/40");
+    await expect(first.closest("label")).toHaveClass("bg-surface-selected");
+    await expect(second.closest("label")).toHaveClass("bg-surface-selected");
+    await expect(canvas.getByRole("checkbox", { name: "gori.me" }).closest("label")).not.toHaveClass(
+      "bg-surface-selected",
+    );
     await expect(canvas.getByRole("status")).toHaveTextContent("2 selected");
   },
 };
@@ -143,7 +145,7 @@ export const AssignedSelectionAll: Story = {
     await expect(checkboxes).toHaveLength(9);
     for (const checkbox of checkboxes) {
       await expect(checkbox).toBeChecked();
-      await expect(checkbox.closest("label")).toHaveClass("bg-surface-2/40");
+      await expect(checkbox.closest("label")).toHaveClass("bg-surface-selected");
     }
     await expect(canvas.getByRole("status")).toHaveTextContent("9 selected");
   },
