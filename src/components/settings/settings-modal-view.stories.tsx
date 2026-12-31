@@ -132,8 +132,8 @@ export const Loading: Story = {
 
 export const SaveLocked: Story = {
   args: {
-    title: "環境設定",
-    closeLabel: "環境設定を閉じる",
+    title: "設定",
+    closeLabel: "設定を閉じる",
     isCloseDisabled: true,
     navigation: <DefaultNavigation disabled />,
     accountsNavigation: <DefaultAccountsNavigation disabled />,
@@ -143,24 +143,24 @@ export const SaveLocked: Story = {
 
 export const UnsavedChanges: Story = {
   args: {
-    title: "環境設定",
-    closeLabel: "環境設定を閉じる",
+    title: "設定",
+    closeLabel: "設定を閉じる",
     footer: <UnsavedChangesFooter saving={false} />,
   },
 };
 
 export const UnsavedChangesSaving: Story = {
   args: {
-    title: "環境設定",
-    closeLabel: "環境設定を閉じる",
+    title: "設定",
+    closeLabel: "設定を閉じる",
     footer: <UnsavedChangesFooter saving={true} />,
   },
 };
 
 export const LeaveConfirmation: Story = {
   args: {
-    title: "環境設定",
-    closeLabel: "環境設定を閉じる",
+    title: "設定",
+    closeLabel: "設定を閉じる",
     footer: <UnsavedChangesFooter saving={false} />,
     leaveConfirmation: (
       <SettingsUnsavedChangesDialog
@@ -183,8 +183,8 @@ export const LeaveConfirmation: Story = {
 
 export const LeaveConfirmationSaving: Story = {
   args: {
-    title: "環境設定",
-    closeLabel: "環境設定を閉じる",
+    title: "設定",
+    closeLabel: "設定を閉じる",
     footer: <UnsavedChangesFooter saving={false} />,
     leaveConfirmation: (
       <SettingsUnsavedChangesDialog
@@ -207,8 +207,8 @@ export const LeaveConfirmationSaving: Story = {
 
 export const LeaveConfirmationWithoutSave: Story = {
   args: {
-    title: "環境設定",
-    closeLabel: "環境設定を閉じる",
+    title: "設定",
+    closeLabel: "設定を閉じる",
     footer: null,
     leaveConfirmation: (
       <SettingsUnsavedChangesDialog
@@ -239,13 +239,13 @@ export const DenseNarrowViewport: Story = {
     ),
   ],
   args: {
-    title: "環境設定",
-    closeLabel: "環境設定を閉じる",
+    title: "設定",
+    closeLabel: "設定を閉じる",
     loadingLabel: "読み込み中…",
     accountsHeading: "アカウント",
     navigation: (
       <SettingsNavView
-        ariaLabel="環境設定"
+        ariaLabel="設定"
         items={[
           {
             id: "general",
@@ -340,13 +340,13 @@ const fullNavigationIcons: Record<string, ReactNode> = {
 
 export const FullNavigationWithSettingRows: Story = {
   args: {
-    title: "環境設定",
-    closeLabel: "環境設定を閉じる",
+    title: "設定",
+    closeLabel: "設定を閉じる",
     loadingLabel: "読み込み中…",
     accountsHeading: "アカウント",
     navigation: (
       <SettingsNavView
-        ariaLabel="環境設定"
+        ariaLabel="設定"
         items={buildSettingsNavItemModels({
           t: (key) => fullNavigationLabels[key] ?? key,
           settingsCategory: "general",

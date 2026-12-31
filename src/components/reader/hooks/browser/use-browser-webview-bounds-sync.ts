@@ -5,15 +5,12 @@ import {
   useBrowserUrlLayoutEffect,
 } from "@/components/reader/hooks/browser/use-browser-url-effect";
 import type { SyncBrowserWebview } from "@/components/reader/hooks/browser/use-browser-webview-sync";
+import i18n from "@/lib/i18n";
 import { isBrowserSurfaceAppError } from "@/lib/runtime/app-error";
 import { bindWindowEvents } from "@/lib/window/window-events";
 import { useUiStore } from "@/stores/ui-store";
 
-const BROWSER_WEBVIEW_BOUNDS_SYNC_FAILED_MESSAGE =
-  "Webプレビューの表示位置を更新できませんでした。再試行してください。";
 const BROWSER_WEBVIEW_LISTENER_READY_TIMEOUT_MS = 1_500;
-const BROWSER_WEBVIEW_LISTENER_READY_TIMEOUT_MESSAGE =
-  "Webプレビューの初期化に時間がかかっています。再試行してください。";
 
 type UseBrowserWebviewBoundsSyncParams = {
   browserUrl: string | null;
@@ -30,14 +27,14 @@ function toBrowserWebviewBoundsSyncError(error: unknown): AppError {
 
   return {
     type: "UserVisible",
-    message: BROWSER_WEBVIEW_BOUNDS_SYNC_FAILED_MESSAGE,
+    message: i18n.t("reader:browser_bounds_update_failed"),
   };
 }
 
 function createBrowserWebviewListenerReadyTimeout(): AppError {
   return {
     type: "Retryable",
-    message: BROWSER_WEBVIEW_LISTENER_READY_TIMEOUT_MESSAGE,
+    message: i18n.t("reader:browser_init_slow"),
   };
 }
 

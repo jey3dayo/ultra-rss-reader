@@ -72,6 +72,7 @@ function ReadPermission({ access }: { access: Access }) {
       <ul className="list-disc space-y-1 ps-5">
         <li>{t("local_mcp.read_tools")}</li>
         <li>{t("local_mcp.read_labels")}</li>
+        <li>{t("local_mcp.read_starred_and_mutes")}</li>
       </ul>
       {grant.isError && grant.variables.permission === "read" && (
         <SettingsErrorCard message={t("local_mcp.change_failed")} />
@@ -79,6 +80,39 @@ function ReadPermission({ access }: { access: Access }) {
       {!statusFailed && !readGranted && access.organizationGranted && <p>{t("local_mcp.organization_reads")}</p>}
     </>
   );
+}
+
+type OrganizationScopeKey =
+  | "local_mcp.organization_read_local"
+  | "local_mcp.organization_read"
+  | "local_mcp.manage_labels"
+  | "local_mcp.manage_folders_local"
+  | "local_mcp.manage_folders_remote"
+  | "local_mcp.manage_folders_requires_url"
+  | "local_mcp.manage_subscriptions_local"
+  | "local_mcp.manage_subscriptions_remote"
+  | "local_mcp.manage_mute_keywords";
+
+function resolveOrganizationScopeKeys({
+  freshRss,
+  canSync,
+  showReadScope,
+}: {
+  freshRss: boolean;
+  canSync: boolean;
+  showReadScope: boolean;
+}): OrganizationScopeKey[] {
+  const folderScope: OrganizationScopeKey = !freshRss
+    ? "local_mcp.manage_folders_local"
+    : canSync
+      ? "local_mcp.manage_folders_remote"
+      : "local_mcp.manage_folders_requires_url";
+  const subscriptionScope: OrganizationScopeKey =
+    freshRss && canSync ? "local_mcp.manage_subscriptions_remote" : "local_mcp.manage_subscriptions_local";
+  const readScope: OrganizationScopeKey[] = showReadScope
+    ? [freshRss ? "local_mcp.organization_read_local" : "local_mcp.organization_read"]
+    : [];
+  return [...readScope, "local_mcp.manage_labels", folderScope, subscriptionScope, "local_mcp.manage_mute_keywords"];
 }
 
 function OrganizationPermission({
@@ -93,8 +127,11 @@ function OrganizationPermission({
   const { t } = useTranslation("settings");
   const { organizationStatus, organizationGranted, command, grant, statusFailed } = access;
   if (!organizationStatus || organizationStatus === "unsupported") return null;
-  const showReadScope = freshRss || !access.readGranted;
-  const moveScope = !freshRss ? "local_mcp.move" : canSync ? "local_mcp.move_remote" : "local_mcp.move_requires_url";
+  const scopeKeys = resolveOrganizationScopeKeys({
+    freshRss,
+    canSync,
+    showReadScope: freshRss || !access.readGranted,
+  });
   return (
     <div className="space-y-2 pt-2">
       <LabeledSwitchRow
@@ -110,13 +147,9 @@ function OrganizationPermission({
         <p>{t("local_mcp.organization_blocked")}</p>
       ) : (
         <ul className="list-disc space-y-1 ps-5">
-          {showReadScope && (
-            <li>{t(freshRss ? "local_mcp.organization_read_local" : "local_mcp.organization_read")}</li>
-          )}
-          <li>{t("local_mcp.write_tools")}</li>
-          <li>{t("local_mcp.edit_assignments")}</li>
-          <li>{t("local_mcp.list_folders")}</li>
-          <li>{t(moveScope)}</li>
+          {scopeKeys.map((key) => (
+            <li key={key}>{t(key)}</li>
+          ))}
         </ul>
       )}
       {grant.isError && grant.variables.permission === "organization" && (

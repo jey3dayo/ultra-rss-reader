@@ -245,6 +245,25 @@ describe("GeneralSettings and InfoSettings", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows a stored only_inbox unread badge preference as selected-account unread without rewriting it", async () => {
+    const user = userEvent.setup();
+    const { calls, handler } = createTauriMockCallRecorder(() => null);
+    setupTauriMocks(handler);
+    usePreferencesStore.setState({ prefs: { unread_badge: "only_inbox" }, loaded: true });
+
+    render(<GeneralSettings />, { wrapper: createWrapper() });
+
+    const badge = screen.getByRole("combobox", { name: "Unread count badge" });
+    expect(badge).toHaveTextContent("Selected account unread");
+    await user.click(badge);
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "Don't display",
+      "Selected account unread",
+    ]);
+    expect(usePreferencesStore.getState().prefs.unread_badge).toBe("only_inbox");
+    expect(calls.filter(({ cmd }) => cmd === "set_preference")).toEqual([]);
+  });
+
   it("renders startup folder expansion in the sidebar section and updates the preference", async () => {
     const user = userEvent.setup();
 

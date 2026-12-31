@@ -469,7 +469,7 @@ it("preserves read access when revoking organization on FreshRSS", async () => {
 it("offers local tag edits without promising a FreshRSS move when the server URL is missing", async () => {
   setup({ serverUrl: "" });
   expect(await screen.findByRole("switch", { name: organize })).not.toHaveAttribute("aria-disabled");
-  expect(screen.getByText(/Moving subscriptions requires/)).toBeVisible();
+  expect(screen.getByText(/folder changes and moving subscriptions require a FreshRSS server URL/)).toBeVisible();
   expect(screen.queryByRole("switch", { name: "Agent requests" })).toBeNull();
   expect(screen.queryByText(/JSON file intake/)).not.toBeInTheDocument();
   expect(screen.queryByText(/To sync feed tags, enter the FreshRSS server URL/)).not.toBeInTheDocument();

@@ -11,7 +11,7 @@ function createProps(overrides: Partial<Parameters<typeof buildDebugSettingsView
     prefs: {},
     setPref: vi.fn(),
     devBuild: false,
-    credentialsBackendValue: "OS keyring",
+    credentialsBackendValue: "OS credential store",
     canResetDevCredentials: false,
     resetDevCredentials: vi.fn(),
     resettingDevCredentials: false,

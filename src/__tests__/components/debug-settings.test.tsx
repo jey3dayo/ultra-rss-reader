@@ -184,16 +184,42 @@ describe("DebugSettings", () => {
     expect(screen.getByRole("button", { name: "Open reading display mode check" })).toBeInTheDocument();
   });
 
-  it("shows OS credential store for the native backend without a dev restart hint", async () => {
+  it("shows the platform credential store for the native backend without a dev restart hint", async () => {
     render(<DebugSettings />, { wrapper: createWrapper() });
 
-    expect(await screen.findByText("OS credential store")).toBeInTheDocument();
+    expect(await screen.findByText("Windows Credential Manager")).toBeInTheDocument();
     expect(screen.queryByText("Restart the Dev app after changing credential backend.")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", {
         name: "Reset oversized dev credential store",
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { kind: "macos", label: "Keychain" },
+    { kind: "windows", label: "Windows Credential Manager" },
+    { kind: "linux", label: "the OS credential store" },
+  ] as const)("shows the $kind credential store name for the native backend", async ({ kind, label }) => {
+    setupTauriMocks((cmd) => {
+      if (cmd === "get_platform_info") {
+        return {
+          kind,
+          capabilities: {
+            supports_reading_list: false,
+            supports_background_browser_open: false,
+            supports_runtime_window_icon_replacement: true,
+            supports_native_browser_navigation: true,
+            uses_dev_file_credentials: false,
+          },
+        };
+      }
+      return undefined;
+    });
+
+    render(<DebugSettings />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(label)).toBeInTheDocument();
   });
 
   it("shows the normal local-file backend without a dev restart hint", async () => {
@@ -207,7 +233,7 @@ describe("DebugSettings", () => {
     render(<DebugSettings />, { wrapper: createWrapper() });
 
     expect(await screen.findByText("Local file (unencrypted)")).toBeInTheDocument();
-    expect(screen.queryByText("OS credential store")).not.toBeInTheDocument();
+    expect(screen.queryByText("Windows Credential Manager")).not.toBeInTheDocument();
     expect(screen.queryByText("Restart the Dev app after changing credential backend.")).not.toBeInTheDocument();
   });
 
@@ -247,7 +273,7 @@ describe("DebugSettings", () => {
     expect(
       await screen.findByText("Could not load the credential storage. The storage location is unconfirmed."),
     ).toBeInTheDocument();
-    expect(screen.queryByText("OS credential store")).not.toBeInTheDocument();
+    expect(screen.queryByText("Windows Credential Manager")).not.toBeInTheDocument();
     expect(screen.queryByText("Restart the Dev app after changing credential backend.")).not.toBeInTheDocument();
   });
 
@@ -319,7 +345,7 @@ describe("DebugSettings", () => {
     expect(
       await screen.findByText("Platform info unavailable. Credentials backend was not detected."),
     ).toBeInTheDocument();
-    expect(screen.queryByText("OS credential store")).not.toBeInTheDocument();
+    expect(screen.queryByText("Windows Credential Manager")).not.toBeInTheDocument();
   });
 
   it("shows the Dev data seed command without an execution button", async () => {
@@ -343,7 +369,7 @@ describe("DebugSettings", () => {
     try {
       render(<DebugSettings />, { wrapper: createWrapper() });
 
-      expect(await screen.findByText("OS credential store")).toBeInTheDocument();
+      expect(await screen.findByText("Windows Credential Manager")).toBeInTheDocument();
       expect(screen.queryByText("Dev data seed")).not.toBeInTheDocument();
       expect(screen.queryByText("mise run app:dev:seed-from-prod")).not.toBeInTheDocument();
     } finally {

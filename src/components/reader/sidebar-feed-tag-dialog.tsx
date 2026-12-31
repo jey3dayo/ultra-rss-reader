@@ -66,7 +66,7 @@ export function SidebarFeedTagDialog({
   return action === "rename" ? (
     <RenameTagDialogView
       open
-      title={t("labels.rename_title")}
+      title={t("labels.rename_name_title")}
       name={name}
       allowEmptySubmit
       loading={mutation.isPending}

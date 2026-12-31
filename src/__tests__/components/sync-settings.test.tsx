@@ -49,12 +49,14 @@ function setupSync({
   settingsSyncAccountId = null,
   credentialStorage = { storage: "os_keychain", configurable: true },
   setCredentialStorage = (storage) => ({ storage, configurable: true }),
+  databaseInfo = () => ({ db_size_bytes: 1024, wal_size_bytes: 0, shm_size_bytes: 0, total_size_bytes: 1024 }),
 }: {
   accounts?: AccountFixture[];
   syncStatus?: () => FeedTagSyncStatus;
   settingsSyncAccountId?: string | null;
   credentialStorage?: CredentialStorageFixture;
   setCredentialStorage?: (storage: "os_keychain" | "local_file") => unknown;
+  databaseInfo?: () => unknown;
 } = {}) {
   const sampleAccounts = createSampleAccounts();
   const accountsData = accounts.map((fixture) => ({
@@ -84,7 +86,7 @@ function setupSync({
           command: null,
         };
       case "get_database_info":
-        return { db_size_bytes: 1024, wal_size_bytes: 0, shm_size_bytes: 0, total_size_bytes: 1024 };
+        return databaseInfo();
       case "get_credential_storage":
         return credentialStorage;
       case "set_credential_storage":
@@ -529,7 +531,7 @@ describe("SyncSettings", () => {
     const { calls } = setupSync();
     await user.click(screen.getByText("メンテナンス"));
     const combobox = await screen.findByRole("combobox", { name: "認証情報の保存先" });
-    expect(combobox).toHaveTextContent("OS標準のキーチェーン（推奨）");
+    expect(combobox).toHaveTextContent("OS の認証情報ストア（推奨）");
 
     await user.click(combobox);
     await user.click(await screen.findByRole("option", { name: "ローカルファイル（暗号化なし）" }));
@@ -546,9 +548,7 @@ describe("SyncSettings", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(calls.some(({ cmd }) => cmd === "set_credential_storage")).toBe(false);
-    expect(screen.getByRole("combobox", { name: "認証情報の保存先" })).toHaveTextContent(
-      "OS標準のキーチェーン（推奨）",
-    );
+    expect(screen.getByRole("combobox", { name: "認証情報の保存先" })).toHaveTextContent("OS の認証情報ストア（推奨）");
   });
 
   it("does not migrate when the plaintext confirmation is dismissed with Escape", async () => {
@@ -567,9 +567,7 @@ describe("SyncSettings", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(calls.some(({ cmd }) => cmd === "set_credential_storage")).toBe(false);
-    expect(screen.getByRole("combobox", { name: "認証情報の保存先" })).toHaveTextContent(
-      "OS標準のキーチェーン（推奨）",
-    );
+    expect(screen.getByRole("combobox", { name: "認証情報の保存先" })).toHaveTextContent("OS の認証情報ストア（推奨）");
   });
 
   it("migrates once when the plaintext confirmation is accepted with the keyboard", async () => {
@@ -620,9 +618,7 @@ describe("SyncSettings", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(screen.getByRole("alert")).toHaveTextContent("認証情報の保存先を変更できませんでした");
-    expect(screen.getByRole("combobox", { name: "認証情報の保存先" })).toHaveTextContent(
-      "OS標準のキーチェーン（推奨）",
-    );
+    expect(screen.getByRole("combobox", { name: "認証情報の保存先" })).toHaveTextContent("OS の認証情報ストア（推奨）");
     expect(calls.filter(({ cmd }) => cmd === "set_credential_storage")).toHaveLength(1);
   });
 
@@ -676,22 +672,35 @@ describe("SyncSettings", () => {
   });
 
   it.each([
-    { language: "en", kind: "macos", store: "Keychain" },
-    { language: "en", kind: "windows", store: "Windows Credential Manager" },
-    { language: "en", kind: "linux", store: "the OS credential store" },
-    { language: "en", kind: "unknown", store: "the OS credential store" },
-    { language: "ja", kind: "macos", store: "キーチェーン" },
-    { language: "ja", kind: "windows", store: "Windows 資格情報マネージャー" },
-    { language: "ja", kind: "unknown", store: "OS の認証情報ストア" },
+    { language: "en", kind: "macos", store: "Keychain", option: "Keychain (recommended)" },
+    {
+      language: "en",
+      kind: "windows",
+      store: "Windows Credential Manager",
+      option: "Windows Credential Manager (recommended)",
+    },
+    { language: "en", kind: "linux", store: "the OS credential store", option: "OS credential store (recommended)" },
+    { language: "en", kind: "unknown", store: "the OS credential store", option: "OS credential store (recommended)" },
+    { language: "ja", kind: "macos", store: "キーチェーン", option: "キーチェーン（推奨）" },
+    {
+      language: "ja",
+      kind: "windows",
+      store: "Windows 資格情報マネージャー",
+      option: "Windows 資格情報マネージャー（推奨）",
+    },
+    { language: "ja", kind: "unknown", store: "OS の認証情報ストア", option: "OS の認証情報ストア（推奨）" },
   ] as const)(
     "opens credential storage details from the info button with the $kind recommended store ($language)",
-    async ({ language, kind, store }) => {
+    async ({ language, kind, store, option }) => {
       usePlatformStore.setState((state) => ({ platform: { ...state.platform, kind }, loaded: true }));
       await i18n.changeLanguage(language);
       const user = userEvent.setup();
       setupSync();
       await user.click(screen.getByText(language === "en" ? "Maintenance" : "メンテナンス"));
-      await screen.findByRole("combobox", { name: language === "en" ? "Credential storage" : "認証情報の保存先" });
+      const combobox = await screen.findByRole("combobox", {
+        name: language === "en" ? "Credential storage" : "認証情報の保存先",
+      });
+      expect(combobox).toHaveTextContent(option);
       await user.click(
         screen.getByRole("button", {
           name: language === "en" ? "Show credential storage details" : "認証情報の保存先の詳細を表示",
@@ -750,5 +759,30 @@ describe("SyncSettings", () => {
     expect(await screen.findByText(fullPath)).not.toBeVisible();
     await userEvent.setup().click(screen.getByText("Sync folder details"));
     expect(screen.getByText(fullPath)).toBeVisible();
+  });
+
+  it("shows migration-specific empty states when there are no accounts", async () => {
+    await i18n.changeLanguage("en");
+    setupSync({ accounts: [] });
+    expect(await screen.findByText(i18n.t("settings:data.opml_no_account"))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t("settings:data.feed_tag_transfer_no_account"))).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t("settings:labels.no_account"))).not.toBeInTheDocument();
+  });
+
+  it("explains an unavailable database size in the optimization description without repeating the status", async () => {
+    await i18n.changeLanguage("en");
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      setupSync({
+        databaseInfo: () => {
+          throw new Error("database info unavailable");
+        },
+      });
+      await userEvent.setup().click(screen.getByText("Maintenance"));
+      expect(await screen.findByText(i18n.t("settings:data.vacuum_size_unavailable"))).toBeVisible();
+      expect(screen.getByText(i18n.t("settings:data.database_size_error"))).toBeVisible();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 });

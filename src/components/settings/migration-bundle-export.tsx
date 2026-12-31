@@ -8,12 +8,12 @@ import { hasTauriRuntime } from "@/lib/window/window-chrome";
 import { useMigrationBundleExport } from "./hooks/use-migration-bundle-export";
 
 type EmptyMessageKey =
-  "common:loading" | "labels.accounts_failed" | "feed_tag_file.invalid_target" | "migrationBundle.empty";
+  "common:loading" | "labels.accounts_failed" | "migrationBundle.no_target" | "migrationBundle.empty";
 
 function resolveEmptyMessageKey(isPending: boolean, isError: boolean, hasFreshRss: boolean): EmptyMessageKey {
   if (isPending) return "common:loading";
   if (isError) return "labels.accounts_failed";
-  return hasFreshRss ? "feed_tag_file.invalid_target" : "migrationBundle.empty";
+  return hasFreshRss ? "migrationBundle.no_target" : "migrationBundle.empty";
 }
 
 export function MigrationBundleExport() {
@@ -66,7 +66,12 @@ export function MigrationBundleExport() {
       )}
       <LabeledControlRow
         label={t("migrationBundle.title")}
-        description={`${t("migrationBundle.description")} ${t("migrationBundle.privacy")}`}
+        description={
+          <>
+            {t("migrationBundle.description")}
+            <span className="mt-1 block">{t("migrationBundle.privacy")}</span>
+          </>
+        }
         className="lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6 [&>div:last-child]:lg:justify-end"
       >
         {({ descriptionId }) => (

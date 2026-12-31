@@ -9,6 +9,10 @@ const languageSelfLabels: Partial<Record<(typeof supportedLanguages)[number], st
   ja: "日本語",
 };
 
+function normalizeUnreadBadgeValue(value: string) {
+  return value === "only_inbox" ? "all_unread" : value;
+}
+
 export function useGeneralSettingsViewProps({
   t,
   prefs,
@@ -39,11 +43,10 @@ export function useGeneralSettingsViewProps({
             ...getSettingControlCopy("unread-badge", t),
             type: "select",
             name: "unread_badge",
-            value: resolvePreferenceValue(prefs, "unread_badge"),
+            value: normalizeUnreadBadgeValue(resolvePreferenceValue(prefs, "unread_badge")),
             options: [
               { value: "dont_display", label: t("general.dont_display") },
               { value: "all_unread", label: t("general.all_unread") },
-              { value: "only_inbox", label: t("general.only_inbox") },
             ],
             onChange: (value) => setPref("unread_badge", value),
           },

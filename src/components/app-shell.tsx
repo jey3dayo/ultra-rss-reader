@@ -67,10 +67,7 @@ async function loadSettingsModalModule() {
   return import("./settings/settings-modal");
 }
 
-const SETTINGS_MODAL_PRELOAD_FAILURE_TOAST = "設定画面の読み込みに失敗しました。アプリの再読み込みを試してください。";
-const LAZY_CHUNK_FAILURE_TOAST = "画面の読み込みに失敗しました。アプリの再読み込みを試してください。";
 const MAIN_WINDOW_CLOSE_BLOCKED_EVENT = "main-window-close-blocked";
-const MAIN_WINDOW_CLOSE_BLOCKED_TOAST = "未保存または実行中の処理があるため、終了前に確認してください。";
 
 function reportLazyChunkFailure(message: string) {
   useUiStore.getState().showToast({ message, severity: "error" });
@@ -82,7 +79,7 @@ async function startDesktopTitlebarDrag() {
 
 function reportSettingsModalPreloadFailure(error: unknown) {
   console.error("Failed to preload settings modal.", error);
-  reportLazyChunkFailure(SETTINGS_MODAL_PRELOAD_FAILURE_TOAST);
+  reportLazyChunkFailure(i18n.t("common:app_shell.settings_preload_failed"));
 }
 
 function reportSettingsModalPreloadRetryFailure(error: unknown) {
@@ -99,8 +96,6 @@ const LazySettingsModal = lazy(async () => {
   const mod = await loadSettingsModalModule();
   return { default: mod.SettingsModal };
 });
-
-const TAURI_EVENT_LISTENER_FAILURE_TOAST = "デスクトップ連携の一部を開始できませんでした。";
 
 type AppShellErrorBoundaryProps = {
   children: ReactNode;
@@ -142,7 +137,7 @@ function reportSettingsModalBoundaryError(error: Error) {
 
 function reportLazyChunkBoundaryError(error: Error) {
   console.error("Failed to render lazy app shell surface.", error);
-  reportLazyChunkFailure(LAZY_CHUNK_FAILURE_TOAST);
+  reportLazyChunkFailure(i18n.t("common:app_shell.lazy_chunk_failed"));
 }
 
 export function AppShell() {
@@ -213,7 +208,7 @@ function AppShellContent() {
 
   useEffect(() => {
     const handleTauriEventListenerFailure = () => {
-      useUiStore.getState().showToast({ message: TAURI_EVENT_LISTENER_FAILURE_TOAST, severity: "error" });
+      useUiStore.getState().showToast({ message: i18n.t("common:app_shell.event_listener_failed"), severity: "error" });
     };
 
     window.addEventListener(TAURI_EVENT_LISTENER_FAILURE_EVENT, handleTauriEventListenerFailure);
@@ -228,7 +223,7 @@ function AppShellContent() {
         listenTauriEvent<void>(MAIN_WINDOW_CLOSE_BLOCKED_EVENT, () => {
           const { showToast } = useUiStore.getState();
           showToast({
-            message: MAIN_WINDOW_CLOSE_BLOCKED_TOAST,
+            message: i18n.t("common:app_shell.close_blocked"),
             persistent: true,
           });
         }),

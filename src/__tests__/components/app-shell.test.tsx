@@ -29,8 +29,6 @@ import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
-const SETTINGS_MODAL_PRELOAD_FAILURE_TOAST = "設定画面の読み込みに失敗しました。アプリの再読み込みを試してください。";
-
 const settingsModalState = vi.hoisted(() => ({ shouldThrow: false }));
 const commandPaletteState = vi.hoisted(() => ({ shouldThrow: false }));
 const { appLayoutRender, startDraggingMock } = vi.hoisted(() => ({
@@ -120,7 +118,7 @@ function preloadSettingsModalModuleForTest(loadModule: () => Promise<unknown>) {
   preloadSettingsModalModuleForDev(loadModule, {
     onInitialFailure: (error) => {
       console.error("Failed to preload settings modal.", error);
-      useUiStore.getState().showToast(SETTINGS_MODAL_PRELOAD_FAILURE_TOAST);
+      useUiStore.getState().showToast(i18n.t("common:app_shell.settings_preload_failed"));
     },
     onRetryFailure: (error) => {
       console.error("Failed to retry settings modal preload.", error);
@@ -211,7 +209,7 @@ describe("AppShell", () => {
       expect(screen.getByText("App Layout")).toBeInTheDocument();
       await waitFor(() => {
         expect(useUiStore.getState().toastMessage).toEqual({
-          message: "画面の読み込みに失敗しました。アプリの再読み込みを試してください。",
+          message: i18n.t("common:app_shell.lazy_chunk_failed"),
           severity: "error",
         });
       });
@@ -245,7 +243,7 @@ describe("AppShell", () => {
       });
       expect(consoleError).toHaveBeenCalledWith("Failed to render lazy app shell surface.", expect.any(Error));
       expect(useUiStore.getState().toastMessage).toEqual({
-        message: "画面の読み込みに失敗しました。アプリの再読み込みを試してください。",
+        message: i18n.t("common:app_shell.lazy_chunk_failed"),
         severity: "error",
       });
     } finally {
@@ -260,7 +258,7 @@ describe("AppShell", () => {
 
     await waitFor(() => {
       expect(useUiStore.getState().toastMessage).toEqual({
-        message: "デスクトップ連携の一部を開始できませんでした。",
+        message: i18n.t("common:app_shell.event_listener_failed"),
         severity: "error",
       });
     });
@@ -283,7 +281,7 @@ describe("AppShell", () => {
       expect(loadModule).toHaveBeenCalledTimes(1);
       expect(consoleError).toHaveBeenCalledWith("Failed to preload settings modal.", error);
       expect(useUiStore.getState().toastMessage).toEqual({
-        message: "設定画面の読み込みに失敗しました。アプリの再読み込みを試してください。",
+        message: i18n.t("common:app_shell.settings_preload_failed"),
       });
 
       await vi.advanceTimersByTimeAsync(250);
@@ -698,7 +696,7 @@ describe("AppShell", () => {
 
     await waitFor(() => {
       expect(useUiStore.getState().toastMessage).toEqual({
-        message: "未保存または実行中の処理があるため、終了前に確認してください。",
+        message: i18n.t("common:app_shell.close_blocked"),
         persistent: true,
       });
     });
@@ -729,7 +727,7 @@ describe("AppShell", () => {
 
     await waitFor(() => {
       expect(useUiStore.getState().toastMessage).toEqual({
-        message: "未保存または実行中の処理があるため、終了前に確認してください。",
+        message: i18n.t("common:app_shell.close_blocked"),
         persistent: true,
       });
     });

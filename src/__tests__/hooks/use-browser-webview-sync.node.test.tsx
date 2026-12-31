@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { suppressConsoleError } from "@tests/helpers/console-spies";
 import { createDeferred } from "@tests/helpers/deferred";
+import i18n from "@tests/helpers/i18n-setup";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppError, BrowserWebviewState } from "@/api/tauri-commands";
@@ -234,12 +235,12 @@ describe("useBrowserWebviewSync", () => {
     });
     expect(showSurfaceFailure).toHaveBeenCalledWith({
       type: "UserVisible",
-      message: "Webプレビューの操作に失敗しました。再試行してください。",
+      message: i18n.t("reader:browser_operation_failed"),
     });
     expect(showSurfaceFailure.mock.calls[0]?.[0].message).not.toContain(requestedUrl);
     expect(consoleError).toHaveBeenCalledWith("Failed to focus embedded browser after create:", {
       type: "UserVisible",
-      message: "Webプレビューの操作に失敗しました。再試行してください。",
+      message: i18n.t("reader:browser_operation_failed"),
     });
   });
 
@@ -261,12 +262,12 @@ describe("useBrowserWebviewSync", () => {
 
     expect(showSurfaceFailure).toHaveBeenCalledWith({
       type: "UserVisible",
-      message: "Webプレビューの操作に失敗しました。再試行してください。",
+      message: i18n.t("reader:browser_operation_failed"),
     });
     expect(showSurfaceFailure.mock.calls[0]?.[0].message).not.toContain(requestedUrl);
     expect(consoleError).toHaveBeenCalledWith("Failed to create embedded browser webview:", {
       type: "UserVisible",
-      message: "Webプレビューの操作に失敗しました。再試行してください。",
+      message: i18n.t("reader:browser_operation_failed"),
     });
 
     createOrUpdateBrowserWebviewMock.mockResolvedValueOnce(Result.succeed(createBrowserState({ url: requestedUrl })));
@@ -713,12 +714,12 @@ describe("useBrowserWebviewSync", () => {
     await vi.waitFor(() => {
       expect(showSurfaceFailure).toHaveBeenCalledWith({
         type: "Retryable",
-        message: "Webプレビューの初期化に時間がかかっています。再試行してください。",
+        message: i18n.t("reader:browser_init_slow"),
       });
     });
     expect(consoleError).toHaveBeenCalledWith("Failed to sync embedded browser bounds:", {
       type: "Retryable",
-      message: "Webプレビューの初期化に時間がかかっています。再試行してください。",
+      message: i18n.t("reader:browser_init_slow"),
     });
     expect(syncBrowserWebview).not.toHaveBeenCalled();
     vi.useRealTimers();
@@ -796,13 +797,13 @@ describe("useBrowserWebviewSync", () => {
     await vi.waitFor(() => {
       expect(showSurfaceFailure).toHaveBeenCalledWith({
         type: "UserVisible",
-        message: "Webプレビューの表示位置を更新できませんでした。再試行してください。",
+        message: i18n.t("reader:browser_bounds_update_failed"),
       });
     });
     expect(showSurfaceFailure.mock.calls[0]?.[0].message).not.toContain(requestedUrl);
     expect(consoleError).toHaveBeenCalledWith("Failed to sync embedded browser bounds:", {
       type: "UserVisible",
-      message: "Webプレビューの表示位置を更新できませんでした。再試行してください。",
+      message: i18n.t("reader:browser_bounds_update_failed"),
     });
   });
 

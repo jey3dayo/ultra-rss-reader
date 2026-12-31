@@ -196,7 +196,7 @@ describe("SettingsPageView", () => {
                 id: "credentials-backend",
                 type: "info",
                 label: "Storage backend",
-                value: "OS keyring",
+                value: "OS credential store",
               },
             ],
           },
@@ -205,7 +205,7 @@ describe("SettingsPageView", () => {
     );
 
     expect(screen.getByText("Storage backend")).toBeInTheDocument();
-    expect(screen.getByText("OS keyring")).not.toHaveClass("font-serif", "font-mono");
+    expect(screen.getByText("OS credential store")).not.toHaveClass("font-serif", "font-mono");
     expect(screen.queryByRole("textbox", { name: "Storage backend" })).toBeNull();
   });
 
