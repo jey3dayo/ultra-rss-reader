@@ -1,6 +1,8 @@
 import { cn } from "cn";
 import { Copy } from "lucide-react";
 import type { ReactNode } from "react";
+import type { CredentialFailureRevealRequest } from "@/components/settings/hooks/account-detail/account-detail-credentials-editor-state";
+import { useCredentialFailureReveal } from "@/components/settings/hooks/account-detail/use-credential-failure-reveal";
 import { ChangedFieldIndicator } from "@/components/settings/shared/changed-field-indicator";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
@@ -9,6 +11,7 @@ import {
   SETTINGS_CONTROL_SURFACE_CLASS,
 } from "@/components/settings/shared/settings-surface";
 import { LabeledInputRow, SurfaceCard } from "@/design-system";
+import type { CredentialFailureNotice } from "@/lib/account/credential-failure";
 import type { AccountCloudflareAccessSection, AccountCredentialInputRow } from "./cloudflare-access-credential-fields";
 import { CloudflareAccessCredentialFields } from "./cloudflare-access-credential-fields";
 import { CredentialFailureNoticeView, type CredentialFailureNoticeViewModel } from "./credential-failure-notice-view";
@@ -59,6 +62,8 @@ type AccountCredentialsSectionViewProps = {
   changedFieldLabel?: string;
   cloudflareAccess?: AccountCloudflareAccessSection;
   sectionErrorMessage?: string | null;
+  credentialFailure?: CredentialFailureNotice | null;
+  failureRevealRequest?: CredentialFailureRevealRequest | null;
   storageSettingsLabel?: string;
   storageSettingsDescription?: string;
   onOpenCredentialStorage?: () => void;
@@ -94,6 +99,8 @@ export function AccountCredentialsSectionView({
   changedFieldLabel,
   cloudflareAccess,
   sectionErrorMessage,
+  credentialFailure,
+  failureRevealRequest,
   storageSettingsLabel,
   storageSettingsDescription,
   onOpenCredentialStorage,
@@ -104,6 +111,12 @@ export function AccountCredentialsSectionView({
 
   const inputClass = (field: keyof ChangedFieldState) => inputClassFor(changed[field]);
   const accessory = (field: keyof ChangedFieldState) => indicatorFor(changed[field], changedFieldLabel);
+  useCredentialFailureReveal(failureRevealRequest, {
+    credentialFailure,
+    hasPasswordNotice: Boolean(passwordFailureNotice),
+    hasSectionError: Boolean(sectionErrorMessage),
+    cloudflareAccess,
+  });
 
   return (
     <SettingsSection heading={heading} note={note} surface="flat" className="mb-6 sm:mb-7">
@@ -180,7 +193,7 @@ export function AccountCredentialsSectionView({
         labelAccessory={accessory("password")}
         disabled={disabled}
       />
-      {passwordFailureNotice && <CredentialFailureNoticeView notice={passwordFailureNotice} />}
+      {passwordFailureNotice && <CredentialFailureNoticeView notice={passwordFailureNotice} noticeTarget="password" />}
       {onOpenCredentialStorage && (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <SettingsActionButton size="compact" disabled={disabled} onClick={onOpenCredentialStorage}>
@@ -197,7 +210,13 @@ export function AccountCredentialsSectionView({
         />
       )}
       {sectionErrorMessage ? (
-        <SurfaceCard variant="info" tone="danger" padding="compact" role="alert">
+        <SurfaceCard
+          variant="info"
+          tone="danger"
+          padding="compact"
+          role="alert"
+          data-credential-failure-notice="section"
+        >
           <p className="text-sm leading-[1.5]">{sectionErrorMessage}</p>
         </SurfaceCard>
       ) : null}

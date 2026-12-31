@@ -4,7 +4,7 @@ import type { AppError } from "@/api/schemas";
 import { updateAccountCredentials } from "@/api/tauri-commands";
 import type { deriveCloudflareAccessDraftState } from "@/lib/account/cloudflare-access";
 import { isCloudflareAccessRecoveryRequired } from "@/lib/account/cloudflare-access-error";
-import { getCredentialFailure } from "@/lib/account/credential-failure";
+import { type CredentialFailureNotice, getCredentialFailure } from "@/lib/account/credential-failure";
 import { invalidateQueryKeysLogOnly, queryKeys } from "@/lib/query/query-invalidation";
 import { getErrorMessage } from "@/lib/ui/errors";
 import { useUiStore } from "@/stores/ui-store";
@@ -41,6 +41,7 @@ export type CredentialDraftCommitContext = {
   cloudflareAccessDirty: ReturnType<typeof deriveCloudflareAccessDraftState>["dirty"];
   showCredentialSaveError: ReturnType<typeof createAccountDetailErrorToast>;
   clearCredentialsSectionError: () => void;
+  revealCredentialFailure: (failure: CredentialFailureNotice) => void;
   pendingCredentialSaveRef: RefObject<Promise<CredentialCommitOutcome> | null>;
   pendingCredentialSaveRevisionRef: RefObject<number | null>;
   cloudflareAccessRequestIdRef: RefObject<number>;
@@ -66,6 +67,7 @@ export function createCredentialDraftCommitter(
     cloudflareAccessDirty,
     showCredentialSaveError,
     clearCredentialsSectionError,
+    revealCredentialFailure,
     pendingCredentialSaveRef,
     pendingCredentialSaveRevisionRef,
     cloudflareAccessRequestIdRef,
@@ -160,7 +162,9 @@ export function createCredentialDraftCommitter(
         showCredentialSaveError({ message: resolveCredentialSaveFailureMessage(error, accessOperationPending, t) });
         return;
       }
-      dispatch({ type: "set-credential-failure", value: { ...failure, operation: "save" } });
+      const notice: CredentialFailureNotice = { ...failure, operation: "save" };
+      dispatch({ type: "set-credential-failure", value: notice });
+      revealCredentialFailure(notice);
     };
 
     const resolveCredentialSaveFailure = (

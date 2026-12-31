@@ -34,6 +34,7 @@ export function createAccountDetailControllerStub(
     cloudflareAccessValidationError: null,
     credentialFailure: null,
     cloudflareAccessLoadFailure: null,
+    failureRevealRequest: null,
     testingConnection: false,
     credentialSavePending: false,
     connectionTestSucceeded: false,
