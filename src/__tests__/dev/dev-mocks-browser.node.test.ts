@@ -42,6 +42,7 @@ import {
   checkBrowserEmbedSupport,
   cleanupFeedIntegrityOrphans,
   clearArticleViewHistory,
+  clearNotificationHistory,
   countAccountStarredArticles,
   countAccountUnreadArticles,
   countFeedTaggedUnreadArticles,
@@ -83,6 +84,7 @@ import {
   listFeedTags,
   listFolders,
   listMuteKeywords,
+  listNotificationHistory,
   listRecentArticles,
   listStarredArticles,
   listTags,
@@ -1258,6 +1260,23 @@ describe("setupDevMocks", () => {
       message: "Browser-only dev mocks do not import OPML because it would create feeds.",
     });
     expect(Result.unwrap(await listFeeds("acc-freshrss"))).toEqual(feedsBeforeImport);
+  });
+
+  it("restores the initial notification history when dev mocks are set up again after clearing", async () => {
+    const restoreDevMocks = setupDevMocks();
+    const initialEntries = Result.unwrap(await listNotificationHistory());
+    expect(initialEntries.length).toBeGreaterThan(0);
+
+    Result.unwrap(await clearNotificationHistory());
+    expect(Result.unwrap(await listNotificationHistory())).toEqual([]);
+
+    restoreDevMocks();
+    clearMocks();
+    delete window.__TAURI_INTERNALS__;
+    delete window.__DEV_BROWSER_MOCKS__;
+    delete window.__ULTRA_RSS_BROWSER_MOCKS__;
+    setupDevMocks();
+    expect(Result.unwrap(await listNotificationHistory())).toEqual(initialEntries);
   });
 });
 

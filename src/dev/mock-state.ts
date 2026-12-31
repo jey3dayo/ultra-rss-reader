@@ -1,3 +1,4 @@
+import type { NotificationHistoryEntryDto } from "@/api/schemas";
 import type { AccountSyncStatusDto, ArticleDto, LocalFeedSyncStatusDto, MuteKeywordDto } from "@/api/tauri-commands";
 import {
   mockAccounts,
@@ -46,6 +47,7 @@ export const mockArticleViewHistory: {
   articleId: string;
   viewedAt: string;
 }[] = [];
+export const mockNotificationHistory: NotificationHistoryEntryDto[] = [];
 
 const mockLocalFeedSyncStatuses = new Map<string, LocalFeedSyncStatusDto>();
 
@@ -168,6 +170,23 @@ const initialMockArticleViewHistory: typeof mockArticleViewHistory = [
   },
 ];
 
+const initialMockNotificationHistory: NotificationHistoryEntryDto[] = [
+  {
+    recorded_at: "2026-12-24T09:12:00+09:00",
+    severity: "error",
+    message: "Sync failed: Network error",
+    account_name: "Demo Account",
+    feed_title: null,
+  },
+  {
+    recorded_at: "2026-12-24T08:03:00+09:00",
+    severity: "warning",
+    message: "Sync completed with warnings",
+    account_name: "Demo Account",
+    feed_title: "Example Feed",
+  },
+];
+
 export function resetDevMockDataState() {
   nextAccountId = 100;
   nextFeedId = 100;
@@ -185,6 +204,11 @@ export function resetDevMockDataState() {
     0,
     mockArticleViewHistory.length,
     ...initialMockArticleViewHistory.map((item) => structuredClone(item)),
+  );
+  mockNotificationHistory.splice(
+    0,
+    mockNotificationHistory.length,
+    ...initialMockNotificationHistory.map((item) => structuredClone(item)),
   );
   mockLocalFeedSyncStatuses.clear();
   mockAccountSyncStatusOverrides.clear();
