@@ -21,6 +21,7 @@ import { MOTION_POPUP_SURFACE_CLASS_NAME } from "@/constants";
 import {
   Button,
   Checkbox,
+  ControlChipButton,
   FeedTagIcon,
   FormDialogShell,
   Input,
@@ -773,12 +774,20 @@ export function SubscriptionTagLoadStatus() {
   );
 }
 
-export function SubscriptionTagOverview() {
+function useTagOverviewControls() {
   const controls = use(TagContext);
+  return controls && !controls.unavailable && !controls.overview.isEmpty ? controls : null;
+}
+
+export function useSubscriptionTagOverviewVisible() {
+  return useTagOverviewControls() !== null;
+}
+
+export function SubscriptionTagOverview() {
+  const controls = useTagOverviewControls();
   const { t } = useTranslation("subscriptions");
-  if (!controls || controls.unavailable) return null;
+  if (!controls) return null;
   const { overview, selectOverview, filters } = controls;
-  if (overview.isEmpty) return null;
   const selectedKey = filters.untagged
     ? "untagged"
     : filters.tagIds.length === 1 && !filters.folder && !filters.host
@@ -799,21 +808,21 @@ export function SubscriptionTagOverview() {
     { key: "untagged", name: t("feed_tags.untagged"), count: overview.untagged.feedIds.length },
   ];
   return (
-    <nav aria-label={t("feed_tags.overview")} className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+    <nav aria-label={t("feed_tags.overview")} className="flex shrink-0 flex-nowrap items-center gap-2">
       {items.map((item) => (
-        <Button
+        <ControlChipButton
           key={item.key}
-          type="button"
-          size="sm"
-          variant={selectedKey === item.key ? "default" : "outline"}
-          aria-pressed={selectedKey === item.key}
+          size="filter"
+          pressed={selectedKey === item.key}
           aria-label={t("feed_tags.overview_aria", { name: item.name, count: item.count })}
-          className="min-w-0 max-w-full"
+          className="shrink-0 whitespace-nowrap"
           onClick={() => selectOverview(item.key)}
         >
-          <span className="min-w-0 truncate">{item.name}</span>
-          <span aria-hidden="true">{item.count}</span>
-        </Button>
+          <span className="whitespace-nowrap">{item.name}</span>
+          <LabelChip aria-hidden="true" tone="muted" size="compact" className="rounded-sm px-1.5">
+            {item.count}
+          </LabelChip>
+        </ControlChipButton>
       ))}
     </nav>
   );

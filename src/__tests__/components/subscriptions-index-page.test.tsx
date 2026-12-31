@@ -795,16 +795,22 @@ describe("SubscriptionsIndexPage", () => {
     expect(selectedFeed.querySelector('img[src*="google.com/s2/favicons?domain=example.com"]')).toBeTruthy();
   });
 
-  it("places the wrapping filter bar in the list pane instead of workspace navigation", async () => {
+  it("places the single filter rail in the list pane instead of workspace navigation", async () => {
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
     const group = await screen.findByRole("group", { name: "購読の絞り込み" });
+    const overview = await screen.findByRole("navigation", { name: "フィードタグ別" });
+    const rail = getRequiredHTMLElement(screen.getByTestId("subscriptions-filter-rail"), "filter rail");
     const listPane = getRequiredHTMLElement(
       screen.getByRole("heading", { name: "全購読" }).closest("section"),
       "list pane",
     );
-    expect(listPane).toContainElement(group);
-    expect(group).toHaveClass("flex-wrap");
+    expect(listPane).toContainElement(rail);
+    expect(rail).toHaveClass("overflow-x-auto");
+    expect(rail).toContainElement(overview);
+    expect(rail).toContainElement(group);
+    expect(overview).toHaveClass("flex-nowrap", "shrink-0");
+    expect(group).toHaveClass("flex-nowrap", "shrink-0");
     expect(screen.queryByText("Workspace")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /見直し候補/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /参照エラー/ })).not.toBeInTheDocument();

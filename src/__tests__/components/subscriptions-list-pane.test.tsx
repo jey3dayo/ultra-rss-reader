@@ -602,7 +602,32 @@ describe("SubscriptionsListPane", () => {
     const searchRow = header.children[1];
     expect(searchRow).toHaveClass("flex", "flex-wrap");
     expect(searchRow.children).toHaveLength(1);
+    expect(screen.queryByTestId("subscriptions-filter-rail")).not.toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "購読を検索" })).toBeInTheDocument();
+  });
+
+  it("keeps summary options in the rail without a tag divider when the tag context is absent", () => {
+    renderListPane([], {
+      groups: [],
+      filterBar: {
+        model: {
+          ariaLabel: "購読の絞り込み",
+          options: [
+            { filterKey: "all", label: "総購読数", count: 16, isActive: true },
+            { filterKey: "stale", label: "90日以上未更新", count: 2, isActive: false },
+          ],
+          activeDescription: null,
+        },
+        onSelect: vi.fn(),
+      },
+    });
+
+    const rail = screen.getByTestId("subscriptions-filter-rail");
+    const group = within(rail).getByRole("group", { name: "購読の絞り込み" });
+    expect(rail.children).toHaveLength(1);
+    expect(rail.children[0]).toBe(group);
+    expect(group).toHaveClass("flex-nowrap", "shrink-0");
+    expect(within(group).getByRole("button", { name: /^総購読数/ })).toHaveClass("whitespace-nowrap");
   });
 
   it("does not add a duplicate clear button to the search input", () => {
@@ -640,7 +665,14 @@ describe("SubscriptionsListPane", () => {
     );
 
     expect(screen.queryByRole("button", { name: "検索をクリア" })).not.toBeInTheDocument();
-    expect(screen.getByRole("searchbox", { name: "購読を検索" })).toHaveClass("touch:h-11", "pl-10", "pr-3");
+    expect(screen.getByRole("searchbox", { name: "購読を検索" })).toHaveClass(
+      "touch:h-11",
+      "h-9",
+      "pl-10",
+      "pr-3",
+      "text-(length:--font-size-sm)",
+      "border-[var(--workspace-low-wire-divider)]",
+    );
   });
 
   it("offers a clear-search recovery action when a query returns no subscriptions", async () => {
