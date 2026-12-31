@@ -2,6 +2,7 @@ import { cn } from "cn";
 import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
@@ -362,11 +363,7 @@ export function SubscriptionsListPane({
           />
         ) : null}
         {showRows ? (
-          <div
-            className={`${MOTION_CONTENT_SWAP_CLASS_NAME} space-y-3`}
-            {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
-            style={ROW_GROUPS_MOTION_STYLE}
-          >
+          <SubscriptionRowGroupsMotion>
             {groups.map((group) => (
               <SubscriptionGroupSection
                 key={group.key}
@@ -385,10 +382,22 @@ export function SubscriptionsListPane({
                 onToggleGroup={onToggleGroup}
               />
             ))}
-          </div>
+          </SubscriptionRowGroupsMotion>
         ) : null}
       </div>
       {bulkSelection ? <SubscriptionsBulkActionBar bulkSelection={bulkSelection} /> : null}
     </section>
+  );
+}
+
+function SubscriptionRowGroupsMotion({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className={`${MOTION_CONTENT_SWAP_CLASS_NAME} space-y-3`}
+      {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
+      style={ROW_GROUPS_MOTION_STYLE}
+    >
+      {children}
+    </div>
   );
 }
