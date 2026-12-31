@@ -124,8 +124,8 @@ struct PrefilterState {
     quote: Option<u8>,
     last_significant: Option<u8>,
     open_tag: Option<&'static str>,
-    open_foreign: Option<bool>,
-    foreign_depth: u32,
+    open_foreign: Option<(&'static str, bool)>,
+    foreign_stack: Vec<&'static str>,
     raw_text: Option<&'static str>,
     in_comment: bool,
 }
@@ -172,7 +172,10 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
             continue;
         }
 
-        if !state.in_tag && state.foreign_depth > 0 && bytes[index..].starts_with(b"<![CDATA[") {
+        if !state.in_tag
+            && !state.foreign_stack.is_empty()
+            && bytes[index..].starts_with(b"<![CDATA[")
+        {
             let end = find_subsequence(bytes, index + 9, b"]]>")
                 .map(|start| start + 3)
                 .unwrap_or(bytes.len());
@@ -207,18 +210,26 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
         let was_in_tag = state.in_tag;
         if state.consume_plain(byte) {
             if !was_in_tag && state.in_tag {
-                state.open_tag = if state.foreign_depth > 0 {
-                    None
-                } else {
+                state.open_tag = if state.foreign_stack.is_empty() {
                     raw_text_tag_at(bytes, index)
+                } else {
+                    None
                 };
                 state.open_foreign = foreign_tag_at(bytes, index);
                 state.last_significant = None;
             } else if was_in_tag && !state.in_tag {
                 state.raw_text = state.open_tag.take();
                 match state.open_foreign.take() {
-                    Some(true) if bytes[index - 1] != b'/' => state.foreign_depth += 1,
-                    Some(false) => state.foreign_depth = state.foreign_depth.saturating_sub(1),
+                    Some((name, true)) if bytes[index - 1] != b'/' => {
+                        state.foreign_stack.push(name);
+                    }
+                    Some((name, false)) => {
+                        if let Some(position) =
+                            state.foreign_stack.iter().rposition(|open| *open == name)
+                        {
+                            state.foreign_stack.truncate(position);
+                        }
+                    }
                     _ => {}
                 }
                 state.last_significant = None;
@@ -285,24 +296,21 @@ fn raw_text_tag_at(bytes: &[u8], index: usize) -> Option<&'static str> {
     })
 }
 
-/// Returns `Some(true)` for an `<svg>` or `<math>` start tag and
-/// `Some(false)` for its end tag at `index`, which must point at the
-/// `<`.
-fn foreign_tag_at(bytes: &[u8], index: usize) -> Option<bool> {
+/// Returns the element name and whether it opens for an `<svg>` or
+/// `<math>` tag at `index`, which must point at the `<`.
+fn foreign_tag_at(bytes: &[u8], index: usize) -> Option<(&'static str, bool)> {
     let rest = &bytes[index + 1..];
     let (is_end, rest) = match rest.first() {
         Some(b'/') => (true, &rest[1..]),
         _ => (false, rest),
     };
-    ["svg", "math"]
-        .iter()
-        .any(|name| {
-            let name_bytes = name.as_bytes();
-            rest.len() > name_bytes.len()
-                && rest[..name_bytes.len()].eq_ignore_ascii_case(name_bytes)
-                && is_tag_name_boundary(rest.get(name_bytes.len()).copied())
-        })
-        .then_some(!is_end)
+    ["svg", "math"].iter().copied().find_map(|name| {
+        let name_bytes = name.as_bytes();
+        (rest.len() > name_bytes.len()
+            && rest[..name_bytes.len()].eq_ignore_ascii_case(name_bytes)
+            && is_tag_name_boundary(rest.get(name_bytes.len()).copied()))
+        .then_some((name, !is_end))
+    })
 }
 
 /// Returns the offset just past a comment's terminator. `from` is the

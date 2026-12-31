@@ -569,6 +569,20 @@ fn prefilter_treats_foreign_content_as_markup_except_cdata() {
 
     let cdata = "<svg><desc><![CDATA[<img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">]]></desc></svg>";
     assert_eq!(prefilter_srcset_attributes(cdata), cdata);
+
+    let mismatched = "<svg></math><title><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></title></svg>";
+    let output = prefilter_srcset_attributes(mismatched);
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "an unmatched foreign end tag should not close the svg element: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+
+    let ancestor_closed = "<svg><math></svg><title><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></title>";
+    assert_eq!(
+        prefilter_srcset_attributes(ancestor_closed),
+        ancestor_closed
+    );
 }
 
 #[test]
