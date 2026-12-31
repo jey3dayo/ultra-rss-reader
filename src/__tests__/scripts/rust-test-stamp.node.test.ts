@@ -36,10 +36,8 @@ function initGitRepo(repoRoot: string): void {
     execFileSync("git", args, { cwd: repoRoot, stdio: "ignore" });
   };
   git("init", "-q");
-  git("config", "user.email", "test@example.com");
-  git("config", "user.name", "Test");
   git("add", ".");
-  git("commit", "-q", "-m", "initial");
+  git("-c", "user.email=test@example.com", "-c", "user.name=Test", "commit", "-q", "-m", "initial");
 }
 
 afterEach(() => {
@@ -139,7 +137,8 @@ describe("rust-test-stamp", () => {
     ).toEqual({ version: 1, inputsHash: "abc", rustcVersion: "rustc 1.0", headSha: "x" });
   });
 
-  it("writes a stamp only when begin and write see the same fingerprint", () => {
+  // Windows CI runners spawn git/rustc slowly, so the default 15s timeout is too tight here.
+  it("writes a stamp only when begin and write see the same fingerprint", { timeout: 60_000 }, () => {
     const repoRoot = makeRepoRoot({ "src-tauri/src/lib.rs": "pub fn lib() {}" });
     initGitRepo(repoRoot);
     const stampPath = join(repoRoot, RUST_TEST_STAMP_RELATIVE_PATH);
@@ -159,7 +158,8 @@ describe("rust-test-stamp", () => {
     expect(existsSync(stampPath)).toBe(false);
   });
 
-  it("treats an untracked Rust file as an uncommitted input change", () => {
+  // Same subprocess cost as the stamp-writing test above.
+  it("treats an untracked Rust file as an uncommitted input change", { timeout: 60_000 }, () => {
     const repoRoot = makeRepoRoot({ "src-tauri/src/lib.rs": "pub fn lib() {}" });
     initGitRepo(repoRoot);
 
