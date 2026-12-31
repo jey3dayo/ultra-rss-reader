@@ -83,6 +83,7 @@ const baseProps: ViewProps = {
   clearLabel: "Clear records",
   clearingLabel: "Clearing…",
   clearing: false,
+  clearSuccessCount: 0,
   onClear: vi.fn(),
   warningLabel: "Warning",
   errorSeverityLabel: "Error",
@@ -210,15 +211,24 @@ describe("HistoryAndLogsSettingsView", () => {
     expect(clearButton).toHaveAttribute("aria-busy", "true");
   });
 
-  it("moves focus to the empty state when clearing removes the last record", () => {
+  it("moves focus to the empty state when a successful clear removes the last record", () => {
     const { rerender } = render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} clearing />);
 
-    rerender(<HistoryAndLogsSettingsView {...baseProps} entries={[]} clearing={false} />);
+    rerender(<HistoryAndLogsSettingsView {...baseProps} entries={[]} clearing={false} clearSuccessCount={1} />);
 
     const emptyState = screen.getByText("No failed notifications have been recorded.");
     expect(emptyState).toHaveAttribute("tabindex", "-1");
     expect(emptyState).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Clear records" })).not.toBeInTheDocument();
+  });
+
+  it("moves focus to the empty state when entries empty after the clear success signal arrives", () => {
+    const { rerender } = render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} clearing />);
+
+    rerender(<HistoryAndLogsSettingsView {...baseProps} entries={entries} clearing={false} clearSuccessCount={1} />);
+    rerender(<HistoryAndLogsSettingsView {...baseProps} entries={[]} clearing={false} clearSuccessCount={1} />);
+
+    expect(screen.getByText("No failed notifications have been recorded.")).toHaveFocus();
   });
 
   it("keeps focus unchanged while clearing fails and the records remain", () => {
@@ -230,6 +240,27 @@ describe("HistoryAndLogsSettingsView", () => {
     rerender(<HistoryAndLogsSettingsView {...baseProps} entries={entries} clearing={false} />);
     expect(screen.getByRole("button", { name: "Clear records" })).toBeInTheDocument();
     expect(outside).toHaveFocus();
+    outside.remove();
+  });
+
+  it("does not move focus when the history empties without a successful clear", () => {
+    const { rerender } = render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} />);
+
+    rerender(<HistoryAndLogsSettingsView {...baseProps} entries={[]} />);
+
+    expect(screen.getByText("No failed notifications have been recorded.")).not.toHaveFocus();
+  });
+
+  it("keeps focus on the control the user moved to before the clear succeeds", () => {
+    const { rerender } = render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} clearing />);
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+
+    rerender(<HistoryAndLogsSettingsView {...baseProps} entries={[]} clearing={false} clearSuccessCount={1} />);
+
+    expect(outside).toHaveFocus();
+    expect(screen.getByText("No failed notifications have been recorded.")).not.toHaveFocus();
     outside.remove();
   });
 

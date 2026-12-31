@@ -288,6 +288,55 @@ test.describe("Storybook settings long title on a short viewport", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 480 });
     await openStory(page, longTitleWithActionFooterStoryId);
+    await expect(page.locator(settingsContentTitleSelector)).toHaveText("長いアカウント表示名".repeat(10));
+
+    let reachedHeaderByTab = false;
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      await page.keyboard.press("Tab");
+      reachedHeaderByTab = await page.evaluate(
+        () => document.activeElement?.getAttribute("data-testid") === "settings-content-header",
+      );
+      if (reachedHeaderByTab) break;
+    }
+    expect(reachedHeaderByTab).toBe(true);
+
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const scrollState = await page.evaluate(() => {
+        const header = document.querySelector<HTMLElement>('[data-testid="settings-content-header"]');
+        if (!header) {
+          throw new Error("Settings header was not rendered");
+        }
+        return { scrollTop: header.scrollTop, maxScrollTop: header.scrollHeight - header.clientHeight };
+      });
+      if (scrollState.scrollTop >= scrollState.maxScrollTop - 1) break;
+      await page.keyboard.press("ArrowDown");
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => document.querySelector<HTMLElement>('[data-testid="settings-content-header"]')?.scrollTop ?? 0,
+            ),
+          { timeout: 2000 },
+        )
+        .toBeGreaterThan(scrollState.scrollTop);
+    }
+    const keyboardScroll = await page.evaluate(() => {
+      const header = document.querySelector<HTMLElement>('[data-testid="settings-content-header"]');
+      const title = document.querySelector<HTMLElement>('[data-testid="settings-content-title"]');
+      if (!header || !title) {
+        throw new Error("Settings header or title was not rendered");
+      }
+      const headerRect = header.getBoundingClientRect();
+      const titleRect = title.getBoundingClientRect();
+      return {
+        scrollTop: header.scrollTop,
+        maxScrollTop: header.scrollHeight - header.clientHeight,
+        titleBottomVisible: titleRect.bottom <= headerRect.bottom + 1,
+      };
+    });
+    expect(keyboardScroll.scrollTop).toBeGreaterThan(0);
+    expect(keyboardScroll.scrollTop).toBeGreaterThanOrEqual(keyboardScroll.maxScrollTop - 1);
+    expect(keyboardScroll.titleBottomVisible).toBe(true);
 
     const metrics = await page.evaluate(() => {
       const header = document.querySelector<HTMLElement>('[data-testid="settings-content-header"]');

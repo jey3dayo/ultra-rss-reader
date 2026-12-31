@@ -33,6 +33,7 @@ type HistoryAndLogsSettingsViewProps = {
   clearLabel: string;
   clearingLabel: string;
   clearing: boolean;
+  clearSuccessCount: number;
   onClear: () => void;
   warningLabel: string;
   errorSeverityLabel: string;
@@ -56,6 +57,7 @@ export function HistoryAndLogsSettingsView({
   clearLabel,
   clearingLabel,
   clearing,
+  clearSuccessCount,
   onClear,
   warningLabel,
   errorSeverityLabel,
@@ -65,14 +67,28 @@ export function HistoryAndLogsSettingsView({
   logDirectorySection,
 }: HistoryAndLogsSettingsViewProps) {
   const emptyStateRef = useRef<HTMLParagraphElement>(null);
-  const previousEntryCountRef = useRef(entries.length);
+  const pendingClearFocusRef = useRef(false);
+  const observedClearSuccessCountRef = useRef(clearSuccessCount);
 
   useEffect(() => {
-    const previousEntryCount = previousEntryCountRef.current;
-    previousEntryCountRef.current = entries.length;
-    if (status === "ready" && previousEntryCount > 0 && entries.length === 0) {
-      emptyStateRef.current?.focus();
+    if (clearSuccessCount === observedClearSuccessCountRef.current) {
+      return;
     }
+    observedClearSuccessCountRef.current = clearSuccessCount;
+    pendingClearFocusRef.current = true;
+  }, [clearSuccessCount]);
+
+  useEffect(() => {
+    if (!pendingClearFocusRef.current || status !== "ready" || entries.length > 0) {
+      return;
+    }
+    pendingClearFocusRef.current = false;
+    // The clear button is removed with the last entry; only replace focus that fell back to the document.
+    const activeElement = document.activeElement;
+    if (activeElement !== null && activeElement !== document.body && activeElement !== document.documentElement) {
+      return;
+    }
+    emptyStateRef.current?.focus();
   }, [entries.length, status]);
 
   return (

@@ -25,7 +25,11 @@ describe("SettingsContentLayout", () => {
       "items-center",
       "overflow-y-auto",
       "[scrollbar-gutter:stable_both-edges]",
+      "focus-visible:outline-none",
+      "focus-visible:ring-2",
+      "focus-visible:ring-focus-ring",
     );
+    expect(header).toHaveAttribute("tabindex", "0");
     expect(header).not.toHaveClass("justify-center", "border-b", "overflow-hidden");
     expect(header.firstElementChild).toHaveClass("w-full", "my-auto", "px-5", "sm:px-6");
     expect(header.firstElementChild).not.toHaveClass("max-w-[640px]", "sm:px-8");
@@ -84,6 +88,9 @@ describe("SettingsContentLayout", () => {
     const title = screen.getByTestId("settings-content-title");
 
     expect(header).toHaveClass("max-h-[min(8rem,30dvh)]", "overflow-y-auto", "shrink-0");
+    expect(header).toHaveAttribute("tabindex", "0");
+    header.focus();
+    expect(header).toHaveFocus();
     expect(title).toHaveTextContent(longTitle);
     expect(title).toHaveClass("wrap-anywhere");
     expect(header.firstElementChild).toHaveClass("my-auto", "flex-wrap");
