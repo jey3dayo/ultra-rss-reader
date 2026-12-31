@@ -14,7 +14,7 @@ import { useUiStore } from "@/stores/ui-store";
 
 const feed = { ...requireSampleFeed("feed-1"), title: "Retry Test Feed" };
 const incomplete = "再取得が完了しませんでした。結果を確認してください。";
-const signInAgain = "FreshRSS の認証情報を確認できませんでした。アカウント設定で再ログインしてください。";
+const reconnect = "FreshRSS の認証情報を確認できませんでした。アカウント設定で認証情報を確認して再接続してください。";
 
 async function retryFeed(
   accountKind: "Local" | "FreshRss",
@@ -92,13 +92,13 @@ describe("SubscriptionsIndexPage feed retry feedback", () => {
     ).toHaveTextContent(incomplete);
   });
 
-  it("asks users to sign in again when FreshRSS rejects their credentials", async () => {
+  it("asks users to check credentials and reconnect when FreshRSS rejects their credentials", async () => {
     const outcome = await retryFeed("FreshRss", {
       message: "Auth error: HTTP 401 Unauthorized",
       reason: "credentials_rejected",
     });
 
-    expect(outcome).toHaveTextContent(signInAgain);
+    expect(outcome).toHaveTextContent(reconnect);
     expect(outcome).toHaveAttribute("role", "alert");
   });
 });

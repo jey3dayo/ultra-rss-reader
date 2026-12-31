@@ -355,7 +355,7 @@ export const DEMO_FETCH_ERROR_LABELS = {
       case "incomplete-current":
         return "Retry did not complete. Check the result.";
       case "credential":
-        return "Couldn’t verify the FreshRSS credentials. Sign in again in account settings.";
+        return "Couldn’t verify the FreshRSS credentials. Check the credentials in account settings and reconnect.";
       case "failed":
         return "Could not retry this feed";
       case "refresh-failed":
