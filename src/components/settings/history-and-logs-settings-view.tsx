@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import type { ReactNode } from "react";
 import type { NotificationHistorySeverity } from "@/api/schemas";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
@@ -62,16 +63,21 @@ export function HistoryAndLogsSettingsView({
       alignTitleToCardContent="compact"
       outerTestId="history-and-logs-settings-root"
     >
-      <div className="grid gap-3.5">
-        <SettingsSection heading={failuresHeading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
-          <p className="mb-3 text-sm leading-[1.5] text-foreground-soft">{description}</p>
+      <div className="grid min-w-0 gap-3.5">
+        {logDirectorySection}
+        <SettingsSection
+          heading={failuresHeading}
+          surface="flat"
+          className={cn(SETTINGS_SECTION_PADDING_CLASS, "min-w-0")}
+        >
+          <p className="mb-3 wrap-anywhere text-sm leading-[1.5] text-foreground-soft">{description}</p>
           {status === "loading" ? (
-            <p role="status" aria-live="polite" className="text-sm text-foreground-soft">
+            <p role="status" aria-live="polite" className="wrap-anywhere text-sm text-foreground-soft">
               {loadingLabel}
             </p>
           ) : status === "error" ? (
-            <div className="space-y-3">
-              <p role="alert" className="text-sm leading-[1.5] text-state-danger-foreground">
+            <div className="min-w-0 space-y-3">
+              <p role="alert" className="wrap-anywhere text-sm leading-[1.5] text-state-danger-foreground">
                 {errorLabel}
               </p>
               <div className="flex justify-end">
@@ -81,15 +87,15 @@ export function HistoryAndLogsSettingsView({
               </div>
             </div>
           ) : entries.length === 0 ? (
-            <p className="text-sm leading-[1.5] text-foreground-soft">{emptyLabel}</p>
+            <p className="wrap-anywhere text-sm leading-[1.5] text-foreground-soft">{emptyLabel}</p>
           ) : (
-            <ul className="space-y-2.5" aria-label={failuresHeading}>
+            <ul className="min-w-0 space-y-2.5" aria-label={failuresHeading}>
               {entries.map((entry) => (
                 <li
                   key={entry.key}
-                  className="rounded-md border border-[var(--settings-shell-divider-border)] px-3 py-2.5"
+                  className="min-w-0 rounded-md border border-[var(--settings-shell-divider-border)] px-3 py-2.5"
                 >
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span
                       className={
                         entry.severity === "error"
@@ -103,9 +109,9 @@ export function HistoryAndLogsSettingsView({
                       {entry.recordedAtLabel}
                     </time>
                   </div>
-                  <p className="mt-1.5 break-words text-sm leading-[1.5] text-foreground">{entry.message}</p>
+                  <p className="mt-1.5 min-w-0 wrap-anywhere text-sm leading-[1.5] text-foreground">{entry.message}</p>
                   {entry.accountName || entry.feedTitle ? (
-                    <p className="mt-1 text-xs leading-[1.5] text-foreground-soft">
+                    <p className="mt-1 min-w-0 wrap-anywhere text-xs leading-[1.5] text-foreground-soft">
                       {entry.accountName ? `${accountLabel}: ${entry.accountName}` : null}
                       {entry.accountName && entry.feedTitle ? " · " : null}
                       {entry.feedTitle ? `${feedLabel}: ${entry.feedTitle}` : null}
@@ -116,7 +122,6 @@ export function HistoryAndLogsSettingsView({
             </ul>
           )}
         </SettingsSection>
-        {logDirectorySection}
       </div>
     </SettingsContentLayout>
   );
