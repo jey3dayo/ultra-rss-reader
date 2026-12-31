@@ -319,7 +319,7 @@
     "manage_folders_requires_url": "フォルダの一覧を読み取る（フォルダの変更や購読先の移動には FreshRSS のサーバーURLが必要）",
     "manage_subscriptions_local": "購読先の名前変更や購読解除を行う（購読解除では記事とスターも削除）",
     "manage_subscriptions_remote": "購読先の名前変更や購読解除を行う（FreshRSS サーバーにも反映され、記事とスターも削除）",
-    "manage_subscriptions_requires_url": "購読先の名前変更や購読解除を行う（FreshRSS サーバーへの反映にはサーバーURLが必要）",
+    "manage_subscriptions_requires_url": "購読先の名前変更や購読解除を行う（FreshRSS サーバーのURLが必要。未設定のため利用できません）",
     "manage_mute_keywords": "この端末のミュートキーワードを作成・更新・削除する",
     "organization_blocked": "このアカウントでは購読先を整理できません。",
     "organization_failed": "購読先の整理の許可を変更できませんでした。",

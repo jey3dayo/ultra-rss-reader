@@ -319,7 +319,7 @@
     "manage_folders_requires_url": "List folders (folder changes and moving subscriptions require a FreshRSS server URL)",
     "manage_subscriptions_local": "Rename subscriptions or unsubscribe (unsubscribing also deletes articles and stars)",
     "manage_subscriptions_remote": "Rename subscriptions or unsubscribe on this device and the FreshRSS server (unsubscribing also deletes articles and stars)",
-    "manage_subscriptions_requires_url": "Rename subscriptions or unsubscribe (requires a FreshRSS server URL to sync with the server)",
+    "manage_subscriptions_requires_url": "Rename subscriptions or unsubscribe (requires a FreshRSS server URL; unavailable until one is set)",
     "manage_mute_keywords": "Create, update, or delete mute keywords on this device",
     "organization_blocked": "Subscription organization is unavailable for this account.",
     "organization_failed": "Could not change permission to organize subscriptions.",
