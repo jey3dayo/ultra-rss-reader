@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { NotificationHistorySeverity } from "@/api/schemas";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
@@ -33,6 +33,7 @@ type HistoryAndLogsSettingsViewProps = {
   clearLabel: string;
   clearingLabel: string;
   clearing: boolean;
+  clearSuccessCount: number;
   onClear: () => void;
   warningLabel: string;
   errorSeverityLabel: string;
@@ -41,6 +42,20 @@ type HistoryAndLogsSettingsViewProps = {
   onReload: () => void;
   logDirectorySection: ReactNode;
 };
+
+function isDialogFocusFallback(activeElement: Element | null, anchor: HTMLElement | null): boolean {
+  if (activeElement === null || activeElement === document.body || activeElement === document.documentElement) {
+    return true;
+  }
+  if (!(activeElement instanceof HTMLElement)) {
+    return false;
+  }
+  const role = activeElement.getAttribute("role");
+  if (role === "dialog" || role === "alertdialog" || activeElement.hasAttribute("data-base-ui-focus-guard")) {
+    return true;
+  }
+  return anchor !== null && activeElement.tabIndex < 0 && activeElement.contains(anchor);
+}
 
 export function HistoryAndLogsSettingsView({
   title,
@@ -56,6 +71,7 @@ export function HistoryAndLogsSettingsView({
   clearLabel,
   clearingLabel,
   clearing,
+  clearSuccessCount,
   onClear,
   warningLabel,
   errorSeverityLabel,
@@ -64,6 +80,26 @@ export function HistoryAndLogsSettingsView({
   onReload,
   logDirectorySection,
 }: HistoryAndLogsSettingsViewProps) {
+  const emptyStateRef = useRef<HTMLParagraphElement>(null);
+  const pendingClearFocusRef = useRef(false);
+  const observedClearSuccessCountRef = useRef(clearSuccessCount);
+
+  useEffect(() => {
+    if (clearSuccessCount !== observedClearSuccessCountRef.current) {
+      observedClearSuccessCountRef.current = clearSuccessCount;
+      pendingClearFocusRef.current = true;
+    }
+    if (!pendingClearFocusRef.current || status !== "ready" || entries.length > 0) {
+      return;
+    }
+    pendingClearFocusRef.current = false;
+    // The clear button is removed with the last entry; replace focus only when it fell back to a dialog fallback, not a control the user chose.
+    if (!isDialogFocusFallback(document.activeElement, emptyStateRef.current)) {
+      return;
+    }
+    emptyStateRef.current?.focus();
+  }, [clearSuccessCount, entries.length, status]);
+
   return (
     <SettingsContentLayout title={title} outerTestId="history-and-logs-settings-root">
       <div className="grid min-w-0 gap-3.5">
@@ -104,7 +140,9 @@ export function HistoryAndLogsSettingsView({
               </div>
             </div>
           ) : entries.length === 0 ? (
-            <p className="wrap-anywhere text-sm leading-[1.5] text-foreground-soft">{emptyLabel}</p>
+            <p ref={emptyStateRef} tabIndex={-1} className="wrap-anywhere text-sm leading-[1.5] text-foreground-soft">
+              {emptyLabel}
+            </p>
           ) : (
             <ul className="min-w-0 space-y-2.5" aria-label={failuresHeading}>
               {entries.map((entry) => (

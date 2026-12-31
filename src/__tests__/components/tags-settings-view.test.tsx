@@ -25,7 +25,8 @@ describe("TagsSettingsView", () => {
     const header = screen.getByTestId("settings-content-header");
     expect(scrollContent).toHaveClass("w-full", "px-5", "sm:px-6");
     expect(scrollContent).not.toHaveClass("max-w-[640px]", "mx-auto");
-    expect(header).toHaveClass("overflow-hidden", "[scrollbar-gutter:stable_both-edges]");
+    expect(header).toHaveClass("overflow-y-auto", "[scrollbar-gutter:stable_both-edges]");
+    expect(header).not.toHaveClass("overflow-hidden");
     expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
     expect(header.firstElementChild).not.toHaveClass("px-[calc(1.25rem+1px+1rem)]");
     expect(scrollArea).toHaveClass("[&>[data-slot='scroll-area-viewport']]:[scrollbar-gutter:stable_both-edges]");

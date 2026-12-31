@@ -48,7 +48,7 @@ export function SettingsActionBarShell({
           {message}
         </p>
       ) : null}
-      <div className="sm:ms-auto sm:w-auto">{children}</div>
+      <div className="flex w-full justify-end sm:ms-auto sm:w-auto">{children}</div>
     </>
   );
 

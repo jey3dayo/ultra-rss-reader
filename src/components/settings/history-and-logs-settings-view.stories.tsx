@@ -44,6 +44,7 @@ const meta = {
     clearLabel: "",
     clearingLabel: "",
     clearing: false,
+    clearSuccessCount: 0,
     warningLabel: "",
     errorSeverityLabel: "",
     accountLabel: "",

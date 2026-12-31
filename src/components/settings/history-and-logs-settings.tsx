@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LogDirectorySection } from "@/components/settings/shared/log-directory-section";
 import { useClearNotificationHistory, useNotificationHistory } from "@/hooks/use-notification-history";
@@ -14,14 +15,19 @@ export function HistoryAndLogsSettings() {
   const query = useNotificationHistory();
   const showConfirm = useUiStore((state) => state.showConfirm);
   const clearHistory = useClearNotificationHistory();
+  const [clearSuccessCount, setClearSuccessCount] = useState(0);
   const status: HistoryAndLogsStatus = query.isPending ? "loading" : query.isError ? "error" : "ready";
 
   const handleClear = () => {
-    showConfirm(t("history_and_logs.clear_confirm"), () => clearHistory.mutate(), {
-      actionLabel: t("history_and_logs.clear"),
-      actionAccessibleLabel: t("history_and_logs.clear_aria_label"),
-      variant: "destructive",
-    });
+    showConfirm(
+      t("history_and_logs.clear_confirm"),
+      () => clearHistory.mutate(undefined, { onSuccess: () => setClearSuccessCount((count) => count + 1) }),
+      {
+        actionLabel: t("history_and_logs.clear"),
+        actionAccessibleLabel: t("history_and_logs.clear_aria_label"),
+        variant: "destructive",
+      },
+    );
   };
   const entries: HistoryAndLogsEntryViewModel[] = (query.data ?? []).map((entry, index) => ({
     key: `${entry.recorded_at}-${index}`,
@@ -48,6 +54,7 @@ export function HistoryAndLogsSettings() {
       clearLabel={t("history_and_logs.clear")}
       clearingLabel={t("history_and_logs.clearing")}
       clearing={clearHistory.isPending}
+      clearSuccessCount={clearSuccessCount}
       onClear={handleClear}
       warningLabel={t("history_and_logs.severity_warning")}
       errorSeverityLabel={t("history_and_logs.severity_error")}

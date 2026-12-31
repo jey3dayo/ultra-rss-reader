@@ -280,6 +280,129 @@ test.describe("Storybook settings category alignment", () => {
   }
 });
 
+const longTitleWithActionFooterStoryId = "settings-shell-settingsmodalview--long-title-with-action-footer";
+
+test.describe("Storybook settings long title on a short viewport", () => {
+  test("keeps the full title readable, the body scrollable, and the footer action reachable at 390x480", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 480 });
+    await openStory(page, longTitleWithActionFooterStoryId);
+    await expect(page.locator(settingsContentTitleSelector)).toHaveText("長いアカウント表示名".repeat(10));
+
+    let reachedHeaderByTab = false;
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      await page.keyboard.press("Tab");
+      reachedHeaderByTab = await page.evaluate(
+        () => document.activeElement?.getAttribute("data-testid") === "settings-content-header",
+      );
+      if (reachedHeaderByTab) break;
+    }
+    expect(reachedHeaderByTab).toBe(true);
+
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const scrollState = await page.evaluate(() => {
+        const header = document.querySelector<HTMLElement>('[data-testid="settings-content-header"]');
+        if (!header) {
+          throw new Error("Settings header was not rendered");
+        }
+        return { scrollTop: header.scrollTop, maxScrollTop: header.scrollHeight - header.clientHeight };
+      });
+      if (scrollState.scrollTop >= scrollState.maxScrollTop - 1) break;
+      await page.keyboard.press("ArrowDown");
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => document.querySelector<HTMLElement>('[data-testid="settings-content-header"]')?.scrollTop ?? 0,
+            ),
+          { timeout: 2000 },
+        )
+        .toBeGreaterThan(scrollState.scrollTop);
+    }
+    const keyboardScroll = await page.evaluate(() => {
+      const header = document.querySelector<HTMLElement>('[data-testid="settings-content-header"]');
+      const title = document.querySelector<HTMLElement>('[data-testid="settings-content-title"]');
+      if (!header || !title) {
+        throw new Error("Settings header or title was not rendered");
+      }
+      const headerRect = header.getBoundingClientRect();
+      const titleRect = title.getBoundingClientRect();
+      return {
+        scrollTop: header.scrollTop,
+        maxScrollTop: header.scrollHeight - header.clientHeight,
+        titleBottomVisible: titleRect.bottom <= headerRect.bottom + 1,
+      };
+    });
+    expect(keyboardScroll.scrollTop).toBeGreaterThan(0);
+    expect(keyboardScroll.scrollTop).toBeGreaterThanOrEqual(keyboardScroll.maxScrollTop - 1);
+    expect(keyboardScroll.titleBottomVisible).toBe(true);
+
+    const metrics = await page.evaluate(() => {
+      const header = document.querySelector<HTMLElement>('[data-testid="settings-content-header"]');
+      const title = document.querySelector<HTMLElement>('[data-testid="settings-content-title"]');
+      const viewport = document.querySelector<HTMLElement>(
+        '[data-testid="settings-content-scroll-area"] [data-slot="scroll-area-viewport"]',
+      );
+      const footerButton = document.querySelector<HTMLElement>('[data-testid="account-action-bar"] button');
+      const card = document.querySelector<HTMLElement>('[data-testid="account-detail-layout"] section');
+      if (!header || !title || !viewport || !footerButton || !card) {
+        throw new Error("Settings header, title, scroll viewport, footer action, or content card was not rendered");
+      }
+
+      header.scrollTop = 0;
+      const headerRect = header.getBoundingClientRect();
+      const titleStartRect = title.getBoundingClientRect();
+      header.scrollTop = header.scrollHeight;
+      const titleEndRect = title.getBoundingClientRect();
+
+      viewport.scrollTop = viewport.scrollHeight;
+      const footerRect = footerButton.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        footerRect.left + footerRect.width / 2,
+        footerRect.top + footerRect.height / 2,
+      );
+      const cardStyle = window.getComputedStyle(card);
+      const cardContentRight =
+        card.getBoundingClientRect().right -
+        Number.parseFloat(cardStyle.borderRightWidth) -
+        Number.parseFloat(cardStyle.paddingRight);
+
+      return {
+        titleText: title.textContent,
+        titleTopVisibleAtStart: titleStartRect.top >= headerRect.top - 1,
+        titleBottomVisibleAtEnd: titleEndRect.bottom <= headerRect.bottom + 1,
+        headerClientHeight: header.clientHeight,
+        headerScrollHeight: header.scrollHeight,
+        viewportClientHeight: viewport.clientHeight,
+        viewportScrollHeight: viewport.scrollHeight,
+        viewportScrollTop: viewport.scrollTop,
+        viewportMaxScrollTop: viewport.scrollHeight - viewport.clientHeight,
+        footerButtonInsideWindow:
+          footerRect.width > 0 &&
+          footerRect.height > 0 &&
+          footerRect.top >= 0 &&
+          footerRect.bottom <= window.innerHeight + 1,
+        footerButtonHitByPointer: hit !== null && (hit === footerButton || footerButton.contains(hit)),
+        footerButtonRight: footerRect.right,
+        cardContentRight,
+      };
+    });
+
+    expect(metrics.titleText).toBe("長いアカウント表示名".repeat(10));
+    expect(metrics.headerClientHeight).toBeLessThanOrEqual(128);
+    expect(metrics.headerScrollHeight).toBeGreaterThan(metrics.headerClientHeight);
+    expect(metrics.titleTopVisibleAtStart).toBe(true);
+    expect(metrics.titleBottomVisibleAtEnd).toBe(true);
+    expect(metrics.viewportClientHeight).toBeGreaterThan(0);
+    expect(metrics.viewportScrollHeight).toBeGreaterThan(metrics.viewportClientHeight);
+    expect(metrics.viewportScrollTop).toBeGreaterThanOrEqual(metrics.viewportMaxScrollTop - 1);
+    expect(metrics.footerButtonInsideWindow).toBe(true);
+    expect(metrics.footerButtonHitByPointer).toBe(true);
+    expect(Math.abs(metrics.footerButtonRight - metrics.cardContentRight)).toBeLessThanOrEqual(1);
+  });
+});
+
 test.describe("Storybook dense UI layout overflow", () => {
   for (const { storyId, viewport } of denseLayoutOverflowCases) {
     test(`${storyId} does not create page-level horizontal overflow`, async ({ page }) => {
