@@ -271,6 +271,7 @@ describe("UI Reference canvases", () => {
       inputControlsRender.unmount();
 
       const settingsWorkspaceRender = render(<SettingsWorkspaceCanvas />);
+      expect(screen.getByRole("heading", { name: "Settings workspace" })).toBeInTheDocument();
       const addAccountShell = screen.getByTestId("reference-settings-workspace-add-shell");
       expect(addAccountShell.querySelector(".flex-wrap")).toBeInTheDocument();
       expect(within(addAccountShell).getByRole("heading", { name: localeCase.accountHeading })).toBeInTheDocument();
@@ -584,6 +585,7 @@ describe("UI Reference canvases", () => {
     render(<SettingsWorkspaceCanvas />);
 
     expect(screen.getByText("Settings workspace")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Settings workspace" })).toBeInTheDocument();
     expect(screen.getByTestId("reference-settings-workspace-detail-shell")).toHaveClass("rounded-xl");
     expect(screen.getByTestId("reference-settings-workspace-add-shell")).toHaveClass("rounded-xl");
     expect(screen.getAllByText("Settings").length).toBeGreaterThan(0);

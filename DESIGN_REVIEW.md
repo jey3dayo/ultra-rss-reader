@@ -136,6 +136,16 @@ Prioritize these questions during review:
 4. Is the current component a valid local exception?
 5. Will the result remain reusable for Stitch or agent-driven UI generation?
 
+### Settings Workspace Checklist
+
+Use [Grid and Container](./DESIGN.md#grid-and-container) for page geometry. Review the Settings Workspace Canvas alongside the real SettingsModalView at the same pane width.
+
+- Switch between General, Feed Tags, Article Tags, Shortcuts, account details, and both add-account steps. Compare each page heading with the first group boundary or ungrouped field. Check the control edges inside each group separately.
+- Toggle developer mode and compare an empty list with an overflowing one. Check that the heading and body stay aligned with both overlay and always-visible scrollbars.
+- Resize the content pane across the section grid threshold. Check a narrow story inside a wide window, then check the row layout within each column. Try long Japanese and English labels and confirm that wrapped actions remain reachable.
+- On a short screen, scroll to the final control with the keyboard. Check the fixed header, error banner, and footer together. Verify focus after returning from a nested list or canceling a leave confirmation.
+- Record the viewport, available content width, state, and before-and-after evidence. Identify any intentional exception and its owner.
+
 ### Settings Form Checklist
 
 When reviewing settings rows or input-control specimens, check these before suggesting a new pattern:

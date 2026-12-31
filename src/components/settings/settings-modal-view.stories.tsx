@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { mockIPC } from "@tauri-apps/api/mocks";
 import {
   BellOff,
   BookOpen,
@@ -12,17 +13,27 @@ import {
   Settings,
   Share2,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { fn } from "storybook/test";
+import { addFeedTagLinksArgs } from "@/api/schemas";
+import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
+import { loadSettingsNamespace } from "@/components/storybook/settings-namespace-loader";
+import { StoryQueryClientProvider } from "@/components/storybook/story-query-client-provider";
+import { installStoryRuntimeTauriInternals } from "@/components/storybook/story-tauri-runtime";
 import { denseNarrowViewportParameters } from "@/components/storybook/viewport-fixtures";
-import { FeedTagIcon } from "@/design-system";
+import { FeedTagIcon, LabeledSelectRow, TAG_COLOR_PRESETS } from "@/design-system";
+import { parseWithSchema } from "@/schemas/parse";
 import { AccountsNavView } from "./accounts-nav-view";
+import { FeedLabelSubscriptionsView } from "./feed-label-subscriptions";
 import { GeneralSettingsView } from "./general-settings-view";
 import { buildSettingsNavItemModels } from "./lib/settings-modal-view-model";
 import { SettingsModalView } from "./settings-modal-view";
-import { SettingsNavView } from "./settings-nav-view";
+import { type SettingsNavItemId, SettingsNavView } from "./settings-nav-view";
 import { SettingsUnsavedChangesBar } from "./settings-unsaved-changes-bar";
 import { SettingsUnsavedChangesDialog } from "./settings-unsaved-changes-dialog";
+import { ShortcutsSettingsView } from "./shortcuts-settings-view";
+import { TagNameCreateForm } from "./tag-name-create-form";
+import { TagsSettingsView } from "./tags-settings-view";
 
 function DefaultNavigation({ disabled = false }: { disabled?: boolean }) {
   return (
@@ -440,4 +451,326 @@ export const FullNavigationWithSettingRows: Story = {
     contentResetKey: "full-navigation::general",
     footer: <UnsavedChangesFooter saving={false} />,
   },
+};
+
+type CategoryAlignmentCategory = "general" | "labels" | "tags" | "shortcuts";
+
+const categoryAlignmentCategories: readonly CategoryAlignmentCategory[] = ["general", "labels", "tags", "shortcuts"];
+const categoryAlignmentAccountId = "alignment-account";
+const categoryAlignmentAccountOptions = [
+  { value: categoryAlignmentAccountId, label: "ローカル" },
+  { value: "alignment-freshrss", label: "FreshRSS" },
+];
+
+const categoryAlignmentLabelTag: FeedTagDto = {
+  id: "alignment-label-must-read",
+  account_id: categoryAlignmentAccountId,
+  name: "@Must Read",
+  feed_ids: ["alignment-feed-1", "alignment-feed-2"],
+};
+
+const categoryAlignmentFeeds: FeedDto[] = ["1", "2", "3"].map((suffix) => ({
+  id: `alignment-feed-${suffix}`,
+  account_id: categoryAlignmentAccountId,
+  folder_id: null,
+  remote_id: null,
+  title: `Feed ${suffix}`,
+  url: `https://feed-${suffix}.example/feed.xml`,
+  site_url: `https://feed-${suffix}.example`,
+  icon_url: null,
+  unread_count: 0,
+  reader_mode: "inherit",
+  web_preview_mode: "inherit",
+  created_at: null,
+}));
+
+const categoryAlignmentLabelTags = [
+  {
+    id: categoryAlignmentLabelTag.id,
+    name: categoryAlignmentLabelTag.name,
+    color: TAG_COLOR_PRESETS[0],
+    countLabel: "2件の購読",
+    subscriptionCount: 2,
+  },
+];
+
+const categoryAlignmentArticleTags = [
+  { id: "alignment-tag-later", name: "あとで読む", color: TAG_COLOR_PRESETS[0] },
+  { id: "alignment-tag-reference", name: "参考", color: null },
+];
+
+const categoryAlignmentShortcutCategories: ComponentProps<typeof ShortcutsSettingsView>["categories"] = [
+  {
+    id: "navigation",
+    heading: "ナビゲーション",
+    items: [
+      {
+        id: "next_article",
+        label: "次の記事",
+        displayKey: "J",
+        isRecording: false,
+        resetDisabled: true,
+        resetAriaLabel: "次の記事を初期設定に戻す",
+        onReset: fn(),
+        onStartRecording: fn(),
+        onKeyDown: fn(),
+      },
+      {
+        id: "prev_article",
+        label: "前の記事",
+        displayKey: "K",
+        isRecording: false,
+        resetDisabled: false,
+        resetAriaLabel: "前の記事を初期設定に戻す",
+        onReset: fn(),
+        onStartRecording: fn(),
+        onKeyDown: fn(),
+      },
+    ],
+  },
+  {
+    id: "global",
+    heading: "全体",
+    items: [{ id: "open_settings", label: "設定を開く", displayKey: "⌘ ,", isLocked: true, isRecording: false }],
+  },
+];
+
+function isCategoryAlignmentCategory(id: SettingsNavItemId): id is CategoryAlignmentCategory {
+  return categoryAlignmentCategories.some((category) => category === id);
+}
+
+function setupCategoryAlignmentIpc() {
+  const restore = installStoryRuntimeTauriInternals();
+  mockIPC((command, payload) => {
+    if (command === "list_feeds") return categoryAlignmentFeeds;
+    if (command === "list_feed_tags") return [categoryAlignmentLabelTag];
+    if (command === "add_feed_tag_links" || command === "remove_feed_tag_links") {
+      parseWithSchema(addFeedTagLinksArgs, payload);
+      return null;
+    }
+    if (command === "get_feed_tag_sync") {
+      return {
+        configured: false,
+        enabled: false,
+        changes: [],
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
+      };
+    }
+    return undefined;
+  });
+  return restore;
+}
+
+function CategoryAlignmentContent({
+  category,
+  subscriptionOpen,
+  onOpenSubscriptions,
+  onCloseSubscriptions,
+}: {
+  category: CategoryAlignmentCategory;
+  subscriptionOpen: boolean;
+  onOpenSubscriptions: (tagId: string) => void;
+  onCloseSubscriptions: () => void;
+}) {
+  if (category === "labels" && subscriptionOpen) {
+    return (
+      <FeedLabelSubscriptionsView
+        accountId={categoryAlignmentAccountId}
+        tag={categoryAlignmentLabelTag}
+        onBack={onCloseSubscriptions}
+      />
+    );
+  }
+  switch (category) {
+    case "general":
+      return (
+        <GeneralSettingsView
+          title="一般"
+          sections={[
+            {
+              id: "app",
+              heading: "アプリ",
+              controls: [
+                {
+                  id: "language",
+                  type: "select",
+                  name: "language",
+                  label: "言語",
+                  value: "system",
+                  options: [
+                    { value: "system", label: "システム設定に従う" },
+                    { value: "ja", label: "日本語" },
+                    { value: "en", label: "English" },
+                  ],
+                  onChange: fn(),
+                },
+              ],
+            },
+            {
+              id: "navigation",
+              heading: "サイドバー",
+              controls: [
+                {
+                  id: "show-unread",
+                  type: "switch",
+                  label: "未読を表示",
+                  checked: true,
+                  onChange: fn(),
+                },
+                {
+                  id: "show-tags",
+                  type: "switch",
+                  label: "タグを表示",
+                  checked: false,
+                  onChange: fn(),
+                },
+              ],
+            },
+          ]}
+        />
+      );
+    case "labels":
+      return (
+        <TagsSettingsView
+          title="フィードタグ"
+          feedTagsHint="フィードの購読をまとめるタグです。"
+          savedHeading="保存済みのフィードタグ"
+          emptyState="フィードタグはまだありません。"
+          before={
+            <LabeledSelectRow
+              label="アカウント"
+              name="labels-account"
+              value={categoryAlignmentAccountId}
+              options={categoryAlignmentAccountOptions}
+              onChange={fn()}
+            />
+          }
+          createForm={
+            <TagNameCreateForm
+              label="新しいフィードタグ"
+              pending={false}
+              disabled={false}
+              validate={() => null}
+              onCreate={async () => undefined}
+            />
+          }
+          tags={categoryAlignmentLabelTags}
+          editAriaLabel={(name) => `${name}を編集`}
+          deleteAriaLabel={(name) => `${name}を削除`}
+          onEdit={fn()}
+          onDelete={fn()}
+          onOpenSubscriptions={onOpenSubscriptions}
+          subscriptionCountAriaLabel={(tag) => `${tag.name}の購読を管理`}
+        />
+      );
+    case "tags":
+      return (
+        <TagsSettingsView
+          title="記事タグ"
+          feedTagsHint="記事に付けるタグです。"
+          savedHeading="保存済みの記事タグ"
+          emptyState="記事タグはまだありません。"
+          createForm={
+            <TagNameCreateForm
+              label="新しい記事タグ"
+              pending={false}
+              disabled={false}
+              validate={() => null}
+              onCreate={async () => undefined}
+            />
+          }
+          tags={categoryAlignmentArticleTags}
+          editAriaLabel={(name) => `${name}を編集`}
+          deleteAriaLabel={(name) => `${name}を削除`}
+          onEdit={fn()}
+          onDelete={fn()}
+        />
+      );
+    case "shortcuts":
+      return (
+        <ShortcutsSettingsView
+          title="ショートカット"
+          categories={categoryAlignmentShortcutCategories}
+          conflictMessage={null}
+          pressAKeyLabel="キーを押してください"
+          resetAllLabel="初期設定に戻す"
+          resetDisabled={false}
+          onResetAll={fn()}
+        />
+      );
+  }
+}
+
+function CategoryAlignmentPreview() {
+  const [category, setCategory] = useState<CategoryAlignmentCategory>("general");
+  const [subscriptionOpen, setSubscriptionOpen] = useState(false);
+  const selectCategory = (next: CategoryAlignmentCategory) => {
+    setSubscriptionOpen(false);
+    setCategory(next);
+  };
+  const navigationItems = buildSettingsNavItemModels({
+    t: (key) => fullNavigationLabels[key] ?? key,
+    settingsCategory: category,
+    settingsAccountId: null,
+    settingsAddAccount: false,
+  }).flatMap((item) =>
+    isCategoryAlignmentCategory(item.id) ? [{ ...item, id: item.id, icon: fullNavigationIcons[item.id] }] : [],
+  );
+  return (
+    <StoryQueryClientProvider>
+      <SettingsModalView
+        open
+        title="設定"
+        closeLabel="設定を閉じる"
+        loadingLabel="読み込み中…"
+        accountsHeading="アカウント"
+        navigation={<SettingsNavView ariaLabel="設定" items={navigationItems} onSelectCategory={selectCategory} />}
+        accountsNavigation={
+          <AccountsNavView
+            ariaLabel="アカウント"
+            accounts={[
+              { id: "acc-local", name: "ローカル", kind: "local", isActive: false },
+              {
+                id: "acc-freshrss",
+                name: "FreshRSS",
+                kind: "freshrss",
+                username: "alice",
+                serverUrl: "https://reader.example.test/api/greader.php",
+                isActive: false,
+              },
+            ]}
+            addAccountLabel="アカウントを追加…"
+            isAddAccountActive={false}
+            onSelectAccount={fn()}
+            onAddAccount={fn()}
+          />
+        }
+        content={
+          <CategoryAlignmentContent
+            category={category}
+            subscriptionOpen={subscriptionOpen}
+            onOpenSubscriptions={() => setSubscriptionOpen(true)}
+            onCloseSubscriptions={() => setSubscriptionOpen(false)}
+          />
+        }
+        contentResetKey={`category-alignment::${category}::${subscriptionOpen ? "subscriptions" : "list"}`}
+        onClose={fn()}
+        onOpenChange={fn()}
+      />
+    </StoryQueryClientProvider>
+  );
+}
+
+export const CategoryAlignment: Story = {
+  loaders: [loadSettingsNamespace],
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Switch categories without resizing the dialog. Compare the heading and first group, then check the reset button and footer as the list begins to scroll.",
+      },
+    },
+  },
+  beforeEach: () => setupCategoryAlignmentIpc(),
+  render: () => <CategoryAlignmentPreview />,
 };

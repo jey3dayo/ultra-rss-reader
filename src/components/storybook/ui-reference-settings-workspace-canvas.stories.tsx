@@ -159,7 +159,7 @@ export function SettingsWorkspaceCanvas() {
         <div className="space-y-4">
           <AnnotatedNote
             title="Settings workspace"
-            body="This canvas is the interface reference for the settings modal as a whole: left rail, account stack, header summary, right-side control rail, and add-account flow should be judged here together."
+            body="Compare the page headings and outer group edges across account details and account creation. Check the controls inside each group separately. Use the SettingsModalView stories to compare categories and pinned actions at the same pane width."
           />
           <div className="rounded-md border border-border/70 bg-surface-1/84 p-4 shadow-none">
             <p className="font-sans text-foreground-soft system-micro">Settings actions</p>
