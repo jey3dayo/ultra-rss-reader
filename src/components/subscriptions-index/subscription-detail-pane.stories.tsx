@@ -329,7 +329,7 @@ export const FetchError: Story = {
         changeUnknown: jaSubscriptions.detail_fetch_error_change_unknown,
       },
       retry: "再取得",
-      retrying: "再取得中",
+      retrying: "再取得中…",
       editFeedUrl: "フィード設定を確認",
       urlChangeGuidance: "フィードURLは「フィード設定を確認」から変更できます。",
       reason: (kind) =>
@@ -346,7 +346,8 @@ export const FetchError: Story = {
           succeeded: "再取得しました",
           busy: "同期処理中です。完了後に再取得してください。",
           incomplete: "再取得が完了しませんでした。結果を確認してください。",
-          credential: "FreshRSS の認証情報を確認できませんでした。アカウント設定で再ログインしてください。",
+          credential:
+            "FreshRSS の認証情報を確認できませんでした。アカウント設定で認証情報を確認して再接続してください。",
           failed: "フィードを再取得できませんでした",
           "refresh-failed": "再取得は行いましたが、画面の表示を最新にできませんでした。",
         })[kind === "incomplete-current" ? "incomplete" : kind],
@@ -408,7 +409,8 @@ export const FreshRssRetryCredentialFailureEnglish: Story = {
       retrying: "Retrying",
       editFeedUrl: "Check feed settings",
       reason: (kind) => kind,
-      retryOutcome: () => "Couldn’t verify the FreshRSS credentials. Sign in again in account settings.",
+      retryOutcome: () =>
+        "Couldn’t verify the FreshRSS credentials. Check the credentials in account settings and reconnect.",
     },
   },
 };

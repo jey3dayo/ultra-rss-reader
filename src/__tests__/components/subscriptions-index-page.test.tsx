@@ -580,7 +580,7 @@ describe("SubscriptionsIndexPage", () => {
 
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
-    expect(await screen.findByTestId("subscriptions-list-skeleton")).toHaveTextContent("購読を読み込み中");
+    expect(await screen.findByTestId("subscriptions-list-skeleton")).toHaveTextContent("購読を読み込み中…");
     expect(screen.queryByText("一致する購読はありません。")).not.toBeInTheDocument();
     expect(screen.queryByText("0")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "一括選択" })).toBeDisabled();
@@ -2238,7 +2238,7 @@ describe("SubscriptionsIndexPage", () => {
     await user.click(within(banner).getByRole("button", { name: "表示する" }));
     expect(await screen.findByRole("button", { name: /Example Feed/ })).toHaveTextContent("見直し対象外");
     expect(within(banner).getByText("見直し対象外 1件を表示中")).toBeInTheDocument();
-    expect(screen.getByText("このアカウント全体で見直し対象外：2件")).toBeInTheDocument();
+    expect(screen.getByText("このアカウント全体で見直し対象外: 2件")).toBeInTheDocument();
 
     const resetButton = screen.getByRole("button", { name: "見直し対象外をすべて取り消す" });
     await user.click(resetButton);
