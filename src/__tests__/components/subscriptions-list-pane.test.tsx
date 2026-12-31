@@ -288,6 +288,37 @@ describe("SubscriptionsListPane bulk selection", () => {
     expect(onSelectFeed).not.toHaveBeenCalled();
   });
 
+  it("uses neutral tone for row and select-all checkboxes", () => {
+    renderListPane(buildBulkRows(), {
+      bulkSelection: buildBulkSelection({
+        checkedFeedIds: new Set(["beta"]),
+        checkedCount: 1,
+        allVisibleCheckState: "some",
+      }),
+    });
+
+    const row = screen.getByRole("checkbox", { name: "beta feedを選択" });
+    const selectAll = screen.getByRole("checkbox", { name: "展開中の購読をすべて選択" });
+
+    for (const checkbox of [row, selectAll]) {
+      expect(checkbox).toHaveAttribute("data-tone", "neutral");
+      expect(checkbox).toHaveClass(
+        "data-[tone=neutral]:data-[checked]:border-border-strong",
+        "data-[tone=neutral]:data-[checked]:bg-surface-4",
+        "data-[tone=neutral]:data-[checked]:text-foreground",
+        "data-[tone=neutral]:data-[indeterminate]:border-border-strong",
+        "data-[tone=neutral]:data-[indeterminate]:bg-surface-4",
+        "data-[tone=neutral]:data-[indeterminate]:text-foreground",
+      );
+      expect(checkbox).not.toHaveClass(
+        "data-[indeterminate]:border-state-success-border",
+        "data-[indeterminate]:bg-state-success-surface",
+      );
+    }
+    expect(row).toBeChecked();
+    expect(selectAll).toHaveAttribute("aria-checked", "mixed");
+  });
+
   it("reflects the select-all state as checked or indeterminate and toggles it", async () => {
     const user = userEvent.setup();
     const onToggleAllVisible = vi.fn();
@@ -297,6 +328,7 @@ describe("SubscriptionsListPane bulk selection", () => {
 
     const selectAll = screen.getByRole("checkbox", { name: "展開中の購読をすべて選択" });
     expect(selectAll).toHaveAttribute("aria-checked", "mixed");
+    expect(selectAll).toHaveAttribute("data-indeterminate", "");
     expect(screen.getByText("展開中をすべて選択(2件)")).toBeInTheDocument();
 
     await user.click(screen.getByText("展開中をすべて選択(2件)"));
@@ -307,6 +339,17 @@ describe("SubscriptionsListPane bulk selection", () => {
     renderListPane(buildBulkRows(), { bulkSelection: buildBulkSelection({ allVisibleCheckState: "all" }) });
 
     expect(screen.getByRole("checkbox", { name: "展開中の購読をすべて選択" })).toBeChecked();
+  });
+
+  it("keeps select-all neutral and disabled when no visible row is selectable", () => {
+    renderListPane(buildBulkRows(), {
+      bulkSelection: buildBulkSelection({ allVisibleCheckState: "none", visibleSelectableCount: 0 }),
+    });
+
+    const selectAll = screen.getByRole("checkbox", { name: "展開中の購読をすべて選択" });
+    expect(selectAll).toHaveAttribute("aria-disabled", "true");
+    expect(selectAll).toHaveAttribute("data-tone", "neutral");
+    expect(selectAll).not.toBeChecked();
   });
 
   it("notes skipped excluded feeds only when some were skipped", () => {

@@ -26,18 +26,24 @@ function FeedChecklist({ feeds, selected, disabled, onToggle }: FeedChecklistPro
       {feeds.map((feed) => {
         const id = `${prefix}-${feed.id}`;
         const host = resolveSiteHostLabel(feed.site_url, feed.url);
+        const checked = selected.has(feed.id);
         return (
           <li key={feed.id} className={`border-b last:border-b-0 ${SETTINGS_DIVIDER_CLASS}`}>
             <label
               htmlFor={id}
-              className={`flex min-w-0 cursor-pointer items-center gap-2.5 ${SETTINGS_LIST_ROW_CLASS}`}
+              className={cn(
+                "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md",
+                SETTINGS_LIST_ROW_CLASS,
+                checked && "bg-surface-2/40",
+              )}
             >
               <Checkbox
                 id={id}
+                tone="neutral"
                 aria-label={feed.title}
-                checked={selected.has(feed.id)}
+                checked={checked}
                 disabled={disabled}
-                onCheckedChange={(checked) => onToggle(feed.id, checked)}
+                onCheckedChange={(onChecked) => onToggle(feed.id, onChecked)}
               />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-foreground" dir="auto">

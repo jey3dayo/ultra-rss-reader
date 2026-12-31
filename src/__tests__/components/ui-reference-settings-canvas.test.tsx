@@ -224,6 +224,18 @@ describe("UI Reference canvases", () => {
       "aria-disabled",
       "true",
     );
+    expect(screen.getByRole("checkbox", { name: "Primitive checkbox neutral checked" })).toHaveAttribute(
+      "data-tone",
+      "neutral",
+    );
+    expect(screen.getByRole("checkbox", { name: "Primitive checkbox neutral mixed" })).toHaveAttribute(
+      "aria-checked",
+      "mixed",
+    );
+    expect(screen.getByRole("checkbox", { name: "Primitive checkbox neutral disabled" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(screen.getByRole("switch", { name: "Primitive switch checked" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("switch", { name: "Primitive switch disabled" })).toHaveAttribute("aria-disabled", "true");
 

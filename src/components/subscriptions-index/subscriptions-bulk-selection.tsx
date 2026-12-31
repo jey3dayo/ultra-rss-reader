@@ -88,16 +88,13 @@ export function SubscriptionsBulkSelectAllRow({ bulkSelection }: SubscriptionsBu
             <span className={SUBSCRIPTIONS_LIST_LEFT_COLUMN.checkboxSlot}>
               <Checkbox
                 id={checkboxId}
+                tone="neutral"
                 checked={allVisibleCheckState === "all"}
                 indeterminate={allVisibleCheckState === "some"}
                 disabled={visibleSelectableCount === 0}
                 aria-label={labels.selectAllVisibleAria}
                 onCheckedChange={bulkSelection.onToggleAllVisible}
-                className={cn(
-                  MOTION_PRESSABLE_SURFACE_CLASS_NAME,
-                  "group-hover:border-border-strong",
-                  "data-[indeterminate]:border-state-success-border data-[indeterminate]:bg-state-success-surface data-[indeterminate]:text-state-success-foreground",
-                )}
+                className={cn(MOTION_PRESSABLE_SURFACE_CLASS_NAME, "group-hover:border-border-strong")}
               >
                 {allVisibleCheckState === "some" ? <Minus className="size-3.5" strokeWidth={2.4} /> : undefined}
               </Checkbox>

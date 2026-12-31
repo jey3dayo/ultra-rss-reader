@@ -266,6 +266,27 @@ it("hides the toolbar add trigger while adding and restores focus to it on cance
   expect(screen.getByRole("button", { name: "Add subscriptions" })).toHaveFocus();
 });
 
+it("uses neutral checkboxes and tints the selected row surface in assigned and candidate lists", async () => {
+  const user = userEvent.setup();
+  setup();
+  await openDetail(user, "Work", 1);
+
+  const assigned = screen.getByRole("checkbox", { name: "Alpha" });
+  expect(assigned).toHaveAttribute("data-tone", "neutral");
+  expect(assigned.closest("label")).not.toHaveClass("bg-surface-2/40");
+  await user.click(assigned);
+  expect(assigned).toBeChecked();
+  expect(assigned.closest("label")).toHaveClass("bg-surface-2/40");
+
+  await user.click(screen.getByRole("button", { name: "Add subscriptions" }));
+  const candidate = screen.getByRole("checkbox", { name: "Beta" });
+  expect(candidate).toHaveAttribute("data-tone", "neutral");
+  expect(candidate.closest("label")).not.toHaveClass("bg-surface-2/40");
+  await user.click(candidate);
+  expect(candidate).toBeChecked();
+  expect(candidate.closest("label")).toHaveClass("bg-surface-2/40");
+});
+
 it("renders the assigned bulk action as a right-aligned card footer with the selection count", async () => {
   const user = userEvent.setup();
   setup();

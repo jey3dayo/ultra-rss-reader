@@ -119,3 +119,32 @@ export const AddPanelOpen: Story = {
     await expect(canvas.queryByRole("button", { name: "Add subscriptions" })).not.toBeInTheDocument();
   },
 };
+
+export const AssignedSelectionPartial: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const first = await canvas.findByRole("checkbox", { name: "Fine Software Writings" });
+    const second = canvas.getByRole("checkbox", { name: "FreshRSS releases" });
+    await userEvent.click(first);
+    await userEvent.click(second);
+    await expect(first).toBeChecked();
+    await expect(first.closest("label")).toHaveClass("bg-surface-2/40");
+    await expect(second.closest("label")).toHaveClass("bg-surface-2/40");
+    await expect(canvas.getByRole("checkbox", { name: "gori.me" }).closest("label")).not.toHaveClass("bg-surface-2/40");
+    await expect(canvas.getByRole("status")).toHaveTextContent("2 selected");
+  },
+};
+
+export const AssignedSelectionAll: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const checkboxes = await canvas.findAllByRole("checkbox");
+    for (const checkbox of checkboxes) {
+      await userEvent.click(checkbox);
+    }
+    await expect(checkboxes).toHaveLength(9);
+    for (const checkbox of checkboxes) {
+      await expect(checkbox).toBeChecked();
+      await expect(checkbox.closest("label")).toHaveClass("bg-surface-2/40");
+    }
+    await expect(canvas.getByRole("status")).toHaveTextContent("9 selected");
+  },
+};

@@ -475,11 +475,43 @@ describe("Design-themed UI primitives", () => {
   it("uses semantic success tokens for checked checkboxes", () => {
     render(<Checkbox aria-label="Keep selected" checked={true} onCheckedChange={vi.fn()} />);
 
-    expect(screen.getByRole("checkbox", { name: "Keep selected" })).toHaveClass(
+    const checkbox = screen.getByRole("checkbox", { name: "Keep selected" });
+    expect(checkbox).toHaveAttribute("data-tone", "success");
+    expect(checkbox).toHaveClass(
       "data-[checked]:border-state-success-border",
       "data-[checked]:bg-state-success-surface",
       "data-[checked]:text-state-success-foreground",
     );
+  });
+
+  it("uses neutral surface tokens for neutral checkboxes when checked, mixed, or disabled", () => {
+    render(
+      <>
+        <Checkbox aria-label="Neutral checked" tone="neutral" checked={true} onCheckedChange={vi.fn()} />
+        <Checkbox aria-label="Neutral mixed" tone="neutral" indeterminate={true} onCheckedChange={vi.fn()} />
+        <Checkbox aria-label="Neutral disabled" tone="neutral" checked={true} disabled onCheckedChange={vi.fn()} />
+      </>,
+    );
+
+    const checked = screen.getByRole("checkbox", { name: "Neutral checked" });
+    const mixed = screen.getByRole("checkbox", { name: "Neutral mixed" });
+    const disabled = screen.getByRole("checkbox", { name: "Neutral disabled" });
+
+    for (const checkbox of [checked, mixed, disabled]) {
+      expect(checkbox).toHaveAttribute("data-tone", "neutral");
+      expect(checkbox).toHaveClass(
+        "data-[tone=neutral]:data-[checked]:border-border-strong",
+        "data-[tone=neutral]:data-[checked]:bg-surface-4",
+        "data-[tone=neutral]:data-[checked]:text-foreground",
+        "data-[tone=neutral]:data-[indeterminate]:border-border-strong",
+        "data-[tone=neutral]:data-[indeterminate]:bg-surface-4",
+        "data-[tone=neutral]:data-[indeterminate]:text-foreground",
+      );
+    }
+    expect(checked).toHaveAttribute("aria-checked", "true");
+    expect(mixed).toHaveAttribute("aria-checked", "mixed");
+    expect(mixed).toHaveAttribute("data-indeterminate", "");
+    expect(disabled).toHaveAttribute("aria-disabled", "true");
   });
 
   it("renders dialogs with warm overlay and elevated surface styling", () => {

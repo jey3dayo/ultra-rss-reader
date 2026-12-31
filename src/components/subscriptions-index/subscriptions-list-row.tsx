@@ -285,6 +285,7 @@ export function SubscriptionsListRow({
           <span className="flex size-6 items-center justify-center">
             <Checkbox
               id={checkboxId}
+              tone="neutral"
               checked={bulkSelection.checkedFeedIds.has(row.feed.id)}
               aria-label={bulkSelection.labels.rowSelectAria(row.feed.title)}
               onCheckedChange={() => bulkSelection.onToggleFeed(row.feed.id)}
