@@ -786,15 +786,25 @@ export function useSubscriptionTagOverviewVisible() {
 export function SubscriptionTagOverview() {
   const controls = useTagOverviewControls();
   const { t } = useTranslation("subscriptions");
+  const navRef = useRef<HTMLElement>(null);
+  const filters = controls?.filters;
+  const selectedKey = !filters
+    ? null
+    : filters.untagged
+      ? "untagged"
+      : filters.tagIds.length === 1 && !filters.folder && !filters.host
+        ? filters.tagIds[0]
+        : filters.tagIds.length === 0 && !filters.folder && !filters.host
+          ? "all"
+          : null;
+  useEffect(() => {
+    if (selectedKey === null) return;
+    navRef.current
+      ?.querySelector<HTMLElement>('[aria-pressed="true"]')
+      ?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [selectedKey]);
   if (!controls) return null;
-  const { overview, selectOverview, filters } = controls;
-  const selectedKey = filters.untagged
-    ? "untagged"
-    : filters.tagIds.length === 1 && !filters.folder && !filters.host
-      ? filters.tagIds[0]
-      : filters.tagIds.length === 0 && !filters.folder && !filters.host
-        ? "all"
-        : null;
+  const { overview, selectOverview } = controls;
   // All count is the distinct current feed ids, not the sum of tag counts
   // (a feed with several tags is counted once).
   const total = new Set([...overview.untagged.feedIds, ...overview.tags.flatMap((entry) => entry.feedIds)]).size;
@@ -808,7 +818,7 @@ export function SubscriptionTagOverview() {
     { key: "untagged", name: t("feed_tags.untagged"), count: overview.untagged.feedIds.length },
   ];
   return (
-    <nav aria-label={t("feed_tags.overview")} className="flex shrink-0 flex-nowrap items-center gap-2">
+    <nav ref={navRef} aria-label={t("feed_tags.overview")} className="flex shrink-0 flex-nowrap items-center gap-2">
       {items.map((item) => (
         <ControlChipButton
           key={item.key}

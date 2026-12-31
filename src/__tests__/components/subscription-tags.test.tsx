@@ -197,22 +197,22 @@ describe("Labels", () => {
     expect(screen.queryByRole("button", { name: "Web（" })).not.toBeInTheDocument();
   });
 
-  it("renders the tag overview and summary filters in one horizontal rail in tag-then-summary order", async () => {
+  it("stacks the wrapping summary filters above a single-line scrolling tag overview rail", async () => {
     const user = userEvent.setup();
     setup();
     const overview = await screen.findByRole("navigation", { name: "フィードタグ別" });
     const summaryGroup = screen.getByRole("group", { name: "購読の絞り込み" });
     const rail = screen.getByTestId("subscriptions-filter-rail");
+    const tagRail = screen.getByTestId("subscriptions-tag-overview-rail");
 
-    expect(rail).toHaveClass("overflow-x-auto");
-    expect(rail).toContainElement(overview);
-    expect(rail).toContainElement(summaryGroup);
-    expect(rail.children).toHaveLength(3);
-    expect(rail.children[0]).toBe(overview);
-    expect(rail.children[1]).toHaveAttribute("aria-hidden", "true");
-    expect(rail.children[2]).toBe(summaryGroup);
+    expect(rail).toHaveClass("flex-col", "min-w-0", "max-w-full");
+    expect(rail.children).toHaveLength(2);
+    expect(rail.children[0]).toBe(summaryGroup);
+    expect(rail.children[1]).toContainElement(tagRail);
+    expect(summaryGroup).toHaveClass("flex-wrap", "min-w-0", "max-w-full");
+    expect(tagRail).toHaveClass("overflow-x-auto", "min-w-0", "max-w-full");
+    expect(tagRail).toContainElement(overview);
     expect(overview).toHaveClass("flex-nowrap", "shrink-0");
-    expect(summaryGroup).toHaveClass("flex-nowrap", "shrink-0");
 
     const all = within(overview).getByRole("button", { name: "すべての購読（4件）" });
     expect(all).toHaveAttribute("aria-pressed", "true");
@@ -229,7 +229,7 @@ describe("Labels", () => {
     await waitFor(() => expect(all).toHaveAttribute("aria-pressed", "true"));
   });
 
-  it("omits the rail divider when the tag list is unavailable", async () => {
+  it("omits the tag rail when the tag list is unavailable", async () => {
     setup("local", () => {
       throw new Error("tags unavailable");
     });
@@ -240,8 +240,85 @@ describe("Labels", () => {
 
     const rail = screen.getByTestId("subscriptions-filter-rail");
     expect(within(rail).queryByRole("navigation", { name: "フィードタグ別" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("subscriptions-tag-overview-rail")).not.toBeInTheDocument();
     expect(rail.children).toHaveLength(1);
     expect(rail.children[0]).toBe(within(rail).getByRole("group", { name: "購読の絞り込み" }));
+  });
+
+  it("shows tag rail scroll controls only on overflowing edges and scrolls by page on click", async () => {
+    const user = userEvent.setup();
+    setup();
+    const tagRail = await screen.findByTestId("subscriptions-tag-overview-rail");
+    expect(screen.queryByTestId("subscriptions-tag-rail-scroll-start")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("subscriptions-tag-rail-scroll-end")).not.toBeInTheDocument();
+
+    Object.defineProperty(tagRail, "clientWidth", { configurable: true, value: 200 });
+    Object.defineProperty(tagRail, "scrollWidth", { configurable: true, value: 600 });
+    const scrollBy = vi.fn();
+    Object.defineProperty(tagRail, "scrollBy", { configurable: true, value: scrollBy });
+    fireEvent.scroll(tagRail);
+
+    const scrollEnd = await screen.findByTestId("subscriptions-tag-rail-scroll-end");
+    expect(screen.queryByTestId("subscriptions-tag-rail-scroll-start")).not.toBeInTheDocument();
+    expect(scrollEnd).toHaveAttribute("aria-hidden", "true");
+    expect(scrollEnd).toHaveAttribute("tabindex", "-1");
+    expect(scrollEnd.closest("[data-testid='subscriptions-tag-overview-rail']")).toBeNull();
+
+    await user.click(scrollEnd);
+    expect(scrollBy).toHaveBeenCalledWith({ left: 160, behavior: "smooth" });
+
+    tagRail.scrollLeft = 400;
+    fireEvent.scroll(tagRail);
+    const scrollStart = await screen.findByTestId("subscriptions-tag-rail-scroll-start");
+    expect(screen.queryByTestId("subscriptions-tag-rail-scroll-end")).not.toBeInTheDocument();
+    scrollBy.mockClear();
+    await user.click(scrollStart);
+    expect(scrollBy).toHaveBeenCalledWith({ left: -160, behavior: "smooth" });
+  });
+
+  it("uses instant tag rail scrolling when reduced motion is preferred", async () => {
+    const user = userEvent.setup();
+    setup();
+    const tagRail = await screen.findByTestId("subscriptions-tag-overview-rail");
+    const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }));
+    try {
+      Object.defineProperty(tagRail, "clientWidth", { configurable: true, value: 200 });
+      Object.defineProperty(tagRail, "scrollWidth", { configurable: true, value: 600 });
+      const scrollBy = vi.fn();
+      Object.defineProperty(tagRail, "scrollBy", { configurable: true, value: scrollBy });
+      fireEvent.scroll(tagRail);
+
+      await user.click(await screen.findByTestId("subscriptions-tag-rail-scroll-end"));
+      expect(scrollBy).toHaveBeenCalledWith({ left: 160, behavior: "auto" });
+    } finally {
+      matchMedia.mockRestore();
+    }
+  });
+
+  it("scrolls the selected tag chip into view when selection changes", async () => {
+    const user = userEvent.setup();
+    setup();
+    const scrollIntoView = vi.fn();
+    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: scrollIntoView });
+    try {
+      const web = await screen.findByRole("button", { name: "Web（2件）" });
+      scrollIntoView.mockClear();
+      await user.click(web);
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ inline: "nearest", block: "nearest" }));
+    } finally {
+      if (descriptor) Object.defineProperty(Element.prototype, "scrollIntoView", descriptor);
+      else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
   });
 
   it("updates overview counts when switching accounts", async () => {

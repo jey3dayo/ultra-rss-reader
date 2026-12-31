@@ -1,15 +1,38 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { getStorybookIframeUrl } from "./storybook-index-payload";
 
 const STORY_IDS = {
   noConditions: "subscriptions-summary-subscriptionsfilterbar--search-header-no-conditions",
   multipleConditions: "subscriptions-summary-subscriptionsfilterbar--search-header-multiple-conditions",
   longCandidatesManyTags: "subscriptions-summary-subscriptionsfilterbar--search-header-long-candidates-many-tags",
+  manyTagsTwoPaneWidth: "subscriptions-summary-subscriptionsfilterbar--search-header-many-tags-two-pane-width",
   narrow: "subscriptions-summary-subscriptionsfilterbar--search-header-narrow",
   dialogManyTags: "subscriptions-summary-subscriptionsfilterbar--filter-dialog-many-tags",
 } as const;
 
-async function expectNoHorizontalScroll(page: import("@playwright/test").Page) {
+async function expectSummaryFiltersWithinHeader(page: Page) {
+  const headerBox = await page.getByTestId("subscriptions-list-pane-header").boundingBox();
+  expect(headerBox).not.toBeNull();
+  if (!headerBox) throw new Error("Expected header bounding box");
+  const buttons = await page
+    .getByRole("group", { name: "Subscription filters" })
+    .getByRole("button")
+    .evaluateAll((elements) =>
+      elements.map((element) => {
+        const rect = element.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, width: rect.width, height: rect.height };
+      }),
+    );
+  expect(buttons.length).toBeGreaterThanOrEqual(3);
+  for (const button of buttons) {
+    expect(button.width).toBeGreaterThan(0);
+    expect(button.height).toBeGreaterThan(0);
+    expect(button.left).toBeGreaterThanOrEqual(headerBox.x - 1);
+    expect(button.right).toBeLessThanOrEqual(headerBox.x + headerBox.width + 1);
+  }
+}
+
+async function expectNoHorizontalScroll(page: Page) {
   const metrics = await page.evaluate(() => {
     const root = document.documentElement;
     const body = document.body;
@@ -28,9 +51,7 @@ async function expectNoHorizontalScroll(page: import("@playwright/test").Page) {
   );
 }
 
-test("stacks search, the filter rail and active conditions while tags and summary filters share one row", async ({
-  page,
-}) => {
+test("stacks search, summary filters, the tag overview rail and active conditions in order", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 720 });
   await page.goto(getStorybookIframeUrl(STORY_IDS.multipleConditions));
 
@@ -39,6 +60,7 @@ test("stacks search, the filter rail and active conditions while tags and summar
   const conditions = page.getByRole("group", { name: "Active conditions" });
   const rail = page.getByTestId("subscriptions-filter-rail");
   const summaryFilters = page.getByRole("group", { name: "Subscription filters" });
+  const tagRail = page.getByTestId("subscriptions-tag-overview-rail");
   const tagOverview = page.getByRole("navigation", { name: "By feed tag" });
 
   await expect(search).toBeVisible();
@@ -46,6 +68,7 @@ test("stacks search, the filter rail and active conditions while tags and summar
   await expect(conditions).toBeVisible();
   await expect(rail).toBeVisible();
   await expect(summaryFilters).toBeVisible();
+  await expect(tagRail).toBeVisible();
   await expect(tagOverview).toBeVisible();
   await expect(conditions.getByText("Work")).toBeVisible();
   await expect(conditions.getByText("site.example")).toBeVisible();
@@ -57,23 +80,53 @@ test("stacks search, the filter rail and active conditions while tags and summar
   const railBox = await rail.boundingBox();
   const conditionsBox = await conditions.boundingBox();
   const tagBox = await tagOverview.boundingBox();
+  const tagRailBox = await tagRail.boundingBox();
   const summaryBox = await summaryFilters.boundingBox();
   expect(searchBox).not.toBeNull();
   expect(triggerBox).not.toBeNull();
   expect(railBox).not.toBeNull();
   expect(conditionsBox).not.toBeNull();
   expect(tagBox).not.toBeNull();
+  expect(tagRailBox).not.toBeNull();
   expect(summaryBox).not.toBeNull();
-  if (!searchBox || !triggerBox || !railBox || !conditionsBox || !tagBox || !summaryBox) {
+  if (!searchBox || !triggerBox || !railBox || !conditionsBox || !tagBox || !tagRailBox || !summaryBox) {
     throw new Error("Expected header bounding boxes");
   }
 
   expect(Math.abs(searchBox.y + searchBox.height / 2 - (triggerBox.y + triggerBox.height / 2))).toBeLessThan(12);
   expect(searchBox.width).toBeGreaterThan(triggerBox.width);
   expect(railBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height - 1);
-  expect(conditionsBox.y).toBeGreaterThanOrEqual(railBox.y + railBox.height - 1);
-  expect(Math.abs(tagBox.y + tagBox.height / 2 - (summaryBox.y + summaryBox.height / 2))).toBeLessThan(4);
-  expect(tagBox.x).toBeLessThan(summaryBox.x);
+  expect(summaryBox.y).toBeGreaterThanOrEqual(railBox.y - 1);
+  expect(tagRailBox.y).toBeGreaterThanOrEqual(summaryBox.y + summaryBox.height - 1);
+  expect(conditionsBox.y).toBeGreaterThanOrEqual(tagRailBox.y + tagRailBox.height - 1);
+  expect(
+    await rail.evaluate((element) =>
+      element.contains(element.querySelector('[data-testid="subscriptions-tag-overview-rail"]')),
+    ),
+  ).toBe(true);
+  await expectSummaryFiltersWithinHeader(page);
+  await expectNoHorizontalScroll(page);
+});
+
+test("shows the full summary filters in a two-pane width with many tags", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 720 });
+  await page.goto(getStorybookIframeUrl(STORY_IDS.manyTagsTwoPaneWidth));
+
+  const summaryFilters = page.getByRole("group", { name: "Subscription filters" });
+  await expect(summaryFilters).toBeVisible();
+  await expect(summaryFilters.getByRole("button", { name: /^90\+ days without updates/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expectSummaryFiltersWithinHeader(page);
+
+  const tagRail = page.getByTestId("subscriptions-tag-overview-rail");
+  await expect(tagRail).toBeVisible();
+  const scrollEnd = page.getByTestId("subscriptions-tag-rail-scroll-end");
+  await expect(scrollEnd).toBeVisible();
+  expect(await tagRail.evaluate((element) => element.scrollLeft)).toBe(0);
+  await scrollEnd.click();
+  await expect.poll(() => tagRail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   await expectNoHorizontalScroll(page);
 });
 
@@ -90,24 +143,29 @@ test("hides the active conditions row when no detail conditions are applied", as
   await expectNoHorizontalScroll(page);
 });
 
-test("wraps long conditions and scrolls many tags inside the rail without horizontal page scroll", async ({ page }) => {
+test("wraps summary filters and long conditions while scrolling many tags inside the tag rail without horizontal page scroll", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 420, height: 720 });
   for (const storyId of [STORY_IDS.longCandidatesManyTags, STORY_IDS.narrow]) {
     await page.goto(getStorybookIframeUrl(storyId));
 
     const conditions = page.getByRole("group", { name: "Active conditions" });
     const rail = page.getByTestId("subscriptions-filter-rail");
+    const tagRail = page.getByTestId("subscriptions-tag-overview-rail");
     const tagOverview = page.getByRole("navigation", { name: "By feed tag" });
     const summaryFilters = page.getByRole("group", { name: "Subscription filters" });
     await expect(conditions).toBeVisible();
     await expect(conditions.getByRole("button", { name: "Clear conditions" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Filter 4" })).toBeVisible();
     await expect(rail).toBeVisible();
+    await expect(tagRail).toBeVisible();
     await expect(tagOverview).toBeVisible();
     await expect(summaryFilters).toBeVisible();
+    await expectSummaryFiltersWithinHeader(page);
     await expectNoHorizontalScroll(page);
 
-    const railMetrics = await rail.evaluate((element) => {
+    const railMetrics = await tagRail.evaluate((element) => {
       const style = getComputedStyle(element);
       return {
         scrollWidth: element.scrollWidth,
@@ -120,12 +178,10 @@ test("wraps long conditions and scrolls many tags inside the rail without horizo
     expect(railMetrics.overflowX).toMatch(/auto|scroll/);
     expect(railMetrics.rectHeight).toBeLessThan(64);
 
-    const tagBox = await tagOverview.boundingBox();
-    const summaryBox = await summaryFilters.boundingBox();
-    expect(tagBox).not.toBeNull();
-    expect(summaryBox).not.toBeNull();
-    if (!tagBox || !summaryBox) throw new Error("Expected rail group bounding boxes");
-    expect(Math.abs(tagBox.y + tagBox.height / 2 - (summaryBox.y + summaryBox.height / 2))).toBeLessThan(4);
+    const scrollEnd = page.getByTestId("subscriptions-tag-rail-scroll-end");
+    await expect(scrollEnd).toBeVisible();
+    await scrollEnd.click();
+    await expect.poll(() => tagRail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
 
     const container = await page.getByTestId("subscriptions-list-pane-header").boundingBox();
     expect(container).not.toBeNull();

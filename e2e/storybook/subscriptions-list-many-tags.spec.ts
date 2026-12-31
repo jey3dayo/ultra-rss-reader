@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { getStorybookIframeUrl } from "./storybook-index-payload";
 
-test("scrolls many tags inside the filter rail so subscription rows stay reachable on a short narrow viewport", async ({
+test("keeps summary filters visible while scrolling many tags inside the tag rail on a short narrow viewport", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 520, height: 420 });
@@ -11,13 +11,40 @@ test("scrolls many tags inside the filter rail so subscription rows stay reachab
   await expect(headerRegion).toBeVisible();
   const rail = headerRegion.getByTestId("subscriptions-filter-rail");
   await expect(rail).toBeVisible();
-  const tagOverview = rail.getByRole("navigation", { name: "By feed tag" });
+  const tagRail = rail.getByTestId("subscriptions-tag-overview-rail");
+  await expect(tagRail).toBeVisible();
+  const tagOverview = tagRail.getByRole("navigation", { name: "By feed tag" });
   await expect(tagOverview).toBeVisible();
-  await expect(rail.getByRole("button", { name: "All subscriptions (3)" })).toBeAttached();
-  const lastTag = rail.getByRole("button", { name: /Tag 24/ });
+  await expect(tagRail.getByRole("button", { name: "All subscriptions (3)" })).toBeAttached();
+  const lastTag = tagRail.getByRole("button", { name: /Tag 24/ });
   await expect(lastTag).toBeAttached();
   const summaryFilters = rail.getByRole("group", { name: "Subscription filters" });
   await expect(summaryFilters).toBeVisible();
+
+  // The summary filters must be fully inside the visible header width before any horizontal scrolling.
+  const headerBox = await headerRegion.boundingBox();
+  expect(headerBox).not.toBeNull();
+  if (!headerBox) throw new Error("Expected header bounding box");
+  const summaryButtons = await summaryFilters.getByRole("button").evaluateAll((elements) =>
+    elements.map((element) => {
+      const rect = element.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, width: rect.width, height: rect.height };
+    }),
+  );
+  expect(summaryButtons.length).toBe(4);
+  for (const button of summaryButtons) {
+    expect(button.width).toBeGreaterThan(0);
+    expect(button.height).toBeGreaterThan(0);
+    expect(button.left).toBeGreaterThanOrEqual(headerBox.x - 1);
+    expect(button.right).toBeLessThanOrEqual(headerBox.x + headerBox.width + 1);
+  }
+  const summaryBox = await summaryFilters.boundingBox();
+  const tagRailBox = await tagRail.boundingBox();
+  expect(summaryBox).not.toBeNull();
+  expect(tagRailBox).not.toBeNull();
+  if (!summaryBox || !tagRailBox) throw new Error("Expected filter rail bounding boxes");
+  expect(tagRailBox.y).toBeGreaterThanOrEqual(summaryBox.y + summaryBox.height - 1);
+  expect(tagRailBox.height).toBeLessThan(64);
 
   const headerMetrics = await headerRegion.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -28,11 +55,10 @@ test("scrolls many tags inside the filter rail so subscription rows stay reachab
       rectHeight: element.getBoundingClientRect().height,
     };
   });
-  expect(headerMetrics.scrollHeight).toBeLessThanOrEqual(headerMetrics.clientHeight + 1);
   expect(headerMetrics.overflowY).toMatch(/auto|scroll/);
   expect(headerMetrics.rectHeight).toBeLessThanOrEqual(420 * 0.45 + 2);
 
-  const railMetrics = await rail.evaluate((element) => {
+  const railMetrics = await tagRail.evaluate((element) => {
     const style = getComputedStyle(element);
     return {
       scrollWidth: element.scrollWidth,
@@ -45,29 +71,30 @@ test("scrolls many tags inside the filter rail so subscription rows stay reachab
   expect(railMetrics.overflowX).toMatch(/auto|scroll/);
   expect(railMetrics.rectHeight).toBeLessThan(64);
 
-  const tagBox = await tagOverview.boundingBox();
-  const summaryBox = await summaryFilters.boundingBox();
-  const lastTagBox = await lastTag.boundingBox();
-  expect(tagBox).not.toBeNull();
-  expect(summaryBox).not.toBeNull();
-  expect(lastTagBox).not.toBeNull();
-  if (!tagBox || !summaryBox || !lastTagBox) throw new Error("Expected rail group bounding boxes");
-  expect(Math.abs(tagBox.y + tagBox.height / 2 - (summaryBox.y + summaryBox.height / 2))).toBeLessThan(4);
-  expect(summaryBox.x).toBeGreaterThanOrEqual(lastTagBox.x + lastTagBox.width - 1);
-
-  await rail.evaluate((element) => {
+  const scrollEnd = rail.getByTestId("subscriptions-tag-rail-scroll-end");
+  await expect(scrollEnd).toBeVisible();
+  await expect(rail.getByTestId("subscriptions-tag-rail-scroll-start")).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await scrollEnd.click();
+  await expect.poll(() => tagRail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await tagRail.evaluate((element) => {
     element.scrollLeft = 0;
   });
+  await expect(rail.getByTestId("subscriptions-tag-rail-scroll-start")).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
   await lastTag.focus();
   await expect(lastTag).toBeFocused();
-  expect(await rail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-  const railBox = await rail.boundingBox();
+  expect(await tagRail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  const focusedRailBox = await tagRail.boundingBox();
   const focusedLastTagBox = await lastTag.boundingBox();
-  expect(railBox).not.toBeNull();
+  expect(focusedRailBox).not.toBeNull();
   expect(focusedLastTagBox).not.toBeNull();
-  if (!railBox || !focusedLastTagBox) throw new Error("Expected rail and last tag bounding boxes");
-  expect(focusedLastTagBox.x).toBeGreaterThanOrEqual(railBox.x - 1);
-  expect(focusedLastTagBox.x + focusedLastTagBox.width).toBeLessThanOrEqual(railBox.x + railBox.width + 1);
+  if (!focusedRailBox || !focusedLastTagBox) throw new Error("Expected rail and last tag bounding boxes");
+  expect(focusedLastTagBox.x).toBeGreaterThanOrEqual(focusedRailBox.x - 1);
+  expect(focusedLastTagBox.x + focusedLastTagBox.width).toBeLessThanOrEqual(
+    focusedRailBox.x + focusedRailBox.width + 1,
+  );
 
   const scrollRegion = page.getByTestId("subscriptions-list-scroll-region");
   await expect(scrollRegion).toBeVisible();
