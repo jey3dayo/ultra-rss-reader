@@ -16,12 +16,19 @@ const labels = {
 };
 
 describe("TagsSettingsView", () => {
-  it("constrains the view to the settings detail column with a card-aligned header", () => {
+  it("uses the unified full-width settings layout with a pane-aligned header and scrollbar gutter", () => {
     render(<TagsSettingsView {...labels} tags={[]} onEdit={vi.fn()} onDelete={vi.fn()} />);
 
-    const scrollContent = screen.getByTestId("tags-settings-root").querySelector('[data-slot="scroll-area-content"]');
-    expect(scrollContent).toHaveClass("max-w-[640px]", "mx-auto");
-    expect(screen.getByTestId("settings-content-header").firstElementChild).toHaveClass("px-[calc(1.25rem+1px+1rem)]");
+    const root = screen.getByTestId("tags-settings-root");
+    const scrollArea = screen.getByTestId("settings-content-scroll-area");
+    const scrollContent = root.querySelector('[data-slot="scroll-area-content"]');
+    const header = screen.getByTestId("settings-content-header");
+    expect(scrollContent).toHaveClass("w-full", "px-5", "sm:px-6");
+    expect(scrollContent).not.toHaveClass("max-w-[640px]", "mx-auto");
+    expect(header).toHaveClass("overflow-hidden", "[scrollbar-gutter:stable_both-edges]");
+    expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
+    expect(header.firstElementChild).not.toHaveClass("px-[calc(1.25rem+1px+1rem)]");
+    expect(scrollArea).toHaveClass("[&>[data-slot='scroll-area-viewport']]:[scrollbar-gutter:stable_both-edges]");
   });
 
   it("explains subscription tagging without a legacy creation form", () => {
@@ -33,13 +40,25 @@ describe("TagsSettingsView", () => {
     expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
   });
 
-  it("keeps a visible status line and owns row dividers on the list", () => {
+  it("keeps a visible status line grouped with the create form and owns row dividers on the list", () => {
     const tag = { id: "tag-later", name: "Later", color: "#cf7868" };
-    render(<TagsSettingsView {...labels} tags={[tag]} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(
+      <TagsSettingsView
+        {...labels}
+        tags={[tag]}
+        createForm={<input aria-label="New tag" />}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
 
     const status = screen.getByRole("status");
+    const group = status.parentElement;
     expect(status).toHaveClass("min-h-5", "text-(length:--font-size-sm)");
     expect(status).not.toHaveClass("sr-only");
+    expect(group).toHaveClass("space-y-2");
+    expect(within(group as HTMLElement).getByRole("textbox", { name: "New tag" })).toBeInTheDocument();
+    expect(group).not.toHaveClass("space-y-5");
     expect(screen.getByRole("list")).toHaveClass("divide-y", "divide-[color:var(--settings-shell-divider-border)]");
     expect(screen.getByTestId("tags-settings-row-tag-later")).not.toHaveClass("border-b");
   });

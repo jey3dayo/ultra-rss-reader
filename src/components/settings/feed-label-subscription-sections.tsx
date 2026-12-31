@@ -8,9 +8,9 @@ import { SettingsErrorCard } from "@/components/settings/shared/settings-error-c
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import {
   SETTINGS_CARD_CONTENT_INSET_CLASS,
-  SETTINGS_DETAIL_MAX_WIDTH_CLASS,
   SETTINGS_DIVIDER_CLASS,
   SETTINGS_LIST_ROW_CLASS,
+  SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS,
 } from "@/components/settings/shared/settings-surface";
 import { Checkbox, Input } from "@/design-system";
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
@@ -109,16 +109,10 @@ export function FeedLabelRemoveActionBar({
     <section
       data-testid="feed-label-assigned-footer"
       aria-label={t("labels.assigned_heading")}
-      className={cn("shrink-0 border-t", SETTINGS_DIVIDER_CLASS)}
+      className={cn("shrink-0 border-t", SETTINGS_DIVIDER_CLASS, SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS)}
       style={{ backgroundColor: "var(--settings-shell-content)" }}
     >
-      <div
-        className={cn(
-          "mx-auto flex w-full flex-col gap-2 py-3",
-          SETTINGS_DETAIL_MAX_WIDTH_CLASS,
-          SETTINGS_CARD_CONTENT_INSET_CLASS,
-        )}
-      >
+      <div className={cn("flex w-full flex-col gap-2 py-3", SETTINGS_CARD_CONTENT_INSET_CLASS)}>
         {error ? <SettingsErrorCard message={error} ariaLive="assertive" /> : null}
         <div className="flex flex-wrap items-center justify-end gap-2">
           {selectedCount > 0 ? (
