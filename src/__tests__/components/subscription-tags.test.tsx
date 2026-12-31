@@ -374,6 +374,67 @@ describe("Labels", () => {
     }
   });
 
+  it("reveals the focused tag chip instead of the selected tag when the rail resizes", async () => {
+    const user = userEvent.setup();
+    setup();
+    const tagRail = await screen.findByTestId("subscriptions-tag-overview-rail");
+    let railRight = 200;
+    Object.defineProperty(tagRail, "clientWidth", { configurable: true, value: 200 });
+    Object.defineProperty(tagRail, "scrollWidth", { configurable: true, value: 600 });
+    Object.defineProperty(tagRail, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({
+        left: 0,
+        right: railRight,
+        top: 100,
+        bottom: 136,
+        width: railRight,
+        height: 36,
+        x: 0,
+        y: 100,
+        toJSON: () => ({}),
+      }),
+    });
+    const web = await screen.findByRole("button", { name: "Web（2件）" });
+    const art = screen.getByRole("button", { name: "Art（2件）" });
+    Object.defineProperty(web, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({
+        left: 250,
+        right: 320,
+        top: 100,
+        bottom: 132,
+        width: 70,
+        height: 32,
+        x: 250,
+        y: 100,
+        toJSON: () => ({}),
+      }),
+    });
+    Object.defineProperty(art, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({
+        left: 50,
+        right: 120,
+        top: 100,
+        bottom: 132,
+        width: 70,
+        height: 32,
+        x: 50,
+        y: 100,
+        toJSON: () => ({}),
+      }),
+    });
+    tagRail.scrollLeft = 0;
+    await user.click(web);
+    await waitFor(() => expect(tagRail.scrollLeft).toBe(156));
+
+    art.focus();
+    railRight = 150;
+    act(() => flushTestResizeObservers());
+    await waitFor(() => expect(tagRail.scrollLeft).toBe(162));
+  });
+
   it("clamps selected tag scrolling when the chip is wider than the rail safe area", async () => {
     const user = userEvent.setup();
     setup();

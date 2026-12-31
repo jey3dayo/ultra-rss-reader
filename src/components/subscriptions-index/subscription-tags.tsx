@@ -824,8 +824,12 @@ export function SubscriptionTagOverview() {
     const rail = nav?.parentElement;
     if (!nav || !rail) return;
     const reveal = () => {
-      const selected = nav.querySelector<HTMLElement>('[aria-pressed="true"]');
-      if (selected) revealTagChipInRail(rail, selected);
+      const focused = document.activeElement;
+      const target =
+        focused instanceof HTMLElement && nav.contains(focused)
+          ? focused
+          : nav.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (target) revealTagChipInRail(rail, target);
     };
     reveal();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reveal);
