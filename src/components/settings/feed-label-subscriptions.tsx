@@ -176,8 +176,11 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
               ref={addTriggerRef}
               type="button"
               size="multiline"
+              disabled={pending}
               onClick={() => {
+                if (pending) return;
                 setAddError(null);
+                setRemoveError(null);
                 setAdding(true);
               }}
             >

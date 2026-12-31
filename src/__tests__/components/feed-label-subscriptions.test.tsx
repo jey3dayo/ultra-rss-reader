@@ -432,7 +432,9 @@ it("keeps the detail view and pending lock until a remove settles, then retains 
   await user.click(screen.getByRole("button", { name: "Remove tag" }));
 
   const back = screen.getByRole("button", { name: "Back" });
+  const addTrigger = screen.getByRole("button", { name: "Add subscriptions" });
   expect(back).toBeDisabled();
+  expect(addTrigger).toBeDisabled();
   expect(getSettingsDirtyStateSnapshot()).toMatchObject({
     pending: true,
     blockingReasons: ["tag-save-pending"],
@@ -446,7 +448,27 @@ it("keeps the detail view and pending lock until a remove settles, then retains 
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not remove the feed tag: Remove failed");
   expect(screen.getByRole("checkbox", { name: "Alpha" })).toBeChecked();
   expect(back).toBeEnabled();
+  expect(addTrigger).toBeEnabled();
   expect(getSettingsDirtyStateSnapshot()).toMatchObject({ pending: false, blockingReasons: [] });
+});
+
+it("clears a stale remove error when the add panel opens", async () => {
+  const user = userEvent.setup();
+  const { failure } = setup();
+  await openDetail(user, "Work", 1);
+
+  await user.click(screen.getByRole("checkbox", { name: "Alpha" }));
+  failure.removeOnce = true;
+  await user.click(screen.getByRole("button", { name: "Remove tag" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not remove the feed tag: Remove failed");
+
+  await user.click(screen.getByRole("button", { name: "Add subscriptions" }));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByRole("searchbox", { name: "Search subscriptions" })).toBeVisible();
+
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(await screen.findByTestId("feed-label-assigned-footer")).toHaveTextContent("1 selected");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 it("keeps the list write lock and blocks count, account, and sync navigation until the write settles", async () => {
