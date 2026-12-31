@@ -61,7 +61,9 @@ const TITLE_CELL_CLASS_NAME = "flex min-w-0 flex-wrap items-center gap-x-1.5 gap
 const TAGS_ROW_CLASS_NAME = "flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 @[40rem]:contents";
 const META_GROUP_CLASS_NAME = "ml-auto flex shrink-0 items-baseline gap-3 @[40rem]:contents";
 const SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME =
-  "min-w-0 truncate text-(length:--font-size-2xs) text-foreground-soft tabular-nums @[40rem]:text-right";
+  "min-w-0 truncate text-(length:--font-size-2xs) tabular-nums @[40rem]:text-right";
+const SUBSCRIPTIONS_ROW_META_SOFT_CLASS_NAME = "text-foreground-soft";
+const SUBSCRIPTIONS_ROW_UNREAD_ACTIVE_CLASS_NAME = "text-foreground";
 
 export function SubscriptionRowChips({
   statusChip,
@@ -95,19 +97,20 @@ export function SubscriptionRowChips({
 }
 
 function LatestArticleCell({ row, labels }: { row: SubscriptionListRow; labels: SubscriptionsLatestArticleLabels }) {
+  const className = cn(SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME, SUBSCRIPTIONS_ROW_META_SOFT_CLASS_NAME);
   if (row.latestArticleAt === null) {
     return (
-      <span data-testid="subscription-row-latest" className={SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME}>
+      <span data-testid="subscription-row-latest" className={className}>
         {labels.none}
       </span>
     );
   }
   if (row.latestArticleDays === null) {
-    return <span data-testid="subscription-row-latest" className={SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME} />;
+    return <span data-testid="subscription-row-latest" className={className} />;
   }
 
   return (
-    <span data-testid="subscription-row-latest" className={SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME}>
+    <span data-testid="subscription-row-latest" className={className}>
       <span className="sr-only">{labels.srPrefix} </span>
       {labels.formatDaysAgo(row.latestArticleDays)}
     </span>
@@ -219,7 +222,15 @@ export function SubscriptionRowGrid({
         )}
         <div className={META_GROUP_CLASS_NAME}>
           <LatestArticleCell row={row} labels={latestArticleLabels} />
-          <span data-testid="subscription-row-unread" className={SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME}>
+          <span
+            data-testid="subscription-row-unread"
+            className={cn(
+              SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME,
+              row.feed.unread_count > 0
+                ? SUBSCRIPTIONS_ROW_UNREAD_ACTIVE_CLASS_NAME
+                : SUBSCRIPTIONS_ROW_META_SOFT_CLASS_NAME,
+            )}
+          >
             {formatUnreadCountLabel(row.feed.unread_count)}
           </span>
         </div>
