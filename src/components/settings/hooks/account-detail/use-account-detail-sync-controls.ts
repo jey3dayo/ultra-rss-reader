@@ -7,6 +7,7 @@ import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
 import type { AccountSetupSessionOwner, AccountSetupSessionState } from "@/lib/account/account-setup-session.types";
 import { createFetchErrorsToastAction } from "@/lib/actions";
 import { createHistoryAndLogsToastAction, createSyncFeedbackHistoryToastAction } from "@/lib/actions-sync-feedback";
+import i18n from "@/lib/i18n";
 import {
   invalidateAccountSetupQueries,
   invalidateAccountSyncNowQueries,
@@ -82,11 +83,15 @@ function resolveAccountDetailLocalFeedSyncFailures(t: TFunction<"settings">) {
 function resolveAccountDetailSyncWarningDetailLine(t: TFunction<"settings">) {
   return (detail: Parameters<typeof getSyncWarningDetailTranslationKey>[0], remainingCount: number) => {
     const { key, params } = getSyncWarningDetailTranslationKey(detail, (labelType, rawValue) =>
-      t(`sync_warning_detail.${labelType}_labels.${rawValue}`, { defaultValue: rawValue }),
+      i18n.t(`sidebar:sync_warning_detail.${labelType}_labels.${rawValue}`, { defaultValue: rawValue }),
     );
-    const detailText = t(`sync_warning_detail.${key}`, params);
+    // Shared detail copy lives in the always-loaded sidebar namespace; settings keeps only its own override.
+    const detailText =
+      key === "credential_access_required"
+        ? t("sync_warning_detail.credential_access_required", params)
+        : i18n.t(`sidebar:sync_warning_detail.${key}`, params);
     return remainingCount > 0
-      ? `${detailText} ${t("sync_warning_detail_more", { count: remainingCount })}`
+      ? `${detailText} ${i18n.t("sidebar:sync_warning_detail_more", { count: remainingCount })}`
       : detailText;
   };
 }

@@ -1097,11 +1097,12 @@ describe("getSyncWarningDetailTranslationKey", () => {
 
 describe("sync_warning_detail locale rendering", () => {
   // One fixture per AccountSyncWarningDetail variant. Distinct from the param-mapping
-  // table above: this renders each variant through the real i18n instance (sidebar and
-  // settings namespaces, en and ja) to prove the interpolation params
-  // `getSyncWarningDetailTranslationKey` supplies actually match the `{{placeholder}}`
-  // names in the locale JSON. Key existence alone (the locale contract test) does not
-  // prove that; a name mismatch would otherwise render a literal "{{name}}" in the UI.
+  // table above: this renders each variant through the real i18n instance (sidebar for
+  // the shared copy, plus the settings override for credential_access_required, en and
+  // ja) to prove the interpolation params `getSyncWarningDetailTranslationKey` supplies
+  // actually match the `{{placeholder}}` names in the locale JSON. Key existence alone
+  // (the locale contract test) does not prove that; a name mismatch would otherwise
+  // render a literal "{{name}}" in the UI.
   const allDetailVariants: AccountSyncWarningDetail[] = [
     { type: "pending_mutation_retry", mutation: "mark_read" },
     { type: "dropped_pending_mutation", mutation: "star" },
@@ -1124,15 +1125,18 @@ describe("sync_warning_detail locale rendering", () => {
   });
 
   it.each(allDetailVariants.flatMap((detail) => (["en", "ja"] as const).map((locale) => [detail, locale] as const)))(
-    "renders %o with no leftover {{placeholder}} in %s for both sidebar and settings",
+    "renders %o with no leftover {{placeholder}} in %s for sidebar and the settings override",
     async (detail, locale) => {
       await i18n.changeLanguage(locale);
       const { key, params } = getSyncWarningDetailTranslationKey(detail);
+      const rendered = i18n.t(`sidebar:sync_warning_detail.${key}`, params);
+      expect(rendered).not.toContain("{{");
+      expect(rendered).not.toBe(`sync_warning_detail.${key}`);
 
-      for (const namespace of ["sidebar", "settings"] as const) {
-        const rendered = i18n.t(`${namespace}:sync_warning_detail.${key}`, params);
-        expect(rendered).not.toContain("{{");
-        expect(rendered).not.toBe(`sync_warning_detail.${key}`);
+      if (key === "credential_access_required") {
+        const settingsRendered = i18n.t(`settings:sync_warning_detail.${key}`, params);
+        expect(settingsRendered).not.toContain("{{");
+        expect(settingsRendered).not.toBe(`sync_warning_detail.${key}`);
       }
     },
   );
