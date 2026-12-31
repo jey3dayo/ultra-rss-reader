@@ -20,7 +20,6 @@ import {
   type CredentialChangedFields,
   type CredentialCommitOutcome,
   type CredentialFailureRevealRequest,
-  type CredentialFailureRevealTarget,
   createInitialAccountDetailCredentialsEditorState,
   isCurrentSuccessfulConnectionTest,
   MASKED_PASSWORD_VALUE,
@@ -102,13 +101,17 @@ export function useAccountDetailCredentialsEditor({
   const [credentialsSectionErrorMessage, setCredentialsSectionErrorMessage] = useState<string | null>(null);
   const [failureRevealRequest, setFailureRevealRequest] = useState<CredentialFailureRevealRequest | null>(null);
   const failureRevealSequenceRef = useRef(0);
-  const requestFailureReveal = (target: CredentialFailureRevealTarget): void => {
+  const requestFailureReveal = (failure: CredentialFailureNotice): void => {
     failureRevealSequenceRef.current += 1;
-    setFailureRevealRequest({ target, sequence: failureRevealSequenceRef.current });
+    setFailureRevealRequest({ target: failure.target, sequence: failureRevealSequenceRef.current, failure });
+  };
+  const requestSectionFailureReveal = (): void => {
+    failureRevealSequenceRef.current += 1;
+    setFailureRevealRequest({ target: "section", sequence: failureRevealSequenceRef.current, failure: null });
   };
   const persistSectionFailure = (message: string): void => {
     setCredentialsSectionErrorMessage(message);
-    requestFailureReveal("section");
+    requestSectionFailureReveal();
   };
   const showCredentialSaveError = createAccountDetailErrorToast(t, "account.credential_save_failed", {
     persistMessage: persistSectionFailure,

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { AccountCloudflareAccessSection } from "@/components/settings/account-detail/cloudflare-access-credential-fields";
 import { AccountCredentialsSectionView } from "@/components/settings/account-detail/credentials-section-view";
 import type { CredentialFailureRevealRequest } from "@/components/settings/hooks/account-detail/account-detail-credentials-editor-state";
+import type { CredentialFailureNotice } from "@/lib/account/credential-failure";
 
 function buildCloudflareAccessSection(
   overrides: Partial<AccountCloudflareAccessSection> = {},
@@ -787,7 +788,7 @@ describe("AccountCredentialsSectionView", () => {
           failureRevealRequest={failureRevealRequest}
         />
       );
-      const firstRequest: CredentialFailureRevealRequest = { target: "section", sequence: 1 };
+      const firstRequest: CredentialFailureRevealRequest = { target: "section", sequence: 1, failure: null };
       const { rerender } = render(renderView(firstRequest));
       const notice = screen.getByRole("alert");
 
@@ -798,7 +799,7 @@ describe("AccountCredentialsSectionView", () => {
       rerender(renderView(firstRequest));
       expect(scrollIntoView).toHaveBeenCalledTimes(1);
 
-      rerender(renderView({ target: "section", sequence: 2 }));
+      rerender(renderView({ target: "section", sequence: 2, failure: null }));
       await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
     } finally {
       Element.prototype.scrollIntoView = originalScrollIntoView;
@@ -810,7 +811,13 @@ describe("AccountCredentialsSectionView", () => {
     const originalScrollIntoView = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = scrollIntoView;
     try {
-      const renderView = (failureRevealRequest: CredentialFailureRevealRequest) => (
+      const passwordFailure: CredentialFailureNotice = { target: "password", cause: "not_allowed", operation: "check" };
+      const cloudflareFailure: CredentialFailureNotice = {
+        target: "cloudflare_access",
+        cause: "not_allowed",
+        operation: "check",
+      };
+      const renderView = (credentialFailure: CredentialFailureNotice) => (
         <AccountCredentialsSectionView
           heading="Credentials"
           usernameLabel="Username"
@@ -834,17 +841,45 @@ describe("AccountCredentialsSectionView", () => {
               retryDisabled: false,
             },
           })}
-          failureRevealRequest={failureRevealRequest}
+          credentialFailure={credentialFailure}
+          failureRevealRequest={{ target: credentialFailure.target, sequence: 1, failure: credentialFailure }}
         />
       );
-      const { rerender } = render(renderView({ target: "password", sequence: 1 }));
+      const { rerender } = render(renderView(passwordFailure));
       const passwordNotice = document.querySelector('[data-credential-failure-notice="password"]');
       const cloudflareNotice = document.querySelector('[data-credential-failure-notice="cloudflare_access"]');
 
       await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
       expect(scrollIntoView.mock.contexts.at(-1)).toBe(passwordNotice);
 
-      rerender(renderView({ target: "cloudflare_access", sequence: 2 }));
+      rerender(
+        <AccountCredentialsSectionView
+          heading="Credentials"
+          usernameLabel="Username"
+          usernameValue="alice"
+          onUsernameChange={() => {}}
+          passwordLabel="Password"
+          passwordValue=""
+          passwordPlaceholder="Enter password"
+          passwordFailureNotice={{
+            lines: ["Access to Keychain was canceled."],
+            retryLabel: "Retry Save",
+            onRetry: () => {},
+            retryDisabled: false,
+          }}
+          onPasswordChange={() => {}}
+          cloudflareAccess={buildCloudflareAccessSection({
+            failureNotice: {
+              lines: ["Cloudflare Access settings could not be read."],
+              retryLabel: "Try Again",
+              onRetry: () => {},
+              retryDisabled: false,
+            },
+          })}
+          credentialFailure={cloudflareFailure}
+          failureRevealRequest={{ target: "cloudflare_access", sequence: 2, failure: cloudflareFailure }}
+        />,
+      );
       await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
       expect(scrollIntoView.mock.contexts.at(-1)).toBe(cloudflareNotice);
     } finally {
@@ -869,7 +904,7 @@ describe("AccountCredentialsSectionView", () => {
             passwordPlaceholder="Enter password"
             onPasswordChange={() => {}}
             sectionErrorMessage="Couldn’t save credentials: keychain unavailable"
-            failureRevealRequest={{ target: "section", sequence: 1 }}
+            failureRevealRequest={{ target: "section", sequence: 1, failure: null }}
           />
         </div>,
       );
@@ -886,6 +921,69 @@ describe("AccountCredentialsSectionView", () => {
       wrapper.removeAttribute("inert");
       await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
       expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole("alert"));
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
+  it("discards a pending reveal when the failure resolves before its notice mounts", async () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const cloudflareFailure: CredentialFailureNotice = {
+        target: "cloudflare_access",
+        cause: "not_allowed",
+        operation: "check",
+      };
+      const request: CredentialFailureRevealRequest = {
+        target: "cloudflare_access",
+        sequence: 1,
+        failure: cloudflareFailure,
+      };
+      const renderView = (
+        credentialFailure: CredentialFailureNotice | null,
+        cloudflareAccess: AccountCloudflareAccessSection,
+      ) => (
+        <AccountCredentialsSectionView
+          heading="Credentials"
+          usernameLabel="Username"
+          usernameValue="alice"
+          onUsernameChange={() => {}}
+          passwordLabel="Password"
+          passwordValue=""
+          passwordPlaceholder="Enter password"
+          onPasswordChange={() => {}}
+          cloudflareAccess={cloudflareAccess}
+          credentialFailure={credentialFailure}
+          failureRevealRequest={request}
+        />
+      );
+      const { rerender } = render(renderView(cloudflareFailure, buildCloudflareAccessSection({ status: "loading" })));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      rerender(
+        renderView(
+          null,
+          buildCloudflareAccessSection({
+            status: "error",
+            failureNotice: {
+              lines: ["Cloudflare Access settings could not be read."],
+              retryLabel: "Try Again",
+              onRetry: () => {},
+              retryDisabled: false,
+            },
+          }),
+        ),
+      );
+      expect(screen.getByRole("alert")).toHaveAttribute("data-credential-failure-notice", "cloudflare_access");
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+      expect(scrollIntoView).not.toHaveBeenCalled();
     } finally {
       Element.prototype.scrollIntoView = originalScrollIntoView;
     }

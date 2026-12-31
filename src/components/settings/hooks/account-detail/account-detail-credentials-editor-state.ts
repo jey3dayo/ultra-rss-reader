@@ -91,6 +91,7 @@ export type CredentialFailureRevealTarget = "password" | "cloudflare_access" | "
 export type CredentialFailureRevealRequest = {
   target: CredentialFailureRevealTarget;
   sequence: number;
+  failure: CredentialFailureNotice | null;
 };
 
 export type SuccessfulConnectionTest = {

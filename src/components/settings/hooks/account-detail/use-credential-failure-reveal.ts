@@ -1,43 +1,56 @@
 import { useEffect, useRef } from "react";
 import type { AccountCloudflareAccessSection } from "@/components/settings/account-detail/cloudflare-access-credential-fields";
-import type {
-  CredentialFailureRevealRequest,
-  CredentialFailureRevealTarget,
-} from "./account-detail-credentials-editor-state";
+import type { CredentialFailureNotice } from "@/lib/account/credential-failure";
+import type { CredentialFailureRevealRequest } from "./account-detail-credentials-editor-state";
 
 type CredentialFailureRevealState = {
+  credentialFailure: CredentialFailureNotice | null | undefined;
   hasPasswordNotice: boolean;
   hasSectionError: boolean;
   cloudflareAccess: AccountCloudflareAccessSection | undefined;
 };
 
-function isFailureNoticeRendered(target: CredentialFailureRevealTarget, state: CredentialFailureRevealState): boolean {
-  if (target === "password") {
-    return state.hasPasswordNotice;
+type FailureNoticeStatus = "resolved" | "pending" | "ready";
+
+function resolveFailureNoticeStatus(
+  request: CredentialFailureRevealRequest,
+  state: CredentialFailureRevealState,
+): FailureNoticeStatus {
+  if (request.target === "section") {
+    return state.hasSectionError ? "ready" : "resolved";
   }
-  if (target === "section") {
-    return state.hasSectionError;
+  if (request.failure === null || state.credentialFailure !== request.failure) {
+    return "resolved";
+  }
+  if (request.target === "password") {
+    return state.hasPasswordNotice ? "ready" : "pending";
   }
   const access = state.cloudflareAccess;
   if (access === undefined || access.status === "loading" || access.status === "unavailable") {
-    return false;
+    return "pending";
   }
-  return access.status === "error" || access.failureNotice !== undefined;
+  return access.status === "error" || access.failureNotice !== undefined ? "ready" : "pending";
 }
 
 export function useCredentialFailureReveal(
   request: CredentialFailureRevealRequest | null | undefined,
   state: CredentialFailureRevealState,
 ): void {
-  const noticeReady =
-    request === null || request === undefined ? false : isFailureNoticeRendered(request.target, state);
+  const status = request === null || request === undefined ? null : resolveFailureNoticeStatus(request, state);
   const consumedSequenceRef = useRef(0);
 
   useEffect(() => {
-    if (request === null || request === undefined) {
+    if (request === null || request === undefined || status === null) {
       return;
     }
-    if (request.sequence === consumedSequenceRef.current || !noticeReady) {
+    if (request.sequence === consumedSequenceRef.current) {
+      return;
+    }
+    if (status === "resolved") {
+      consumedSequenceRef.current = request.sequence;
+      return;
+    }
+    if (status !== "ready") {
       return;
     }
     const selector = `[data-credential-failure-notice="${request.target}"]`;
@@ -64,5 +77,5 @@ export function useCredentialFailureReveal(
       cancelled = true;
       cancelAnimationFrame(frame);
     };
-  }, [request, noticeReady]);
+  }, [request, status]);
 }

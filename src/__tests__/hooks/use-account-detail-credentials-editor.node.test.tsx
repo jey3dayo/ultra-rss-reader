@@ -2540,12 +2540,12 @@ describe("useAccountDetailCredentialsEditor", () => {
     await act(async () => {
       await result.current.handleTestConnection();
     });
-    expect(result.current.failureRevealRequest).toEqual({ target: "section", sequence: 1 });
+    expect(result.current.failureRevealRequest).toEqual({ target: "section", sequence: 1, failure: null });
 
     await act(async () => {
       await result.current.handleTestConnection();
     });
-    expect(result.current.failureRevealRequest).toEqual({ target: "section", sequence: 2 });
+    expect(result.current.failureRevealRequest).toEqual({ target: "section", sequence: 2, failure: null });
   });
 
   it.each([
@@ -2569,7 +2569,12 @@ describe("useAccountDetailCredentialsEditor", () => {
     });
 
     expect(result.current.credentialFailure).toEqual({ target, cause: "not_allowed", operation: "check" });
-    expect(result.current.failureRevealRequest).toEqual({ target: expectedTarget, sequence: 1 });
+    expect(result.current.failureRevealRequest).toEqual({
+      target: expectedTarget,
+      sequence: 1,
+      failure: { target, cause: "not_allowed", operation: "check" },
+    });
+    expect(result.current.failureRevealRequest?.failure).toBe(result.current.credentialFailure);
   });
 
   it("requests a section reveal for a rejected credential save and targets structured save failures", async () => {
@@ -2591,7 +2596,7 @@ describe("useAccountDetailCredentialsEditor", () => {
     await act(async () => {
       expect(await result.current.commitCredentials()).toBe(false);
     });
-    expect(result.current.failureRevealRequest).toEqual({ target: "section", sequence: 1 });
+    expect(result.current.failureRevealRequest).toEqual({ target: "section", sequence: 1, failure: null });
 
     await act(async () => {
       expect(await result.current.commitCredentials()).toBe(false);
@@ -2601,7 +2606,12 @@ describe("useAccountDetailCredentialsEditor", () => {
       cause: "canceled",
       operation: "save",
     });
-    expect(result.current.failureRevealRequest).toEqual({ target: "cloudflare_access", sequence: 2 });
+    expect(result.current.failureRevealRequest).toEqual({
+      target: "cloudflare_access",
+      sequence: 2,
+      failure: { target: "cloudflare_access", cause: "canceled", operation: "save" },
+    });
+    expect(result.current.failureRevealRequest?.failure).toBe(result.current.credentialFailure);
   });
 
   it("reveals the saved-but-unconfirmed warning without treating the saved draft as unsaved", async () => {
@@ -2623,7 +2633,7 @@ describe("useAccountDetailCredentialsEditor", () => {
     expect(result.current.credentialsSectionErrorMessage).toBe(
       "Saved, but the connection couldn’t be confirmed: invalid credentials",
     );
-    expect(result.current.failureRevealRequest).toEqual({ target: "section", sequence: 1 });
+    expect(result.current.failureRevealRequest).toEqual({ target: "section", sequence: 1, failure: null });
   });
 
   it("reveals the structured notice for a connection failure after a successful save", async () => {
@@ -2653,7 +2663,12 @@ describe("useAccountDetailCredentialsEditor", () => {
       cause: "not_allowed",
       operation: "check_after_save",
     });
-    expect(result.current.failureRevealRequest).toEqual({ target: "password", sequence: 1 });
+    expect(result.current.failureRevealRequest).toEqual({
+      target: "password",
+      sequence: 1,
+      failure: { target: "password", cause: "not_allowed", operation: "check_after_save" },
+    });
+    expect(result.current.failureRevealRequest?.failure).toBe(result.current.credentialFailure);
   });
 
   it("does not request a reveal for a save validation error", async () => {

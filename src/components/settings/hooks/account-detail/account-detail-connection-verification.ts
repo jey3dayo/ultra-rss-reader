@@ -4,7 +4,7 @@ import type { Dispatch } from "react";
 import type { AppError } from "@/api/schemas";
 import { getAccountCloudflareAccess, testAccountConnection } from "@/api/tauri-commands";
 import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
-import { getCredentialFailure } from "@/lib/account/credential-failure";
+import { type CredentialFailureNotice, getCredentialFailure } from "@/lib/account/credential-failure";
 import { invalidateQueryKeysLogOnly, queryKeys } from "@/lib/query/query-invalidation";
 import { getErrorMessage } from "@/lib/ui/errors";
 import { updateCachedAccount } from "../../account-detail/query-cache";
@@ -12,7 +12,6 @@ import type { createAccountDetailErrorToast } from "../../account-detail/toast";
 import {
   type AccountDetailCredentialsEditorAction,
   type AccountDetailCredentialsEditorParams,
-  type CredentialFailureRevealTarget,
   mergeVerifiedAccount,
 } from "./account-detail-credentials-editor-state";
 
@@ -33,7 +32,7 @@ export async function runAccountConnectionVerification({
   dispatch: Dispatch<AccountDetailCredentialsEditorAction>;
   showConnectionError: ReturnType<typeof createAccountDetailErrorToast>;
   showSavedConnectionError: ReturnType<typeof createAccountDetailErrorToast>;
-  revealCredentialFailure: (target: CredentialFailureRevealTarget) => void;
+  revealCredentialFailure: (failure: CredentialFailureNotice) => void;
   isStaleVerificationRequest: (requestAccountId: string, requestDraftRevision: number) => boolean;
   requestAccountId: string;
   requestDraftRevision: number;
@@ -46,11 +45,9 @@ export async function runAccountConnectionVerification({
       (saved ? showSavedConnectionError : showConnectionError)(error);
       return;
     }
-    dispatch({
-      type: "set-credential-failure",
-      value: { ...failure, operation: saved ? "check_after_save" : "check" },
-    });
-    revealCredentialFailure(failure.target);
+    const notice: CredentialFailureNotice = { ...failure, operation: saved ? "check_after_save" : "check" };
+    dispatch({ type: "set-credential-failure", value: notice });
+    revealCredentialFailure(notice);
   };
 
   dispatch({ type: "set-credential-failure", value: null });

@@ -220,6 +220,7 @@ export function buildCredentialsSection({
       changedFields={controller.changedFields}
       changedFieldLabel={t("dirty_state.field_changed")}
       sectionErrorMessage={controller.credentialsSectionErrorMessage}
+      credentialFailure={controller.credentialFailure}
       failureRevealRequest={controller.failureRevealRequest}
       storageSettingsLabel={t("account.open_credential_storage")}
       storageSettingsDescription={t("account.credential_storage_shared")}

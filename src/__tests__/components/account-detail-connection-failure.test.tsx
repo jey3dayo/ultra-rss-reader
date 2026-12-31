@@ -195,6 +195,47 @@ describe("AccountDetail connection failure visibility", () => {
     expect(scrollIntoViewMock).toHaveBeenLastCalledWith({ block: "nearest" });
   });
 
+  it("does not scroll to a later Access notice after a successful check resolved the original failure", async () => {
+    const user = userEvent.setup();
+    const metadata = createDeferred<unknown>();
+    let connectionAttempts = 0;
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_accounts") return buildFreshRssAccounts();
+      if (cmd === "get_account_cloudflare_access") return metadata.promise;
+      if (cmd === "test_account_connection") {
+        connectionAttempts += 1;
+        if (connectionAttempts === 1) {
+          throw {
+            type: "UserVisible",
+            message: "Keychain error: dummy",
+            credential_failure: { target: "cloudflare_access", cause: "not_allowed" },
+          };
+        }
+        return freshRssAccount();
+      }
+      return undefined;
+    });
+
+    renderAccountDetail();
+    expect(await screen.findByText("Checking Cloudflare Access settings…")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Check connection" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Check connection" })).toBeEnabled());
+    expect(scrollIntoViewMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Check connection" }));
+    await act(async () => {
+      metadata.reject(new Error("metadata load failed"));
+    });
+
+    await waitFor(() => expect(useUiStore.getState().toastMessage?.message).toBe("Connection successful"));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAttribute("data-credential-failure-notice", "cloudflare_access");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(scrollIntoViewMock).not.toHaveBeenCalled();
+  });
+
   it("does not move the view when copying the server URL fails", async () => {
     const user = userEvent.setup();
     setupTauriMocks((cmd) => {

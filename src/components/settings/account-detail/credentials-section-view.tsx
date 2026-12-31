@@ -11,6 +11,7 @@ import {
   SETTINGS_CONTROL_SURFACE_CLASS,
 } from "@/components/settings/shared/settings-surface";
 import { LabeledInputRow, SurfaceCard } from "@/design-system";
+import type { CredentialFailureNotice } from "@/lib/account/credential-failure";
 import type { AccountCloudflareAccessSection, AccountCredentialInputRow } from "./cloudflare-access-credential-fields";
 import { CloudflareAccessCredentialFields } from "./cloudflare-access-credential-fields";
 import { CredentialFailureNoticeView, type CredentialFailureNoticeViewModel } from "./credential-failure-notice-view";
@@ -61,6 +62,7 @@ type AccountCredentialsSectionViewProps = {
   changedFieldLabel?: string;
   cloudflareAccess?: AccountCloudflareAccessSection;
   sectionErrorMessage?: string | null;
+  credentialFailure?: CredentialFailureNotice | null;
   failureRevealRequest?: CredentialFailureRevealRequest | null;
   storageSettingsLabel?: string;
   storageSettingsDescription?: string;
@@ -97,6 +99,7 @@ export function AccountCredentialsSectionView({
   changedFieldLabel,
   cloudflareAccess,
   sectionErrorMessage,
+  credentialFailure,
   failureRevealRequest,
   storageSettingsLabel,
   storageSettingsDescription,
@@ -109,6 +112,7 @@ export function AccountCredentialsSectionView({
   const inputClass = (field: keyof ChangedFieldState) => inputClassFor(changed[field]);
   const accessory = (field: keyof ChangedFieldState) => indicatorFor(changed[field], changedFieldLabel);
   useCredentialFailureReveal(failureRevealRequest, {
+    credentialFailure,
     hasPasswordNotice: Boolean(passwordFailureNotice),
     hasSectionError: Boolean(sectionErrorMessage),
     cloudflareAccess,
