@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { AccountActionBar } from "@/components/settings/account-detail/account-action-bar";
-import { SETTINGS_CARD_CONTENT_INSET_CLASS } from "@/components/settings/shared/settings-surface";
 
 type BarProps = Parameters<typeof AccountActionBar>[0];
 
@@ -129,14 +128,17 @@ describe("AccountActionBar", () => {
     expect(screen.getByRole("button", { name: "Connection verified" })).toBeInTheDocument();
   });
 
-  it("keeps the detail bar aligned to the card controls column", () => {
+  it("keeps the detail bar on the shared content edges without a width cap", () => {
     render(<AccountActionBar {...buildProps()} />);
 
-    expect(screen.getByTestId("account-action-bar").firstElementChild).toHaveClass(
+    const bar = screen.getByTestId("account-action-bar");
+    expect(bar).toHaveClass("overflow-hidden", "[scrollbar-gutter:stable_both-edges]");
+    expect(bar.firstElementChild).toHaveClass("w-full", "px-5", "sm:px-6");
+    expect(bar.firstElementChild).not.toHaveClass(
       "mx-auto",
-      "w-full",
       "max-w-[640px]",
-      SETTINGS_CARD_CONTENT_INSET_CLASS,
+      "px-[calc(1.25rem+1px+1rem)]",
+      "sm:px-[calc(1.5rem+1px+1.25rem)]",
     );
   });
 
