@@ -11,6 +11,7 @@ import { SyncSettings } from "@/components/settings/sync-settings";
 import i18n from "@/lib/i18n";
 import { loadI18nResourceNamespace } from "@/lib/i18n-resources";
 import { buildSettingsSearchItems, getSettingsSearchActionTarget } from "@/lib/settings/settings-search-catalog";
+import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -117,6 +118,7 @@ describe("SyncSettings", () => {
   afterEach(async () => {
     useUiStore.setState(useUiStore.getInitialState());
     usePreferencesStore.setState(usePreferencesStore.getInitialState());
+    usePlatformStore.setState(usePlatformStore.getInitialState());
     await i18n.changeLanguage("en");
   });
 
@@ -673,19 +675,35 @@ describe("SyncSettings", () => {
     ).toBeVisible();
   });
 
-  it("opens credential storage details from the info button", async () => {
-    await i18n.changeLanguage("en");
-    const user = userEvent.setup();
-    setupSync();
-    await userEvent.setup().click(screen.getByText("Maintenance"));
-    await screen.findByRole("combobox", { name: "Credential storage" });
-    await user.click(screen.getByRole("button", { name: "Show credential storage details" }));
-    expect(
-      screen.getByText(
-        "Switching storage moves saved FreshRSS API passwords and Cloudflare Access tokens for all accounts. Local file storage avoids OS access prompts, but other apps running as your user can read them in plain text. We recommend {{store}}.",
-      ),
-    ).toBeVisible();
-  });
+  it.each([
+    { language: "en", kind: "macos", store: "Keychain" },
+    { language: "en", kind: "windows", store: "Windows Credential Manager" },
+    { language: "en", kind: "linux", store: "the OS credential store" },
+    { language: "en", kind: "unknown", store: "the OS credential store" },
+    { language: "ja", kind: "macos", store: "キーチェーン" },
+    { language: "ja", kind: "windows", store: "Windows 資格情報マネージャー" },
+    { language: "ja", kind: "unknown", store: "OS の認証情報ストア" },
+  ] as const)(
+    "opens credential storage details from the info button with the $kind recommended store ($language)",
+    async ({ language, kind, store }) => {
+      usePlatformStore.setState((state) => ({ platform: { ...state.platform, kind }, loaded: true }));
+      await i18n.changeLanguage(language);
+      const user = userEvent.setup();
+      setupSync();
+      await user.click(screen.getByText(language === "en" ? "Maintenance" : "メンテナンス"));
+      await screen.findByRole("combobox", { name: language === "en" ? "Credential storage" : "認証情報の保存先" });
+      await user.click(
+        screen.getByRole("button", {
+          name: language === "en" ? "Show credential storage details" : "認証情報の保存先の詳細を表示",
+        }),
+      );
+      const expected =
+        language === "en"
+          ? `Switching storage moves saved FreshRSS API passwords and Cloudflare Access tokens for all accounts. Local file storage avoids OS access prompts, but other apps running as your user can read them in plain text. We recommend ${store}.`
+          : `保存先を切り替えると、全アカウントの FreshRSS API パスワードと Cloudflare Access トークンを移行します。「ローカルファイル」では OS のアクセス確認は出ませんが、同じユーザーで動く他のアプリからも平文で読み取れるため、通常は${store}を推奨します。`;
+      expect(screen.getByText(expected)).toBeVisible();
+    },
+  );
 
   it("opens folder sync details from the heading info button", async () => {
     await i18n.changeLanguage("en");
