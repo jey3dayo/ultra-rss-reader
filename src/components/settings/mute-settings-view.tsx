@@ -322,7 +322,7 @@ export function MuteSettingsView({
                           >
                             {rule.keyword}
                           </span>
-                          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+                          <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
                             <ActionSelectControl
                               label={rule.keyword}
                               ariaLabel={savedScopeAriaLabel(rule.keyword)}

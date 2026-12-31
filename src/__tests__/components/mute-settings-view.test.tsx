@@ -543,7 +543,7 @@ describe("MuteSettingsView", () => {
 
     expect(row).toHaveClass("flex", "flex-wrap", "justify-between");
     expect(keyword).toHaveClass("min-w-0", "grow", "shrink", "basis-auto", "truncate");
-    expect(actions).toHaveClass("flex", "min-w-0", "flex-wrap", "items-center", "justify-end", "gap-1.5");
+    expect(actions).toHaveClass("ms-auto", "flex", "min-w-0", "flex-wrap", "items-center", "justify-end", "gap-1.5");
     expect(actions).not.toHaveClass("shrink-0");
     const trigger = screen.getByRole("combobox", { name: "Saved scope" });
     expect(actions).toContainElement(trigger);
