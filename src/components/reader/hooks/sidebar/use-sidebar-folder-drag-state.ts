@@ -19,7 +19,9 @@ export function useSidebarFolderDragState({
   const [folderDragInsertionIndex, setFolderDragInsertionIndex] = useState<number | null>(null);
 
   const clearFolderDragState = useCallback(() => {
+    // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- accepted risk (folder drag stale-target teardown), .claude/rules/react-doctor-triage.md#adjust-state-on-prop-change-findings
     setDraggedFolderId(null);
+    // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- accepted risk (folder drag stale-target teardown), .claude/rules/react-doctor-triage.md#adjust-state-on-prop-change-findings
     setFolderDragInsertionIndex(null);
   }, []);
 

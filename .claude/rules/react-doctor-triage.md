@@ -20,6 +20,7 @@ paths:
   - "src/components/reader/hooks/sidebar/feed-tree-presence-output.ts"
   - "src/components/reader/hooks/sidebar/use-sidebar-account-selection.ts"
   - "src/components/reader/hooks/sidebar/use-sidebar-feed-drag-state.ts"
+  - "src/components/reader/hooks/sidebar/use-sidebar-folder-drag-state.ts"
   - "src/components/reader/hooks/sidebar/use-sidebar-startup-folder-expansion.ts"
   - "src/components/reader/hooks/sidebar/use-sidebar-visibility-fallback.ts"
   - "src/components/settings/hooks/account-detail/account-detail-credentials-editor-state.ts"
@@ -34,6 +35,7 @@ paths:
   - "src/components/subscriptions-index/hooks/use-subscriptions-feed-dialogs.ts"
   - "src/components/subscriptions-index/subscriptions-index-page.tsx"
   - "src/components/subscriptions-index/use-subscriptions-index-state.ts"
+  - "src/hooks/use-mark-same-site-feeds-read.ts"
   - "src/hooks/use-screen-snapshot.ts"
   - "src/lib/i18n/use-stable-open-translation.ts"
   - "src/stores/preferences-store.ts"
@@ -434,6 +436,32 @@ Standing accepted risk:
   0 of this rule, the hook form reports 1. The rule treats the hook's arguments as the changing
   prop, so extraction is what made it applicable. Reviewed 2026-09-18.
 
+- `use-sidebar-folder-drag-state.ts` — the teardown effect calls `clearFolderDragState()` when folder
+  dragging is no longer available, the feeds section closes, or the dragged folder leaves the
+  visible order. None of the three remedies reaches it: the dragged folder and insertion index
+  record a pointer interaction in progress, so they cannot be derived during render; the finding is
+  in a hook, so there is no component to `key`, and keying the sidebar would drop its expansion and
+  selection state; and `canDragFolders` / `isFeedsSectionOpen` / the visible order are owned by the
+  sidebar, outside this hook. Leaving the state set is the stale-target defect this guards against —
+  a folder that left the visible order would stay marked as dragged. Same shape as
+  `use-subscriptions-feed-dialogs.ts`. Reviewed 2027-01-01.
+
+### Async Await In Loop Findings
+
+`async-await-in-loop` reports an awaited call inside a loop and suggests concurrent calls "only for
+independent asynchronous work". Check whether the iterations are independent before treating the
+finding as a defect; here they are not.
+
+Standing accepted risk:
+
+- `use-mark-same-site-feeds-read.ts` — the mark-read loop awaits `markFeedRead(feed.id)` one feed at
+  a time and re-reads `useUiStore.getState().selection` before each iteration to break when the owner
+  changes or a feed tag filter becomes active. Running the feeds concurrently would drop that
+  ordering: every iteration would start against the selection observed at the start, so a user
+  switching accounts or applying a tag filter mid-run would still mark the remaining feeds. The loop
+  is also bounded by the feeds sharing one site in one account, not an unbounded batch. Reviewed
+  2027-01-01.
+
 ### Iteration And Lookup Shape Findings
 
 `js-combine-iterations` and `js-set-map-lookups` describe shape, not cost. A `src/` path is not
@@ -447,6 +475,10 @@ Standing accepted risk:
 - `article-list-footer.tsx` — the reported spread-lookup is over the small fixed set of list
   modes. `resolvedDisabledModes.includes(...)` stays (`disabledModes` prop resolved with `?? EMPTY_DISABLED_MODES`); building a `Set` on every render has no basis at
   that size. Reviewed 2026-09-08.
+- `scripts/release/lib/linux-release-provenance.ts` — the reported `names.includes(name)` runs inside
+  `resolvedPaths.map(...)` over the fixed two-element list from `linuxReleaseBinaryNames` (`.deb`
+  and `.AppImage`). It runs once in the release provenance script, so building a `Set` per call has
+  no basis at that size. Reviewed 2027-01-01.
 - `use-account-detail-danger-zone.ts` — the reported filter-then-map runs once after an account
   is deleted. A single pass is possible while preserving order and the first-element fallback,
   but the frequency does not justify the churn. Reviewed 2026-09-08.

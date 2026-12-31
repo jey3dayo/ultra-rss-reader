@@ -67,6 +67,7 @@ export function useMarkSameSiteFeedsRead() {
 
       for (const feed of matchingFeeds) {
         if (owner !== useUiStore.getState().selection || hasFeedTagFilter(owner)) break;
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- accepted risk (owner-checked sequential mark-read loop), .claude/rules/react-doctor-triage.md#async-await-in-loop-findings
         const result = await markFeedRead(feed.id);
         if (Result.isSuccess(result)) {
           const feedMarkedArticleIds = Result.unwrap(result);

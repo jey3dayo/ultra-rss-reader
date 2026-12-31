@@ -40,7 +40,7 @@ const reactDoctorFullScanTriageStatusBase = {
   scanCommand: reactDoctorPin.scanCommand,
   // Rows in the record that this scan reports, not rows in the record: rows the scan no longer
   // reports stay in place, marked. scripts/check-react-doctor-pin-consistency.ts compares the sets.
-  classifiedFindingCount: 22,
+  classifiedFindingCount: 2,
   classifiedRecordPath: "docs/react-doctor-complexity-classification.md",
   outlierIssue: "https://github.com/jey3dayo/ultra-rss-reader/issues/256",
   classifiedWarningFamilies: [
@@ -66,7 +66,7 @@ const reactDoctorFullScanTriageStatusBase = {
     },
     {
       rule: "js-set-map-lookups",
-      count: 1,
+      count: 2,
       disposition: "accepted-risk",
       recordPath: ".claude/rules/react-doctor-triage.md (Iteration And Lookup Shape Findings)",
     },
@@ -123,11 +123,18 @@ const reactDoctorFullScanTriageStatusBase = {
       recordPath: "docs/react-doctor-warning-classification-300.md",
     },
     {
-      // A second entry for the same rule because this finding has a different record.
+      // A second entry for the same rule because these findings have a different record.
       rule: "no-adjust-state-on-prop-change",
-      count: 1,
+      count: 3,
       disposition: "accepted-risk",
       recordPath: ".claude/rules/react-doctor-triage.md (Adjust State On Prop Change Findings)",
+    },
+    {
+      // Counted from the pinned scan; the finding carries an inline disable in the current tree.
+      rule: "async-await-in-loop",
+      count: 1,
+      disposition: "accepted-risk",
+      recordPath: ".claude/rules/react-doctor-triage.md (Async Await In Loop Findings)",
     },
     {
       // Count 0 because no component trips the rule; the disposition applies if one grows back.
