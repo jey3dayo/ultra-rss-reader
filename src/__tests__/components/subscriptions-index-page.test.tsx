@@ -302,6 +302,19 @@ describe("SubscriptionsIndexPage", () => {
     await waitFor(() => expect([...deleteFeedCalls].sort()).toEqual(["a-1", "a-2", "b-1", "b-2", "b-3"]));
   });
 
+  it("enters the subscriptions index page with the shared slow content-swap motion", async () => {
+    render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+    await screen.findByRole("heading", { name: "購読一覧" });
+    const root = screen.getByTestId("subscriptions-workspace-scroll-region");
+    expect(root).toHaveClass("motion-content-swap");
+    expect(root).toHaveAttribute("data-motion-phase", "entering");
+    expect(root).toHaveStyle({
+      "--motion-content-swap-offset": "10px",
+      "--motion-duration-content-swap": "260ms",
+    });
+  });
+
   it("renders the filter bar and selects the first feed by default", async () => {
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 

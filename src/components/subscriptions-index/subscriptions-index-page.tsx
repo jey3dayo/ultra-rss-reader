@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import {
+  type CSSProperties,
   type Ref,
   useCallback,
   useEffect,
@@ -13,6 +14,13 @@ import { useTranslation } from "react-i18next";
 import { AddFeedDialog } from "@/components/reader/add-feed-dialog";
 import { FeedEditDialog } from "@/components/reader/feed-edit-dialog";
 import { UnsubscribeDialog } from "@/components/reader/unsubscribe-feed-dialog";
+import {
+  MOTION_CONTENT_SWAP_CLASS_NAME,
+  MOTION_CONTENT_SWAP_SLOW_DURATION_MS,
+  MOTION_CONTENT_SWAP_SLOW_OFFSET_PX,
+  MOTION_DATA_PHASE_ATTRIBUTE,
+  MOTION_PHASE_ENTERING,
+} from "@/constants";
 import { Button, WorkspaceHeader } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useAccountArticles } from "@/hooks/use-articles";
@@ -37,6 +45,13 @@ import { ResetKeptDialog } from "./reset-kept-dialog";
 import { SubscriptionDetailFolderMenu } from "./subscription-detail-folder-menu";
 import { SubscriptionTags } from "./subscription-tags";
 import { SubscriptionsIndexPageView } from "./subscriptions-index-page-view";
+
+type IndexPageMotionStyle = CSSProperties &
+  Record<"--motion-content-swap-offset" | "--motion-duration-content-swap", string>;
+const INDEX_PAGE_MOTION_STYLE: IndexPageMotionStyle = {
+  "--motion-content-swap-offset": MOTION_CONTENT_SWAP_SLOW_OFFSET_PX,
+  "--motion-duration-content-swap": MOTION_CONTENT_SWAP_SLOW_DURATION_MS,
+};
 
 function getViewportHeight(): number {
   return typeof window === "undefined" ? 0 : window.innerHeight;
@@ -179,7 +194,9 @@ export function SubscriptionsIndexPage() {
   return (
     <div
       data-testid="subscriptions-workspace-scroll-region"
-      className="flex h-dvh max-h-dvh min-h-0 flex-1 flex-col overflow-hidden bg-background"
+      className={`${MOTION_CONTENT_SWAP_CLASS_NAME} flex h-dvh max-h-dvh min-h-0 flex-1 flex-col overflow-hidden bg-background`}
+      {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
+      style={INDEX_PAGE_MOTION_STYLE}
     >
       <WorkspaceHeader
         layout="single-row"
