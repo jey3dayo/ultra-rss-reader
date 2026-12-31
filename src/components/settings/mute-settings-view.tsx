@@ -262,7 +262,7 @@ export function MuteSettingsView({
                 <SettingsSection
                   heading={savedHeading}
                   surface="flat"
-                  className={SETTINGS_SECTION_PADDING_CLASS}
+                  className={cn(SETTINGS_SECTION_PADDING_CLASS, "min-w-0")}
                   headingClassName="mb-2"
                 >
                   <MuteSettingsErrorAlert message={ruleScopeErrorMessage} className="mb-2" />
@@ -310,19 +310,19 @@ export function MuteSettingsView({
                           key={rule.id}
                           data-testid={`mute-settings-row-${rule.id}`}
                           className={cn(
-                            "motion-contextual-surface flex items-center justify-between gap-3 border-b last:border-b-0",
+                            "motion-contextual-surface flex flex-wrap items-center justify-between gap-3 border-b last:border-b-0",
                             SETTINGS_LIST_ROW_CLASS,
                             SETTINGS_DIVIDER_CLASS,
                           )}
                         >
                           <span
-                            className="min-w-0 flex-1 truncate text-(length:--font-size-sm) leading-[1.35] text-[color:var(--form-row-label)]"
+                            className="min-w-0 grow shrink basis-auto truncate text-(length:--font-size-sm) leading-[1.35] text-[color:var(--form-row-label)]"
                             dir="auto"
                             title={rule.keyword}
                           >
                             {rule.keyword}
                           </span>
-                          <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
                             <ActionSelectControl
                               label={rule.keyword}
                               ariaLabel={savedScopeAriaLabel(rule.keyword)}
@@ -334,7 +334,7 @@ export function MuteSettingsView({
                                   ruleId: rule.id,
                                 })
                               }
-                              triggerClassName={cn("w-[9.5rem]", SETTINGS_CONTROL_SURFACE_CLASS)}
+                              triggerClassName={cn("w-[9.5rem] max-w-full min-w-0", SETTINGS_CONTROL_SURFACE_CLASS)}
                             />
                             <SettingsActionButton
                               type="button"
