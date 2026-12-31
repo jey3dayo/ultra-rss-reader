@@ -290,7 +290,7 @@ describe("SyncSettings manual JSON transfer", () => {
     setupSync({ accounts: [{ id: "other", name: "Other fixture", kind: "Other", serverUrl: null }] });
 
     expect(screen.getByRole("heading", { name: "Feed tags (JSON)" })).toBeVisible();
-    const guidance = await within(getIndividualFormats()).findAllByText("Add an account to manage its feed tags.");
+    const guidance = await within(getIndividualFormats()).findAllByText("Add an account to transfer feed tags.");
     expect(guidance.length).toBeGreaterThan(0);
     expect(guidance[0]).toBeVisible();
   });

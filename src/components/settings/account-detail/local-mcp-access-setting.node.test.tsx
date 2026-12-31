@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred } from "@tests/helpers/deferred";
+import i18n from "@tests/helpers/i18n-setup";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import {
   configureFeedTagSync,
@@ -151,6 +152,53 @@ it.each(["cancelled", "failed"] as const)("keeps MCP access enabled when a folde
     client.clear();
   }
 });
+
+it.each([
+  {
+    freshRss: false,
+    canSync: false,
+    folderKey: "local_mcp.manage_folders_local",
+    subscriptionKey: "local_mcp.manage_subscriptions_local",
+  },
+  {
+    freshRss: true,
+    canSync: true,
+    folderKey: "local_mcp.manage_folders_remote",
+    subscriptionKey: "local_mcp.manage_subscriptions_remote",
+  },
+  {
+    freshRss: true,
+    canSync: false,
+    folderKey: "local_mcp.manage_folders_requires_url",
+    subscriptionKey: "local_mcp.manage_subscriptions_local",
+  },
+] as const)(
+  "lists the exposed tools for freshRss=$freshRss canSync=$canSync",
+  async ({ freshRss, canSync, folderKey, subscriptionKey }) => {
+    vi.clearAllMocks();
+    vi.mocked(getLocalMcpAccess).mockResolvedValue(accessInfo("enabled"));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+    const view = render(
+      <QueryClientProvider client={client}>
+        <LocalMcpAccessSetting accountId="a" freshRss={freshRss} canSync={canSync} />
+      </QueryClientProvider>,
+    );
+    try {
+      const readItem = await view.findByText(i18n.t("settings:local_mcp.read_tools"));
+      const readList = readItem.closest("ul");
+      expect(readList?.textContent).toContain(i18n.t("settings:local_mcp.read_labels"));
+      expect(readList?.textContent).toContain(i18n.t("settings:local_mcp.read_starred_and_mutes"));
+
+      const organizationList = view.getByText(i18n.t("settings:local_mcp.manage_labels")).closest("ul");
+      expect(organizationList?.textContent).toContain(i18n.t(`settings:${folderKey}`));
+      expect(organizationList?.textContent).toContain(i18n.t(`settings:${subscriptionKey}`));
+      expect(organizationList?.textContent).toContain(i18n.t("settings:local_mcp.manage_mute_keywords"));
+    } finally {
+      view.unmount();
+      client.clear();
+    }
+  },
+);
 
 it("shows a read-only migration hint without granting access to legacy inbox-only users", async () => {
   vi.clearAllMocks();

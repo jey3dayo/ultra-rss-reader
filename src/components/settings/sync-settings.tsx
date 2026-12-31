@@ -50,6 +50,15 @@ type CredentialStorageController = ReturnType<typeof useCredentialStorageSetting
 const ACTION_ROW_CLASS_NAME = "lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6 [&>div:last-child]:lg:justify-end";
 const TRANSFER_ROW_HEADING_CLASS_NAME =
   "mb-2 font-sans text-(length:--font-size-sm) leading-[1.35] font-semibold text-foreground";
+const recommendedStoreCopyKeys = {
+  keychain: { name: "account.credential_store_name.keychain", option: "data.credential_storage_keychain" },
+  credential_manager: {
+    name: "account.credential_store_name.credential_manager",
+    option: "data.credential_storage_credential_manager",
+  },
+  os_store: { name: "account.credential_store_name.os_store", option: "data.credential_storage_os_store" },
+  local_file: { name: "account.credential_store_name.os_store", option: "data.credential_storage_os_store" },
+} as const;
 
 function SettingsErrorAlert({ message }: { message?: string | null }) {
   if (!message) {
@@ -282,7 +291,7 @@ function MigrationSection({ profile }: { profile: SettingsProfileController }) {
             <OpmlTransferPicker items={items} focusAccountId={focusOpmlAccountId} />
           ) : (
             <p role="status" className="text-sm text-foreground-soft">
-              {t("labels.no_account")}
+              {t("data.opml_no_account")}
             </p>
           )}
         </div>
@@ -311,7 +320,7 @@ function MigrationSection({ profile }: { profile: SettingsProfileController }) {
             <ManualFeedTagTransferPicker items={items} />
           ) : (
             <p role="status" className="text-sm text-foreground-soft">
-              {t("labels.no_account")}
+              {t("data.feed_tag_transfer_no_account")}
             </p>
           )}
         </div>
@@ -601,9 +610,7 @@ function OtherSettingsSection({
         : t("data.database_size_error");
   const vacuumUnavailable = controller.databaseSizeStatus !== "ready";
   const vacuumDescriptionText =
-    controller.databaseSizeStatus === "ready"
-      ? t("data.vacuum_summary")
-      : `${t("data.vacuum_summary")} ${databaseSizeDisplayValue}`;
+    controller.databaseSizeStatus === "error" ? t("data.vacuum_size_unavailable") : t("data.vacuum_summary");
   const vacuumActionUnavailable = controller.backingUp || controller.vacuuming || vacuumUnavailable;
   const logActionLabel = openingLogDir ? t("history_and_logs.opening_log_dir") : t("history_and_logs.open_log_dir");
 
@@ -692,13 +699,8 @@ function CredentialStorageRow({ credentialStorage }: { credentialStorage: Creden
     storage: "os_keychain",
     usesDevFileCredentials: false,
   });
-  const recommendedStore = t(
-    recommendedStoreKind === "keychain"
-      ? "account.credential_store_name.keychain"
-      : recommendedStoreKind === "credential_manager"
-        ? "account.credential_store_name.credential_manager"
-        : "account.credential_store_name.os_store",
-  );
+  const recommendedStoreCopy = recommendedStoreCopyKeys[recommendedStoreKind];
+  const recommendedStore = t(recommendedStoreCopy.name);
   const {
     loaded,
     storage,
@@ -734,7 +736,7 @@ function CredentialStorageRow({ credentialStorage }: { credentialStorage: Creden
     );
   }
   const options: OptionWithLabel[] = [
-    { value: "os_keychain", label: t("data.credential_storage_os_keychain") },
+    { value: "os_keychain", label: t(recommendedStoreCopy.option) },
     { value: "local_file", label: t("data.credential_storage_local_file") },
   ];
 

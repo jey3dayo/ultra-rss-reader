@@ -9,7 +9,7 @@ type LabeledControlRowA11y = {
 
 type LabeledControlRowProps = {
   label: string;
-  description?: string;
+  description?: ReactNode;
   descriptionPlacement?: "column" | "below";
   children?: ReactNode | ((a11y: LabeledControlRowA11y) => ReactNode);
   htmlFor?: string;

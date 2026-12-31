@@ -76,9 +76,30 @@ describe("migration bundle export", () => {
 
   it("does not offer incomplete FreshRSS or unsupported accounts", async () => {
     const { exports } = fixture(() => null, ["FreshRss", "Quarantined"]);
-    expect(await screen.findByText(i18n.t("settings:feed_tag_file.invalid_target"))).toBeVisible();
+    expect(await screen.findByText(i18n.t("settings:migrationBundle.no_target"))).toBeVisible();
     expect(screen.queryByRole("button")).toBeNull();
     expect(exports()).toEqual([]);
+  });
+
+  it("uses the migration bundle error copy when the export target is invalid", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { user, button } = fixture(() =>
+      Promise.reject({ type: "UserVisible", kind: "invalid_feed_tag_transfer_target", message: "/private/path" }),
+    );
+    await user.click(await button());
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t("settings:migrationBundle.invalid_target"));
+    expect(JSON.stringify(log.mock.calls)).not.toContain("/private/path");
+  });
+
+  it("renders the description and privacy note as separate lines", async () => {
+    const { button } = fixture(() => null);
+    const action = await button();
+    const privacy = screen.getByText(i18n.t("settings:migrationBundle.privacy"));
+    expect(privacy).toHaveClass("block");
+    const descriptionId = action.getAttribute("aria-describedby");
+    const description = descriptionId ? document.getElementById(descriptionId) : null;
+    expect(description).toHaveTextContent(i18n.t("settings:migrationBundle.description"));
+    expect(description).toHaveTextContent(i18n.t("settings:migrationBundle.privacy"));
   });
 
   it("keeps native exports unavailable in the browser", () => {

@@ -97,6 +97,31 @@ describe("useGeneralSettingsViewProps", () => {
     expect(safeParse(preferenceSchemas.language, "fr").success).toBe(false);
   });
 
+  it("offers two unread badge choices and maps a stored only_inbox value to all_unread without saving", () => {
+    const setPref = vi.fn();
+    const props = buildGeneralSettingsViewProps({ t, prefs: { unread_badge: "only_inbox" }, setPref });
+    const control = getControlsById(props).get("unread-badge");
+
+    expect(control).toEqual(
+      expect.objectContaining({
+        id: "unread-badge",
+        type: "select",
+        name: "unread_badge",
+        value: "all_unread",
+        options: [
+          { value: "dont_display", label: t("general.dont_display") },
+          { value: "all_unread", label: t("general.all_unread") },
+        ],
+      }),
+    );
+    expect(setPref).not.toHaveBeenCalled();
+
+    const allUnread = getControlsById(
+      buildGeneralSettingsViewProps({ t, prefs: { unread_badge: "all_unread" }, setPref: vi.fn() }),
+    ).get("unread-badge");
+    expect(allUnread).toEqual(expect.objectContaining({ value: "all_unread" }));
+  });
+
   it("maps sidebar visibility and startup folder expansion controls to their preference keys", () => {
     const setPref = vi.fn();
     const props = buildGeneralSettingsViewProps({

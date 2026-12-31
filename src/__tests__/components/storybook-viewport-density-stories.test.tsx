@@ -141,8 +141,8 @@ describe("Storybook viewport density fixtures", () => {
     cleanup();
     renderStory(settingsModalMeta, SettingsModalDenseNarrowViewport);
 
-    expect(screen.getByRole("heading", { name: "環境設定" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "環境設定を閉じる" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "設定" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "設定を閉じる" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "一般設定" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "アカウントを追加" }).length).toBeGreaterThan(0);
     expect(document.querySelector("nav")).toHaveClass("flex-wrap", "overflow-visible");

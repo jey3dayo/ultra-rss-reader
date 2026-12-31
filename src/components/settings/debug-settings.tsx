@@ -17,7 +17,9 @@ type CredentialBackendMessageKey =
   | "debug.credentials_backend_storage_load_failed"
   | "debug.credentials_backend_dev"
   | "debug.credentials_backend_local_file"
-  | "debug.credentials_backend_native";
+  | "account.credential_store_name.keychain"
+  | "account.credential_store_name.credential_manager"
+  | "account.credential_store_name.os_store";
 
 type CredentialBackendDisplay = {
   valueKey: CredentialBackendMessageKey;
@@ -53,7 +55,13 @@ function resolveCredentialBackendDisplay({
   if (credentialStoreInfo.kind === "local_file") {
     return { valueKey: "debug.credentials_backend_local_file", noteKey: null };
   }
-  return { valueKey: "debug.credentials_backend_native", noteKey: null };
+  const nativeKey: CredentialBackendMessageKey =
+    credentialStoreInfo.kind === "keychain"
+      ? "account.credential_store_name.keychain"
+      : credentialStoreInfo.kind === "credential_manager"
+        ? "account.credential_store_name.credential_manager"
+        : "account.credential_store_name.os_store";
+  return { valueKey: nativeKey, noteKey: null };
 }
 
 export function DebugSettings() {

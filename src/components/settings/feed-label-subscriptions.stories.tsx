@@ -196,7 +196,7 @@ export const ManyAssignedFeeds: Story = {
 
     await userEvent.click(canvas.getByRole("checkbox", { name: "Assigned Feed 001" }));
     const footer = canvas.getByTestId("feed-label-assigned-footer");
-    const removeButton = canvas.getByRole("button", { name: "Remove tag" });
+    const removeButton = canvas.getByRole("button", { name: "Remove feed tag" });
     await expect(footer).toHaveTextContent("1 selected");
     await expect(removeButton).toBeEnabled();
 

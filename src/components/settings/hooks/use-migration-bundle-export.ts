@@ -38,7 +38,7 @@ export function useMigrationBundleExport() {
             message = t("common:errors.database_locked");
             break;
           case "invalid_feed_tag_transfer_target":
-            message = t("feed_tag_file.invalid_target");
+            message = t("migrationBundle.invalid_target");
             break;
         }
         setState({ status: "error", accountId, message });

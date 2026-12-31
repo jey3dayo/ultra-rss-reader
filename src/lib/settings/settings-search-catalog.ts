@@ -184,7 +184,7 @@ const settingsSearchCatalog = {
   "dim-archived": {
     category: "appearance",
     labelKey: "appearance.dim_archived_articles",
-    synonyms: ["archived contrast", "dim", "薄く表示", "アーカイブ"],
+    synonyms: ["archived contrast", "dim", "薄く表示", "既読", "アーカイブ"],
   },
   "reading-sort": {
     category: "reading",

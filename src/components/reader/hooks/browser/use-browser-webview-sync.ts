@@ -13,6 +13,7 @@ import type { BrowserWebviewBounds } from "@/lib/browser/browser-webview";
 import { enqueueBrowserWebviewOperation } from "@/lib/browser/browser-webview-operation-queue";
 import { isMissingEmbeddedBrowserWebviewError } from "@/lib/browser/browser-webview-state";
 import { resolveBrowserWebviewBounds, shouldApplySyncedBrowserState } from "@/lib/browser/browser-webview-sync";
+import i18n from "@/lib/i18n";
 import { isBrowserSurfaceAppError } from "@/lib/runtime/app-error";
 import { setBrowserStateWithRef } from "../../browser-webview-state";
 import {
@@ -20,8 +21,6 @@ import {
   isActiveBrowserPreviewRequest,
   useAsyncCommandLifecycle,
 } from "./use-browser-url-effect";
-
-const BROWSER_WEBVIEW_OPERATION_FAILED_MESSAGE = "Webプレビューの操作に失敗しました。再試行してください。";
 
 type UseBrowserWebviewSyncParams = {
   hostRef: RefObject<HTMLDivElement | null>;
@@ -58,7 +57,7 @@ function toBrowserWebviewOperationFailure(error: unknown): BrowserWebviewOperati
       ? error
       : {
           type: "UserVisible",
-          message: BROWSER_WEBVIEW_OPERATION_FAILED_MESSAGE,
+          message: i18n.t("reader:browser_operation_failed"),
         },
   };
 }

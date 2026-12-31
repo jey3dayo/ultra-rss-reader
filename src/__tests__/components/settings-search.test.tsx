@@ -11,7 +11,7 @@ import { SettingsModal } from "@/components/settings/settings-modal";
 import { SettingsModalView } from "@/components/settings/settings-modal-view";
 import i18n from "@/lib/i18n";
 import { queryKeys } from "@/lib/query/query-invalidation";
-import { getSettingsSearchActionTarget } from "@/lib/settings/settings-search-catalog";
+import { buildSettingsSearchItems, getSettingsSearchActionTarget } from "@/lib/settings/settings-search-catalog";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -467,5 +467,10 @@ describe("settings search target ids", () => {
     for (const [id, category] of Object.entries(expectedTargets)) {
       expect(getSettingsSearchActionTarget(`setting:${id}`)).toEqual({ id, category });
     }
+  });
+
+  it("finds the dim read articles setting by its 既読 synonym", () => {
+    const items = buildSettingsSearchItems(i18n.getFixedT("ja", "settings"));
+    expect(items.find((item) => item.id === "setting:dim-archived")?.keywords).toContain("既読");
   });
 });
