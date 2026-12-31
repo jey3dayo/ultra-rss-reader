@@ -25,14 +25,74 @@ describe("SettingsContentLayout", () => {
     expect(header.firstElementChild).not.toHaveClass(SETTINGS_CARD_CONTENT_INSET_CLASS);
   });
 
-  it("keeps the sticky-centered header padding unchanged", () => {
+  it("keeps the sticky-centered header padding unchanged when requested explicitly", () => {
     render(
-      <SettingsContentLayout title="General">
+      <SettingsContentLayout title="General" titleLayout="sticky-centered">
         <div>Body</div>
       </SettingsContentLayout>,
     );
 
     expect(screen.getByTestId("settings-content-header")).toHaveClass("px-5", "sm:px-8", "justify-center");
+  });
+
+  it("defaults to the unified left-aligned layout with a full-width pane and shared inset", () => {
+    render(
+      <SettingsContentLayout title="General" maxWidthClassName="max-w-[640px]" alignTitleToCardContent="compact">
+        <div>Body</div>
+      </SettingsContentLayout>,
+    );
+
+    const header = screen.getByTestId("settings-content-header");
+    const title = screen.getByTestId("settings-content-title");
+    const contentLane = screen
+      .getByTestId("settings-content-scroll-area")
+      .querySelector('[data-slot="scroll-area-content"]');
+
+    expect(header).toHaveClass("min-h-[4rem]", "items-center");
+    expect(header).not.toHaveClass("justify-center");
+    expect(header).toHaveClass("overflow-hidden", "[scrollbar-gutter:stable_both-edges]");
+    expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
+    expect(header.firstElementChild).not.toHaveClass(
+      "max-w-[640px]",
+      "sm:px-8",
+      SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS,
+    );
+    expect(title).toHaveClass("text-[22px]", "sm:text-[24px]", "font-medium", "min-w-0", "wrap-anywhere");
+    expect(screen.getByTestId("settings-content-scroll-area")).toHaveClass(
+      "[&>[data-slot='scroll-area-viewport']]:[scrollbar-gutter:stable_both-edges]",
+    );
+    expect(contentLane).toHaveClass("w-full", "px-5", "sm:px-6", "pt-5", "pb-12", "sm:pt-6", "sm:pb-12");
+    expect(contentLane).not.toHaveClass("max-w-[640px]");
+  });
+
+  it("renders the default subtitle at the start of the scrolling body instead of the header", () => {
+    render(
+      <SettingsContentLayout title="General" subtitle="Tune reading behavior.">
+        <div>Body</div>
+      </SettingsContentLayout>,
+    );
+
+    const header = screen.getByTestId("settings-content-header");
+    const contentLane = screen
+      .getByTestId("settings-content-scroll-area")
+      .querySelector('[data-slot="scroll-area-content"]');
+    const subtitle = screen.getByText("Tune reading behavior.");
+
+    expect(header).not.toContainElement(subtitle);
+    expect(contentLane?.firstElementChild).toBe(subtitle);
+    expect(subtitle).toHaveClass("mb-4", "text-[color:var(--settings-shell-section-label)]");
+  });
+
+  it("aligns the default header summary to the trailing edge and lets it wrap", () => {
+    render(
+      <SettingsContentLayout title="General" headerSummary={<button type="button">Reset</button>}>
+        <div>Body</div>
+      </SettingsContentLayout>,
+    );
+
+    const summary = screen.getByRole("button", { name: "Reset" }).parentElement;
+
+    expect(summary).toHaveClass("ms-auto", "flex-wrap", "justify-end");
   });
 
   it("indents the stacked-left header to default card content when requested", () => {

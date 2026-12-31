@@ -230,7 +230,7 @@ describe("SettingsModalView", () => {
     const contentLane = screen.getByTestId("settings-content").closest('[data-slot="scroll-area-content"]');
 
     expect(navLane).toHaveClass("pr-3");
-    expect(contentLane).toHaveClass("px-5", "py-6", "sm:px-8", "sm:py-8");
+    expect(contentLane).toHaveClass("px-5", "pt-5", "pb-12", "sm:px-6", "sm:pt-6", "sm:pb-12");
   });
 
   it("adds visual scroll affordances and a taller modal surface", () => {

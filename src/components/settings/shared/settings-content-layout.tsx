@@ -9,20 +9,21 @@ import {
   SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS,
   SETTINGS_DENSE_CARD_CONTENT_INSET_CLASS,
   SETTINGS_DIVIDER_CLASS,
+  SETTINGS_PANE_INSET_CLASS,
+  SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS,
 } from "./settings-surface";
 
 const HIDDEN_SCROLLBAR_CLASS = "[&>[data-slot='scroll-area-scrollbar']]:hidden";
-// The header reserves the same symmetric gutter as the scroll viewport so both centered columns
-// keep a shared content edge when a classic scrollbar appears.
 const STABLE_BOTH_EDGES_SCROLLBAR_GUTTER_CLASS =
   "[&>[data-slot='scroll-area-viewport']]:[scrollbar-gutter:stable_both-edges]";
-const HEADER_SCROLLBAR_GUTTER_CLASS = "overflow-hidden [scrollbar-gutter:stable_both-edges]";
 
 type SettingsTitleLayout = "sticky-centered" | "stacked-left";
+// Omitted titleLayout uses the unified left-aligned layout; explicit legacy values keep their old geometry until callers migrate.
+type SettingsResolvedTitleLayout = "unified" | SettingsTitleLayout;
 type SettingsTitleAlign = boolean | "compact" | "dense";
 
-function reservesScrollbarGutter(titleLayout: SettingsTitleLayout, maxWidthClassName?: string): boolean {
-  return titleLayout === "stacked-left" && maxWidthClassName !== undefined;
+function resolvesScrollbarGutter(titleLayout: SettingsResolvedTitleLayout, maxWidthClassName?: string): boolean {
+  return titleLayout === "unified" || (titleLayout === "stacked-left" && maxWidthClassName !== undefined);
 }
 
 type SettingsContentLayoutProps = {
@@ -45,7 +46,7 @@ type SettingsContentHeaderProps = {
   title: string;
   subtitle?: string;
   headerSummary?: ReactNode;
-  titleLayout: SettingsTitleLayout;
+  titleLayout: SettingsResolvedTitleLayout;
   alignTitleToCardContent: SettingsTitleAlign;
   titleControlId?: string;
   maxWidthClassName?: string;
@@ -130,6 +131,35 @@ function SettingsContentHeader({
     );
   }
 
+  if (titleLayout === "unified") {
+    return (
+      <header
+        data-testid="settings-content-header"
+        className={cn(STACKED_HEADER_CLASS, SETTINGS_DIVIDER_CLASS, SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS)}
+        style={{ backgroundColor: "var(--settings-shell-content-header)" }}
+      >
+        <div className={cn("flex min-h-10 w-full flex-wrap items-center gap-2 py-2", SETTINGS_PANE_INSET_CLASS)}>
+          <div className="min-w-0">
+            <h2
+              id={titleId}
+              data-testid="settings-content-title"
+              {...titleControlProps}
+              className={cn(
+                "min-w-0 wrap-anywhere font-sans text-[22px] font-medium tracking-[-0.03em] text-[color:var(--settings-shell-content-title)] sm:text-[24px]",
+                titleControlId && FOCUSABLE_HEADING_CLASS_NAME,
+              )}
+            >
+              {title}
+            </h2>
+          </div>
+          {headerSummary ? (
+            <div className="ms-auto flex flex-wrap items-center justify-end gap-2">{headerSummary}</div>
+          ) : null}
+        </div>
+      </header>
+    );
+  }
+
   const headerContentClassName = cn("w-full", titleLayout === "stacked-left" && "mx-auto", maxWidthClassName);
 
   return (
@@ -138,7 +168,7 @@ function SettingsContentHeader({
       className={cn(
         STACKED_HEADER_CLASS,
         SETTINGS_DIVIDER_CLASS,
-        reservesScrollbarGutter(titleLayout, maxWidthClassName) && HEADER_SCROLLBAR_GUTTER_CLASS,
+        resolvesScrollbarGutter(titleLayout, maxWidthClassName) && SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS,
       )}
       style={{ backgroundColor: "var(--settings-shell-content-header)" }}
     >
@@ -178,7 +208,7 @@ export function SettingsContentLayout({
   headerSummary,
   footer,
   children,
-  titleLayout = "sticky-centered",
+  titleLayout,
   maxWidthClassName,
   alignTitleToCardContent = false,
   titleControlId,
@@ -189,6 +219,7 @@ export function SettingsContentLayout({
   const titleId = useId();
   const inheritedScrollBehavior = use(SettingsContentScrollBehaviorContext);
   const resolvedScrollBehavior = scrollBehavior ?? inheritedScrollBehavior;
+  const resolvedTitleLayout: SettingsResolvedTitleLayout = titleLayout ?? "unified";
   const contentOverflow = useScrollOverflowState(children);
   const contentHasOverflow =
     resolvedScrollBehavior === "always"
@@ -196,13 +227,16 @@ export function SettingsContentLayout({
       : resolvedScrollBehavior === "never"
         ? false
         : contentOverflow.hasOverflow;
-  const bodyContentClassName = cn(
-    "w-full",
-    titleLayout === "sticky-centered" ? "px-5 py-6 sm:px-8 sm:py-8" : "p-5 sm:p-6",
-    "pb-12 sm:pb-12",
-    titleLayout === "stacked-left" && "mx-auto",
-    maxWidthClassName,
-  );
+  const bodyContentClassName =
+    resolvedTitleLayout === "unified"
+      ? cn("w-full", SETTINGS_PANE_INSET_CLASS, "pt-5 pb-12 sm:pt-6 sm:pb-12")
+      : cn(
+          "w-full",
+          resolvedTitleLayout === "sticky-centered" ? "px-5 py-6 sm:px-8 sm:py-8" : "p-5 sm:p-6",
+          "pb-12 sm:pb-12",
+          resolvedTitleLayout === "stacked-left" && "mx-auto",
+          maxWidthClassName,
+        );
 
   return (
     <section
@@ -216,7 +250,7 @@ export function SettingsContentLayout({
         title={title}
         subtitle={subtitle}
         headerSummary={headerSummary}
-        titleLayout={titleLayout}
+        titleLayout={resolvedTitleLayout}
         alignTitleToCardContent={alignTitleToCardContent}
         titleControlId={titleControlId}
         maxWidthClassName={maxWidthClassName}
@@ -229,9 +263,14 @@ export function SettingsContentLayout({
           className={cn(
             "h-full min-h-0",
             !contentHasOverflow && HIDDEN_SCROLLBAR_CLASS,
-            reservesScrollbarGutter(titleLayout, maxWidthClassName) && STABLE_BOTH_EDGES_SCROLLBAR_GUTTER_CLASS,
+            resolvesScrollbarGutter(resolvedTitleLayout, maxWidthClassName) && STABLE_BOTH_EDGES_SCROLLBAR_GUTTER_CLASS,
           )}
         >
+          {resolvedTitleLayout === "unified" && subtitle ? (
+            <p className="mb-4 max-w-[42rem] font-sans text-(length:--font-size-sm) leading-5 text-[color:var(--settings-shell-section-label)]">
+              {subtitle}
+            </p>
+          ) : null}
           <div data-testid={contentTestId}>{children}</div>
         </ScrollArea>
         {contentHasOverflow ? (

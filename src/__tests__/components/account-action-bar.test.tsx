@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { AccountActionBar } from "@/components/settings/account-detail/account-action-bar";
+import { SETTINGS_CARD_CONTENT_INSET_CLASS } from "@/components/settings/shared/settings-surface";
 
 type BarProps = Parameters<typeof AccountActionBar>[0];
 
@@ -126,5 +127,25 @@ describe("AccountActionBar", () => {
     render(<AccountActionBar {...buildProps({ connectionVerified: true })} />);
 
     expect(screen.getByRole("button", { name: "Connection verified" })).toBeInTheDocument();
+  });
+
+  it("keeps the detail bar aligned to the card controls column", () => {
+    render(<AccountActionBar {...buildProps()} />);
+
+    expect(screen.getByTestId("account-action-bar").firstElementChild).toHaveClass(
+      "mx-auto",
+      "w-full",
+      "max-w-[640px]",
+      SETTINGS_CARD_CONTENT_INSET_CLASS,
+    );
+  });
+
+  it("keeps wrapped action buttons trailing-aligned in the detail bar", () => {
+    render(<AccountActionBar {...buildProps({ hasUnsavedChanges: true })} />);
+
+    expect(screen.getByTestId("account-action-bar").firstElementChild?.lastElementChild).toHaveClass(
+      "sm:ms-auto",
+      "sm:w-auto",
+    );
   });
 });
