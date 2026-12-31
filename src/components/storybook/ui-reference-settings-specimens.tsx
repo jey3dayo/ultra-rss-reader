@@ -330,6 +330,23 @@ export function PrimitiveControlMatrixSpecimen() {
           <Checkbox aria-label="Primitive checkbox disabled" disabled />
         </div>
         <div className={PRIMITIVE_STATE_ROW_CLASS}>
+          <span className="font-sans text-xs text-foreground-soft">Checkbox / neutral checked</span>
+          <Checkbox aria-label="Primitive checkbox neutral checked" tone="neutral" checked onCheckedChange={() => {}} />
+        </div>
+        <div className={PRIMITIVE_STATE_ROW_CLASS}>
+          <span className="font-sans text-xs text-foreground-soft">Checkbox / neutral mixed</span>
+          <Checkbox
+            aria-label="Primitive checkbox neutral mixed"
+            tone="neutral"
+            indeterminate
+            onCheckedChange={() => {}}
+          />
+        </div>
+        <div className={PRIMITIVE_STATE_ROW_CLASS}>
+          <span className="font-sans text-xs text-foreground-soft">Checkbox / neutral disabled</span>
+          <Checkbox aria-label="Primitive checkbox neutral disabled" tone="neutral" disabled />
+        </div>
+        <div className={PRIMITIVE_STATE_ROW_CLASS}>
           <span className="font-sans text-xs text-foreground-soft">Switch / checked</span>
           <Switch aria-label="Primitive switch checked" checked onCheckedChange={() => {}} />
         </div>
