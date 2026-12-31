@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper";
 import { sampleAccounts } from "@tests/helpers/fixtures";
@@ -474,6 +474,87 @@ describe("AddAccountForm", () => {
     expect(screen.getByTestId("service-picker-surface").closest("[data-motion-phase='entering']")).toHaveClass(
       "motion-content-swap",
     );
+  });
+
+  it("routes back and cancel through the leave guard while keeping typed values", async () => {
+    const user = userEvent.setup();
+    const pendingLeaves: Array<() => void> = [];
+    const guardLeave = vi.fn((leave: () => void) => {
+      pendingLeaves.push(leave);
+    });
+    useUiStore.setState({ settingsAddAccount: true });
+
+    render(<AddAccountForm initialKind="FreshRss" guardLeave={guardLeave} />, { wrapper: createWrapper() });
+
+    await user.type(screen.getByLabelText("Name"), "Work RSS");
+    await user.type(screen.getByLabelText("Server URL"), "https://freshrss.example.com");
+    await user.click(screen.getByRole("button", { name: /Back/ }));
+
+    expect(guardLeave).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("Name")).toHaveValue("Work RSS");
+    expect(screen.getByLabelText("Server URL")).toHaveValue("https://freshrss.example.com");
+    expect(screen.queryByText("Local Feeds")).not.toBeInTheDocument();
+
+    act(() => pendingLeaves.shift()?.());
+    await waitFor(() => {
+      expect(screen.getByText("Local Feeds")).toBeInTheDocument();
+    });
+
+    await selectService(user, "FreshRSS");
+    await user.type(screen.getByLabelText("Name"), "Work RSS");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(guardLeave).toHaveBeenCalledTimes(2);
+    expect(useUiStore.getState().settingsAddAccount).toBe(true);
+    expect(screen.getByLabelText("Name")).toHaveValue("Work RSS");
+
+    act(() => pendingLeaves.shift()?.());
+    await waitFor(() => {
+      expect(useUiStore.getState().settingsAddAccount).toBe(false);
+    });
+  });
+
+  it("leaves immediately through the guard when no values are typed", async () => {
+    const user = userEvent.setup();
+    const guardLeave = vi.fn((leave: () => void) => leave());
+    useUiStore.setState({ settingsAddAccount: true });
+
+    const { unmount } = render(<AddAccountForm initialKind="FreshRss" guardLeave={guardLeave} />, {
+      wrapper: createWrapper(),
+    });
+
+    await user.click(screen.getByRole("button", { name: /Back/ }));
+    expect(guardLeave).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Local Feeds")).toBeInTheDocument();
+    unmount();
+
+    render(<AddAccountForm initialKind="FreshRss" guardLeave={guardLeave} />, { wrapper: createWrapper() });
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(guardLeave).toHaveBeenCalledTimes(2);
+    expect(useUiStore.getState().settingsAddAccount).toBe(false);
+  });
+
+  it("clears the first-run choice only when the guarded back leave runs", async () => {
+    const user = userEvent.setup();
+    const pendingLeaves: Array<() => void> = [];
+    const guardLeave = vi.fn((leave: () => void) => {
+      pendingLeaves.push(leave);
+    });
+    useUiStore.getState().openSettingsAddAccount("Local", "opml");
+
+    render(<AddAccountForm initialKind="Local" guardLeave={guardLeave} />, { wrapper: createWrapper() });
+
+    await user.type(screen.getByLabelText("Name"), "First Local");
+    await user.click(screen.getByRole("button", { name: /Back/ }));
+
+    expect(useUiStore.getState().settingsFirstRunIntent).toEqual({ phase: "create", destination: "opml" });
+    expect(screen.getByLabelText("Name")).toHaveValue("First Local");
+
+    act(() => pendingLeaves.shift()?.());
+    await waitFor(() => {
+      expect(useUiStore.getState().settingsFirstRunIntent).toBeNull();
+    });
+    expect(screen.getByText("Local Feeds")).toBeInTheDocument();
   });
 
   it("keeps FreshRSS submit disabled until required connection fields are valid", async () => {

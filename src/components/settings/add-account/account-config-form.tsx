@@ -49,7 +49,10 @@ export type AccountConfigFormProps = {
   kind: AddAccountProviderKind;
   onBack: () => void;
   debugState?: AccountConfigDebugState;
+  guardLeave?: (leave: () => void) => void;
 };
+
+const leaveImmediately = (leave: () => void) => leave();
 
 type AccountConfigField =
   "name" | "serverUrl" | "username" | "password" | "cloudflareAccessClientId" | "cloudflareAccessClientSecret";
@@ -526,7 +529,7 @@ function buildCredentialsSection({
 }
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- accepted-risk, docs/react-doctor-complexity-classification.md#AccountConfigForm
-export function AccountConfigForm({ kind, onBack, debugState }: AccountConfigFormProps) {
+export function AccountConfigForm({ kind, onBack, debugState, guardLeave }: AccountConfigFormProps) {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
   const setSettingsAddAccount = useUiStore((s) => s.setSettingsAddAccount);
@@ -601,8 +604,8 @@ export function AccountConfigForm({ kind, onBack, debugState }: AccountConfigFor
       setupProgressNote={kind === "FreshRss" && submitting ? t("account.setup_freshrss_saving") : undefined}
       submitting={submitting}
       submitDisabled={!isAddAccountFormSubmittable(form)}
-      onBack={onBack}
-      onCancel={() => setSettingsAddAccount(false)}
+      onBack={() => (guardLeave ?? leaveImmediately)(onBack)}
+      onCancel={() => (guardLeave ?? leaveImmediately)(() => setSettingsAddAccount(false))}
       onSubmit={() => void handleSubmit()}
     />
   );
