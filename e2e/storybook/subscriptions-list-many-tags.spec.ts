@@ -74,14 +74,33 @@ test("keeps summary filters visible while scrolling many tags inside the tag rai
   const scrollEnd = rail.getByTestId("subscriptions-tag-rail-scroll-end");
   await expect(scrollEnd).toBeVisible();
   await expect(rail.getByTestId("subscriptions-tag-rail-scroll-start")).toHaveCount(0);
+  const allChip = tagRail.getByRole("button", { name: "All subscriptions (3)" });
+  await allChip.focus();
+  await expect(allChip).toBeFocused();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await scrollEnd.click();
   await expect.poll(() => tagRail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await expect(allChip).toBeFocused();
   await tagRail.evaluate((element) => {
     element.scrollLeft = 0;
   });
   await expect(rail.getByTestId("subscriptions-tag-rail-scroll-start")).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  const middleTag = tagRail.getByRole("button", { name: /Tag 12/ });
+  await middleTag.focus();
+  await expect(middleTag).toBeFocused();
+  const middleTagBox = await middleTag.boundingBox();
+  const middleRailBox = await tagRail.boundingBox();
+  expect(middleTagBox).not.toBeNull();
+  expect(middleRailBox).not.toBeNull();
+  if (!middleTagBox || !middleRailBox) throw new Error("Expected focused middle tag and rail bounding boxes");
+  if ((await rail.getByTestId("subscriptions-tag-rail-scroll-end").count()) > 0) {
+    expect(middleTagBox.x + middleTagBox.width).toBeLessThanOrEqual(middleRailBox.x + middleRailBox.width - 30);
+  }
+  if ((await rail.getByTestId("subscriptions-tag-rail-scroll-start").count()) > 0) {
+    expect(middleTagBox.x).toBeGreaterThanOrEqual(middleRailBox.x + 30);
+  }
 
   await lastTag.focus();
   await expect(lastTag).toBeFocused();

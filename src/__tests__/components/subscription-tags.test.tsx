@@ -210,7 +210,7 @@ describe("Labels", () => {
     expect(rail.children[0]).toBe(summaryGroup);
     expect(rail.children[1]).toContainElement(tagRail);
     expect(summaryGroup).toHaveClass("flex-wrap", "min-w-0", "max-w-full");
-    expect(tagRail).toHaveClass("overflow-x-auto", "min-w-0", "max-w-full");
+    expect(tagRail).toHaveClass("overflow-x-auto", "min-w-0", "max-w-full", "scroll-px-9");
     expect(tagRail).toContainElement(overview);
     expect(overview).toHaveClass("flex-nowrap", "shrink-0");
 
@@ -304,17 +304,64 @@ describe("Labels", () => {
     }
   });
 
-  it("scrolls the selected tag chip into view when selection changes", async () => {
+  it("keeps focus on the chip when a tag rail scroll control is clicked", async () => {
     const user = userEvent.setup();
     setup();
+    const tagRail = await screen.findByTestId("subscriptions-tag-overview-rail");
+    Object.defineProperty(tagRail, "clientWidth", { configurable: true, value: 200 });
+    Object.defineProperty(tagRail, "scrollWidth", { configurable: true, value: 600 });
+    Object.defineProperty(tagRail, "scrollBy", { configurable: true, value: vi.fn() });
+    fireEvent.scroll(tagRail);
+    const all = screen.getByRole("button", { name: "すべての購読（4件）" });
+    all.focus();
+    await user.click(await screen.findByTestId("subscriptions-tag-rail-scroll-end"));
+    expect(all).toHaveFocus();
+  });
+
+  it("scrolls only the tag rail horizontally to reveal the selected tag", async () => {
+    const user = userEvent.setup();
+    setup();
+    const tagRail = await screen.findByTestId("subscriptions-tag-overview-rail");
     const scrollIntoView = vi.fn();
     const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
     Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: scrollIntoView });
     try {
+      Object.defineProperty(tagRail, "clientWidth", { configurable: true, value: 200 });
+      Object.defineProperty(tagRail, "scrollWidth", { configurable: true, value: 600 });
+      Object.defineProperty(tagRail, "getBoundingClientRect", {
+        configurable: true,
+        value: () => ({
+          left: 0,
+          right: 200,
+          top: 100,
+          bottom: 136,
+          width: 200,
+          height: 36,
+          x: 0,
+          y: 100,
+          toJSON: () => ({}),
+        }),
+      });
       const web = await screen.findByRole("button", { name: "Web（2件）" });
-      scrollIntoView.mockClear();
+      Object.defineProperty(web, "getBoundingClientRect", {
+        configurable: true,
+        value: () => ({
+          left: 250,
+          right: 320,
+          top: 100,
+          bottom: 132,
+          width: 70,
+          height: 32,
+          x: 250,
+          y: 100,
+          toJSON: () => ({}),
+        }),
+      });
+      tagRail.scrollLeft = 0;
       await user.click(web);
-      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ inline: "nearest", block: "nearest" }));
+      await waitFor(() => expect(tagRail.scrollLeft).toBe(156));
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(tagRail.scrollTop).toBe(0);
     } finally {
       if (descriptor) Object.defineProperty(Element.prototype, "scrollIntoView", descriptor);
       else Reflect.deleteProperty(Element.prototype, "scrollIntoView");

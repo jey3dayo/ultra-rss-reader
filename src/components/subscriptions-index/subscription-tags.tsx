@@ -783,6 +783,22 @@ export function useSubscriptionTagOverviewVisible() {
   return useTagOverviewControls() !== null;
 }
 
+// Matches the tag rail's `scroll-px-9` so the edge scroll buttons never cover the selected chip.
+const TAG_RAIL_EDGE_CLEARANCE_PX = 36;
+
+function revealTagChipInRail(rail: HTMLElement, chip: HTMLElement) {
+  if (rail.scrollWidth <= rail.clientWidth) return;
+  const railRect = rail.getBoundingClientRect();
+  const chipRect = chip.getBoundingClientRect();
+  const leftEdge = railRect.left + TAG_RAIL_EDGE_CLEARANCE_PX;
+  const rightEdge = railRect.right - TAG_RAIL_EDGE_CLEARANCE_PX;
+  if (chipRect.left < leftEdge) {
+    rail.scrollLeft -= leftEdge - chipRect.left;
+  } else if (chipRect.right > rightEdge) {
+    rail.scrollLeft += chipRect.right - rightEdge;
+  }
+}
+
 export function SubscriptionTagOverview() {
   const controls = useTagOverviewControls();
   const { t } = useTranslation("subscriptions");
@@ -799,9 +815,11 @@ export function SubscriptionTagOverview() {
           : null;
   useEffect(() => {
     if (selectedKey === null) return;
-    navRef.current
-      ?.querySelector<HTMLElement>('[aria-pressed="true"]')
-      ?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+    const nav = navRef.current;
+    const rail = nav?.parentElement;
+    const selected = nav?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!rail || !selected) return;
+    revealTagChipInRail(rail, selected);
   }, [selectedKey]);
   if (!controls) return null;
   const { overview, selectOverview } = controls;

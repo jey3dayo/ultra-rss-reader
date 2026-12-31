@@ -58,7 +58,7 @@ function TagOverviewRail() {
       <div
         ref={railRef}
         data-testid="subscriptions-tag-overview-rail"
-        className="-mx-1 -my-0.5 flex min-w-0 max-w-full items-center overflow-x-auto overflow-y-hidden px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-1 -my-0.5 flex min-w-0 max-w-full scroll-px-9 items-center overflow-x-auto overflow-y-hidden px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <SubscriptionTagOverview />
       </div>
@@ -71,6 +71,7 @@ function TagOverviewRail() {
             aria-hidden="true"
             data-testid="subscriptions-tag-rail-scroll-start"
             className={cn(RAIL_SCROLL_BUTTON_CLASS_NAME, "left-0.5")}
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               const rail = railRef.current;
               if (rail) scrollRailByPage(rail, -1);
@@ -89,6 +90,7 @@ function TagOverviewRail() {
             aria-hidden="true"
             data-testid="subscriptions-tag-rail-scroll-end"
             className={cn(RAIL_SCROLL_BUTTON_CLASS_NAME, "right-0.5")}
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               const rail = railRef.current;
               if (rail) scrollRailByPage(rail, 1);
