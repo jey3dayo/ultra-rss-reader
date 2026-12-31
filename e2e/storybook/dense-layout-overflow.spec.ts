@@ -179,9 +179,11 @@ const categoryAlignmentStates: readonly CategoryAlignmentState[] = [
 
 async function collectCategoryAlignmentMeasurements(page: Page, viewportWidth: number) {
   const measurements: Array<{ label: string } & SettingsAlignmentMetrics> = [];
+  const firstGroupLocator = page.locator(settingsContentViewportSelector).locator(settingsFirstGroupSelector).first();
   for (const state of categoryAlignmentStates) {
     await state.open(page);
     await expect(page.locator(settingsContentTitleSelector)).toHaveText(state.title);
+    await expect(firstGroupLocator, `${state.label} first group`).toBeVisible();
     await waitForContentSwap(page);
     measurements.push({ label: state.label, ...(await readSettingsAlignmentMetrics(page)) });
   }
