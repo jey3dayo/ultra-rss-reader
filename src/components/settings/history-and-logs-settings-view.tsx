@@ -71,14 +71,10 @@ export function HistoryAndLogsSettingsView({
   const observedClearSuccessCountRef = useRef(clearSuccessCount);
 
   useEffect(() => {
-    if (clearSuccessCount === observedClearSuccessCountRef.current) {
-      return;
+    if (clearSuccessCount !== observedClearSuccessCountRef.current) {
+      observedClearSuccessCountRef.current = clearSuccessCount;
+      pendingClearFocusRef.current = true;
     }
-    observedClearSuccessCountRef.current = clearSuccessCount;
-    pendingClearFocusRef.current = true;
-  }, [clearSuccessCount]);
-
-  useEffect(() => {
     if (!pendingClearFocusRef.current || status !== "ready" || entries.length > 0) {
       return;
     }
@@ -89,7 +85,7 @@ export function HistoryAndLogsSettingsView({
       return;
     }
     emptyStateRef.current?.focus();
-  }, [entries.length, status]);
+  }, [clearSuccessCount, entries.length, status]);
 
   return (
     <SettingsContentLayout title={title} outerTestId="history-and-logs-settings-root">

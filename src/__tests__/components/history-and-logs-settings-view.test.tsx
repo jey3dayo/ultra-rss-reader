@@ -231,6 +231,18 @@ describe("HistoryAndLogsSettingsView", () => {
     expect(screen.getByText("No failed notifications have been recorded.")).toHaveFocus();
   });
 
+  it("moves focus to the empty state when the clear success signal arrives after the empty render", () => {
+    const { rerender } = render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} clearing />);
+
+    rerender(<HistoryAndLogsSettingsView {...baseProps} entries={[]} clearing={false} />);
+    const emptyState = screen.getByText("No failed notifications have been recorded.");
+    expect(emptyState).not.toHaveFocus();
+
+    rerender(<HistoryAndLogsSettingsView {...baseProps} entries={[]} clearing={false} clearSuccessCount={1} />);
+
+    expect(emptyState).toHaveFocus();
+  });
+
   it("keeps focus unchanged while clearing fails and the records remain", () => {
     const { rerender } = render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} clearing />);
     const outside = document.createElement("button");
