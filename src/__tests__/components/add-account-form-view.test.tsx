@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { AccountConfigFormView } from "@/components/settings/add-account/account-config-form-view";
 import { AddAccountFormView } from "@/components/settings/add-account/form-view";
 

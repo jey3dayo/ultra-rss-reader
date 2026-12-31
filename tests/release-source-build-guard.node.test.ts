@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createGitHubClient, type ReleaseEnvironment } from "../scripts/release/lib/github-client";
 import {
   type ReleaseSourceDependencies,

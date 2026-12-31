@@ -5,7 +5,7 @@ import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ReactNode } from "react";
 import { StrictMode, Suspense, startTransition, use, useEffect, useLayoutEffect, useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as readStateDiagnostics from "@/components/reader/hooks/article/read-state-diagnostics";
 import {
   clearManualUnreadAutoMarkSuppression,

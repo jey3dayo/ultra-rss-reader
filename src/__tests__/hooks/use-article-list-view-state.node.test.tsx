@@ -1,7 +1,7 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { sampleArticles } from "@tests/helpers/fixtures";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { UseArticleListViewStateParams } from "@/components/reader/hooks/article-list/article-list-controller.types";
 import { useArticleListViewState } from "@/components/reader/hooks/article-list/use-article-list-view-state";
 

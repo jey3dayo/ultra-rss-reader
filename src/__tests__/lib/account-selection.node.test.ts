@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { AccountDto } from "@/api/tauri-commands";
 import { getPreferredAccountId } from "@/lib/account/account-selection";
 

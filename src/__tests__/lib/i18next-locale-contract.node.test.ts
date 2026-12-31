@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { ACCOUNT_SYNC_ERROR_KINDS } from "@/lib/account/account-sync-status-format";
 import enReader from "@/locales/en/reader.json";
 import enSettings from "@/locales/en/settings.json";

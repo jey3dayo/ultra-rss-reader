@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { sampleFeeds, sampleFolders } from "@tests/helpers/fixtures";
 import { flushTestMutationObservers } from "@tests/setup";
 import { useRef, useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { FeedDto } from "@/api/tauri-commands";
 import { FeedTreeView } from "@/components/reader/feed-tree-view";
 import { useSidebarFeedSectionController } from "@/components/reader/hooks/sidebar/use-sidebar-feed-section-controller";

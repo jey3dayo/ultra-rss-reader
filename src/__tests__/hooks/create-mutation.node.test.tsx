@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppError } from "@/api/schemas/error";
 import { createMutation } from "@/hooks/create-mutation";
 import { useUiStore } from "@/stores/ui-store";

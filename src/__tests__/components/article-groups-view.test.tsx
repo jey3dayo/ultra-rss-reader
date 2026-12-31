@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { sampleArticles } from "@tests/helpers/fixtures";
 import { getTestResizeObservers } from "@tests/setup";
 import { useRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ArticleGroupsView, type ArticleGroupsViewGroup } from "@/components/reader/article-groups-view";
 import {
   ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX,

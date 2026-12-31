@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createModernMatchMedia } from "@tests/helpers/match-media";
 import { parse } from "valibot";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { SanitizedArticleHtmlDtoSchema } from "@/api/schemas/article";
 import { ArticleContentView } from "@/components/reader/article-content-view";
 import articleContentViewStories from "@/components/reader/article-content-view.stories";

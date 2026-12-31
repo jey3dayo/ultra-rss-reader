@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { Result } from "@praha/byethrow";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { parse } from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { TagDtoSchema } from "@/api/schemas";
 import {
   ACCOUNT_NAME_MAX_CHARS,

@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { QueryClient } from "@tanstack/react-query";
 import { createDeferred } from "@tests/helpers/deferred";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { scheduleFeedTagSync, syncFeedTags } from "./use-feed-tag-sync";

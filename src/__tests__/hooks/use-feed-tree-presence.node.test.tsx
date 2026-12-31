@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createModernMatchMedia } from "@tests/helpers/match-media";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { FeedTreeFeedViewModel, FeedTreeFolderViewModel } from "@/components/reader/feed-tree.types";
 import { presenceStatesEquivalent } from "@/components/reader/hooks/sidebar/feed-tree-presence-output";
 import {

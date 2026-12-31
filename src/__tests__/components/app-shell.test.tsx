@@ -7,7 +7,7 @@ import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tau
 import { setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
 import { flushTestResizeObservers } from "@tests/setup";
 import { type ReactNode, StrictMode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { AppShell } from "@/components/app-shell";
 import {
   getFocusDebugHudActiveElementDescription,

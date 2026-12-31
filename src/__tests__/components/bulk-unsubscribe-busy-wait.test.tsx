@@ -7,7 +7,7 @@ import {
   renderDialog,
   setupDeleteFeed,
 } from "@tests/helpers/bulk-unsubscribe-dialog";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useBulkUnsubscribeStore } from "@/stores/bulk-unsubscribe-store";
 import { useUiStore } from "@/stores/ui-store";
 

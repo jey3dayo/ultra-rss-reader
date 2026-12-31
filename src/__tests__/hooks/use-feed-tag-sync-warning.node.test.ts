@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 import { QueryClient } from "@tanstack/react-query";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { installNodeTestStorage } from "@tests/helpers/node-test-storage";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
 import { STORAGE_KEYS } from "@/constants/storage";
 import { syncFeedTags } from "@/hooks/use-feed-tag-sync";

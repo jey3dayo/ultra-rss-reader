@@ -4,7 +4,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { sampleArticles, sampleFeeds } from "@tests/helpers/fixtures";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { ArticleList } from "@/components/reader/article-list";
 import { useArticleCommands } from "@/components/reader/hooks/article/use-article-commands";
 import { useArticleListSources } from "@/components/reader/hooks/article-list/use-article-list-sources";

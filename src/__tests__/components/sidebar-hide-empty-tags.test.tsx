@@ -4,7 +4,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { sampleAccounts } from "@tests/helpers/fixtures";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { countFeedTaggedUnreadArticlesArgs } from "@/api/schemas";
 import { useSidebarTagItems } from "@/components/reader/hooks/sidebar/use-sidebar-tag-items";
 import { SidebarFeedTags } from "@/components/reader/reader-feed-tags";

@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { mountMotionFolder, mountMotionRow } from "@tests/helpers/feed-move-motion-dom";
 import { flushTestMutationObservers } from "@tests/setup";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { useFeedMoveMotion } from "@/components/reader/hooks/sidebar/use-feed-move-motion";
 import { FEED_MOVE_FEED_ROW_ATTRIBUTE } from "@/lib/sidebar/feed-move-animation";
 

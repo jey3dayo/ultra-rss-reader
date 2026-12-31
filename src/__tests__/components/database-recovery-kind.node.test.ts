@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { type AppError, parseAppErrorOrNull } from "@/api/schemas/error";
 import { classifyDatabaseRuntimeRecoverySurface } from "@/components/settings/hooks/recovery";
 

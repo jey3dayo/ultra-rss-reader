@@ -8,7 +8,7 @@ import {
   walkAst,
 } from "@tests/helpers/ts-source-scan";
 import { parseAst } from "vite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const repoRoot = process.cwd();
 const scannedDirectories = ["src", "tests", "e2e", "scripts", ".storybook"];

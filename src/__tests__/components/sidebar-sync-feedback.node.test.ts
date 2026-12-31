@@ -1,5 +1,5 @@
 import { sampleAccounts } from "@tests/helpers/fixtures";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { resolveSidebarSyncFeedbackMessage } from "@/components/reader/sidebar-sync-feedback";
 import { formatAccountSyncRetryTime } from "@/lib/account/account-sync-status-format";
 import {

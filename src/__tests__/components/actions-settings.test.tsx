@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as commands from "@/api/tauri-commands";
 import { ActionsSettings } from "@/components/settings/actions-settings";
 import i18n from "@/lib/i18n";

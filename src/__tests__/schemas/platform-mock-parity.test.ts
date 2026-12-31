@@ -1,6 +1,6 @@
 import { mockPlatformInfo } from "@tests/helpers/tauri-mocks";
 import { parse, safeParse } from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { PlatformInfoSchema } from "@/api/schemas";
 import { DEFAULT_PLATFORM_CAPABILITIES, DEFAULT_PLATFORM_INFO, PLATFORM_KINDS } from "@/constants/platform";
 import { DEV_MOCK_PLATFORM_INFO } from "@/dev/mocks";

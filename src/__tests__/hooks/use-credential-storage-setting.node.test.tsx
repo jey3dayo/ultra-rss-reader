@@ -4,7 +4,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import type { TFunction } from "i18next";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { CredentialStorageDto } from "@/api/schemas";
 import * as tauriCommands from "@/api/tauri-commands";
 import { useCredentialStorageSetting } from "@/components/settings/hooks/use-credential-storage-setting";

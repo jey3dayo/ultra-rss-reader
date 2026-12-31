@@ -1,5 +1,5 @@
 import { createDeferred } from "@tests/helpers/deferred";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 import { enqueueBrowserWebviewOperation } from "@/lib/browser/browser-webview-operation-queue";
 
 it("serializes preview creation, replacement, closure and reopening", async () => {

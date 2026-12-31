@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type { MuteKeywordScope } from "@/api/schemas";
 import type { MuteKeywordDto } from "@/api/tauri-commands";
 import { useMuteSettingsViewProps as buildMuteSettingsViewProps } from "@/components/settings/hooks/use-mute-settings-view-props";

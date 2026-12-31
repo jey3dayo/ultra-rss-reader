@@ -1,5 +1,5 @@
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   FEED_DROP_TARGET_ID_ATTRIBUTE,
   FEED_DROP_TARGET_KIND_ATTRIBUTE,

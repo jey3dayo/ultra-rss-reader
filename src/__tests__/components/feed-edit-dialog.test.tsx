@@ -8,7 +8,7 @@ import { createDeferred } from "@tests/helpers/deferred";
 import { sampleFeeds } from "@tests/helpers/fixtures";
 import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import { useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as tauriCommands from "@/api/tauri-commands";
 import { FeedEditDialog } from "@/components/reader/feed-edit-dialog";
 import { queryKeys } from "@/lib/query/query-invalidation";

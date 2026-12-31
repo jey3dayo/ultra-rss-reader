@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { Result } from "@praha/byethrow";
 import { invoke } from "@tauri-apps/api/core";
 import { nullable, parse } from "valibot";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   commandArgsSchemas,
   DatabaseInfoDtoSchema,

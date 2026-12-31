@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { collectDuplicateRegistryValues, sortedRegistryValues } from "@tests/helpers/design-registry";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   UI_REFERENCE_DECORATIVE_TEST_IDS,
   UI_REFERENCE_PRIMARY_SPECIMEN_ANCHOR_IDS,

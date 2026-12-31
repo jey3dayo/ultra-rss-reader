@@ -7,7 +7,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred, type Deferred } from "@tests/helpers/deferred";
 import { createModernMatchMedia } from "@tests/helpers/match-media";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { addFeedTagLinksArgs } from "@/api/schemas";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
 import { FeedLabelsSettings } from "@/components/settings/feed-labels-settings";

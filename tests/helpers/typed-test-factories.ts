@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import { vi } from "vitest";
+import { vi } from "vite-plus/test";
 
 export { mockObserverConstructors } from "@tests/helpers/observer-mocks";
 

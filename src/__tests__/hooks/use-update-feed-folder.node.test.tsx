@@ -5,7 +5,7 @@ import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { expectTauriCommandError, suppressConsoleError, suppressConsoleWarn } from "@tests/helpers/console-spies";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppError, FeedDto, FeedSiteDomainApprovalDto } from "@/api/tauri-commands";
 import * as tauriCommands from "@/api/tauri-commands";
 import { useUpdateFeedFolder } from "@/hooks/use-update-feed-folder";

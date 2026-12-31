@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { TagContextMenuContent } from "@/components/reader/tag-context-menu";
 import { TagContextMenuView } from "@/components/reader/tag-context-menu-view";
 import { ContextMenu } from "@/design-system/context-menu";

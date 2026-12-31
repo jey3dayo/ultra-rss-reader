@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import i18n from "@/lib/i18n";
 import { getErrorMessage } from "@/lib/ui/errors";
 

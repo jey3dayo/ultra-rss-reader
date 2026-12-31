@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { type ReactNode, StrictMode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useBrowserLoadingFeedback } from "@/components/reader/hooks/browser/use-browser-loading-feedback";
 import { BROWSER_LOADING_PROGRESS_DELAY_MS } from "@/constants/browser";
 

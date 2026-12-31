@@ -2,7 +2,7 @@ import { cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createHookDataResult } from "@tests/helpers/typed-test-factories";
 import { SettingsIcon } from "lucide-react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { PaletteAction } from "@/components/reader/command-palette.types";
 import { useCommandPaletteActions } from "@/components/reader/hooks/command-palette/use-command-palette-actions";
 import { useCommandPaletteData } from "@/components/reader/hooks/command-palette/use-command-palette-data";

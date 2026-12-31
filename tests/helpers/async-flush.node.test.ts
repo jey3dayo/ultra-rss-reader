@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { flushMacrotask, flushMicrotasks, flushMicrotasksAndRealTimer } from "./async-flush";
 
 describe("async flush helpers", () => {

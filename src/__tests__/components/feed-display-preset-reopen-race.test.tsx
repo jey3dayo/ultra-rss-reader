@@ -4,7 +4,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred, type Deferred } from "@tests/helpers/deferred";
 import { sampleFeeds } from "@tests/helpers/fixtures";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { FeedContextMenuContent } from "@/components/reader/feed-context-menu";
 import { ContextMenu } from "@/design-system/context-menu";
 import { queryKeys } from "@/lib/query/query-invalidation";

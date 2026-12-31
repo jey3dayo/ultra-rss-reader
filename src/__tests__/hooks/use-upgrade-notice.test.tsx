@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { StrictMode } from "react";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { STORAGE_KEYS } from "@/constants/storage";
 import { useUpgradeNotice } from "@/hooks/updater/use-upgrade-notice";
 import { usePreferencesStore } from "@/stores/preferences-store";

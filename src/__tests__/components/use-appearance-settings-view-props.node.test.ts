@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { useAppearanceSettingsViewProps } from "@/components/settings/hooks/use-appearance-settings-view-props";
 import i18n from "@/lib/i18n";
 

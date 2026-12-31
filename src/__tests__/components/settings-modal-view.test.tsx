@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { flushTestResizeObservers } from "@tests/setup";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { SettingsModalView } from "@/components/settings/settings-modal-view";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 

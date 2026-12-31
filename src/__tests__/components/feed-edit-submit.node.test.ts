@@ -1,7 +1,7 @@
 import { expectTauriCommandError, suppressConsoleError } from "@tests/helpers/console-spies";
 import { createTestQueryClient } from "@tests/helpers/create-wrapper";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppError, FeedDto } from "@/api/tauri-commands";
 import type { SubmitFeedEditsParams } from "@/components/reader/feed-edit-dialog.types";
 import { submitFeedEdits, validateFeedEditTitle } from "@/components/reader/feed-edit-submit";

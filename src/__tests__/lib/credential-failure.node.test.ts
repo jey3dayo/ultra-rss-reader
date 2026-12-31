@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { getCredentialFailure, resolveCredentialStoreKind } from "@/lib/account/credential-failure";
 
 describe("resolveCredentialStoreKind", () => {

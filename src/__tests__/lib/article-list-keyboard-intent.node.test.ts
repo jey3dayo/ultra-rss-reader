@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { resolveArticleListKeyboardIntent } from "@/lib/articles/article-list-keyboard-intent";
 import { type KeyToActionMap, keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";
 

@@ -1,6 +1,6 @@
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createRef } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { focusRovingButton, getActiveRovingButtonIndex, getLoopedFocusIndex } from "@/lib/dom/roving-focus";
 
 setupBrowserTestDom();

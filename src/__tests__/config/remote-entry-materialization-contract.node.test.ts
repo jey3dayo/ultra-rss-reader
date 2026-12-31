@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { collectRustFiles } from "@tests/helpers/rust-source-files";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 // Structural regression guard for plans/022-remote-entry-materialization.md:
 // RemoteEntry -> Article field materialization must go through the single

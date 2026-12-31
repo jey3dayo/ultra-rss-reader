@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { APP_EVENTS } from "@/constants/events";
 import type { AppAction } from "@/lib/actions";
 import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";

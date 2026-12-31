@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 // settings-surface.ts sums paddings owned by other files into literal Tailwind classes (Tailwind
 // only sees literal tokens, so they cannot be derived at runtime). Reading the sources from disk

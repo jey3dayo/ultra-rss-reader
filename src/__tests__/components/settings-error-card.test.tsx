@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 
 it("preserves implicit and explicit alert announcements", () => {

@@ -1,5 +1,5 @@
 import { cleanup, configure } from "@testing-library/react";
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vite-plus/test";
 import "@testing-library/jest-dom/vitest";
 import { resetCommandHistoryStorageFailureWarnings } from "@/lib/command-palette/command-history-storage";
 import { resetStartupSyncStorageFailureWarnings } from "@/lib/sync/startup-sync-storage";

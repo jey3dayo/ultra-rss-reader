@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { getPreferredAccountId, resolveReaderAccounts } from "@/lib/account/account-selection";
 
 const accounts = [{ id: "acc-disabled", disabled: true }, { id: "acc-1" }, { id: "acc-2" }];

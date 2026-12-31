@@ -3,7 +3,7 @@ import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { sampleAccounts, sampleFeeds, sampleFolders } from "@tests/helpers/fixtures";
 import { createRef } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { useSidebarControllerSections } from "@/components/reader/hooks/sidebar/use-sidebar-controller-sections";
 import type { SidebarControllerSectionsParams } from "@/components/reader/sidebar.types";
 

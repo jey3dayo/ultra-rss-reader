@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import type { AccountSetupSessionOwner } from "@/lib/account/account-setup-session.types";
 import { useUiStore } from "@/stores/ui-store";
 

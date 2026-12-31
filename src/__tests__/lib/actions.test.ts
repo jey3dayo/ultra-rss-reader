@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { waitFor } from "@testing-library/react";
 import { createSampleFeeds } from "@tests/helpers/fixtures";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { BrowserWebviewState } from "@/api/tauri-commands";
 import type { AppAction } from "@/lib/actions";
 import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";

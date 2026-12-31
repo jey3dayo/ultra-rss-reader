@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { AccountActionBar } from "@/components/settings/account-detail/account-action-bar";
 
 type BarProps = Parameters<typeof AccountActionBar>[0];

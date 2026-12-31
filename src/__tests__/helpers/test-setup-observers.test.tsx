@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import { StrictMode, useEffect } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   flushTestMutationObservers,
   flushTestResizeObservers,

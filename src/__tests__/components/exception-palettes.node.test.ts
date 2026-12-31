@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { PROVIDER_ICON_BG_CLASS, TAG_COLOR_PRESETS } from "@/design-system";
 
 describe("exception palettes", () => {

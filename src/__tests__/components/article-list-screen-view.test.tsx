@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { sampleArticles } from "@tests/helpers/fixtures";
 import type { RefObject } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ArticleListScreenView } from "@/components/reader/article-list-screen-view";
 import { readerPassiveCardPaddingClassName } from "@/components/reader/reader-passive-card";
 import { MOTION_CONTENT_SWAP_SLOW_DURATION_MS, MOTION_CONTENT_SWAP_SLOW_OFFSET_PX } from "@/constants";

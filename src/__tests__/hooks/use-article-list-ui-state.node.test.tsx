@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useArticleListInteractions } from "@/components/reader/hooks/article-list/use-article-list-interactions";
 import { useArticleListUiState } from "@/components/reader/hooks/article-list/use-article-list-ui-state";
 import { buildKeyToActionMap } from "@/lib/keyboard/keyboard-shortcuts";

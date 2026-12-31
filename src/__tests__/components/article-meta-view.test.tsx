@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ArticleMetaView } from "@/components/reader/article-meta-view";
 import { ReaderInlineActionButton } from "@/components/reader/reader-inline-action-button";
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { resolveArticleListSearchScope } from "@/components/reader/hooks/article-list/use-article-list-search";
 import { MAX_RETAINED_ARTICLE_IDS } from "@/constants/article";
 import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";

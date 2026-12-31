@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "valibot";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { PlatformInfoSchema } from "@/api/schemas";
 import { BROWSER_WINDOW_EVENTS, type BrowserWindowEventName } from "@/constants/browser";
 import { APP_EVENTS, type AppEventName } from "@/constants/events";

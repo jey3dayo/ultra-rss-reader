@@ -4,7 +4,7 @@ import { createWrapper } from "@tests/helpers/create-wrapper";
 import i18n from "@tests/helpers/i18n-setup";
 import { sampleFeedSeeds } from "@tests/helpers/reader-fixtures";
 import { createRef, useRef, useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ArticleListHeader } from "@/components/reader/article-list-header";
 import { resolveArticleListDisplayState } from "@/components/reader/hooks/article-list/article-list-display-state";
 import { useArticleListGlobalEvents } from "@/components/reader/hooks/article-list/use-article-list-global-events";

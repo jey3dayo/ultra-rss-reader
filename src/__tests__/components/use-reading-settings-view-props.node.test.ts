@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { buildReadingSettingsViewProps } from "@/components/settings/lib/reading-settings-view-model";
 import type { ReadingSettingsViewProps } from "@/components/settings/reading-settings-view";
 import type { SettingsPageControl } from "@/components/settings/settings-page.types";

@@ -5,7 +5,7 @@ import { sampleAccounts } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { resetTauriRuntimeFlags, setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AppError } from "@/api/schemas";
 import { parseAppErrorOrNull } from "@/api/schemas/error";
 import { AccountConfigForm } from "@/components/settings/add-account/account-config-form";

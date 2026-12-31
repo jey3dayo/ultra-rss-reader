@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   hasOpenDialogTopLayer,
   hasOpenNestedEscapeLayer,

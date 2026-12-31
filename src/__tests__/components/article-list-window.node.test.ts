@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { resolveScrollTopAfterMeasure } from "@/components/reader/article-list-scroll-anchor";
 import {
   ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT,

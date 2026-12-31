@@ -6,7 +6,7 @@ import { createDeferred } from "@tests/helpers/deferred";
 import { sampleAccounts } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useAccountDetailSyncControls } from "@/components/settings/hooks/account-detail/use-account-detail-sync-controls";
 import { useAccountSyncToggle } from "@/components/settings/hooks/use-account-sync-toggle";
 import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";

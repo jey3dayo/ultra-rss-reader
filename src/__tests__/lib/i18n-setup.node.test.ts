@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 import i18n, { resetTestI18nState } from "../../../tests/helpers/i18n-setup";
 
 describe("test i18n setup", () => {

@@ -6,7 +6,7 @@ import { sampleAccounts } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type { AccountDto } from "@/api/tauri-commands";
 import { AccountDetail } from "@/components/settings/account-detail";
 import type { AccountDetailAccount } from "@/components/settings/account-detail/types";

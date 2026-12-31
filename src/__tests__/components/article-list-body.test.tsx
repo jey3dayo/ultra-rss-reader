@@ -5,7 +5,7 @@ import { sampleArticles } from "@tests/helpers/fixtures";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { MockTauriCommandCall } from "@tests/helpers/tauri-types";
 import type { ComponentProps } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ArticleListBody } from "@/components/reader/article-list-body";
 import i18n from "@/lib/i18n";
 import { useUiStore } from "@/stores/ui-store";

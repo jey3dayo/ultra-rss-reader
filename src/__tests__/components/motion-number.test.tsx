@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { MOTION_DIGIT_ANIMATING_CLASS_NAME } from "@/constants";
 import { MotionNumber } from "@/design-system";
 

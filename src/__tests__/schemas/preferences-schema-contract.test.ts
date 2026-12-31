@@ -2,7 +2,7 @@ import { expectSortedKeysForTarget } from "@tests/helpers/repo-contract-parser";
 import { settingsPreferenceLabelKeys } from "@tests/helpers/settings-fixtures";
 import type { BaseIssue, BaseSchema } from "valibot";
 import { parse, safeParse } from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { PreferencesDtoSchema } from "@/api/schemas/preferences";
 import keyboardShortcutsSource from "@/lib/keyboard/keyboard-shortcuts.ts?raw";
 import enSettings from "@/locales/en/settings.json";

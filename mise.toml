@@ -103,7 +103,7 @@ depends = ["test:rust", "test:unit"]
 
 [tasks.build]
 description = "Build frontend"
-run = ["tsc && vite build"]
+run = ["tsc && vp build"]
 
 [tasks."build:storybook"]
 description = "Build Storybook"
@@ -147,7 +147,7 @@ run = "node ./scripts/seed-dev-db-from-prod.ts"
 [tasks."app:dev:signed"]
 description = "Build, codesign, and run native app on macOS (no Keychain dialog)"
 run = """
-vite &
+vp dev &
 DEV_PID=$!
 cargo build --manifest-path src-tauri/Cargo.toml --features mcp-bridge
 codesign -s "UltraRSSReader-Dev" -f src-tauri/target/debug/ultra-rss-reader
@@ -158,11 +158,11 @@ run_windows = "echo 'app:dev:signed is macOS-only (requires codesign and Unix sh
 
 [tasks."app:dev:browser"]
 description = "Run frontend dev server for browser UI testing"
-run = "vite --host 127.0.0.1 --port 4173 --strictPort"
+run = "vp dev --host 127.0.0.1 --port 4173 --strictPort"
 
 [tasks."app:dev:browser:demo-en"]
 description = "Run frontend dev server with English demo mock data for README/landing-page screenshots"
-run = "VITE_DEV_MOCK_LOCALE=en vite --host 127.0.0.1 --port 4173 --strictPort"
+run = "VITE_DEV_MOCK_LOCALE=en vp dev --host 127.0.0.1 --port 4173 --strictPort"
 
 [tasks."app:dev:vite-check"]
 description = "Check that the Tauri Vite dev port is available"

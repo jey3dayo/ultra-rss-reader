@@ -8,7 +8,7 @@ import { sampleAccounts } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
 import { createInputKeyboardEvent } from "@tests/helpers/typed-test-factories";
 import type { KeyboardEvent, RefObject } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useAccountDetailNameEditor } from "@/components/settings/hooks/account-detail/use-account-detail-name-editor";
 import { scheduleInputFocus } from "@/lib/dom/input-focus";
 import { queryKeys } from "@/lib/query/query-invalidation";

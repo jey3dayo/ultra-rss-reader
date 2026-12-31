@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { buildShortcutCategoryOrder } from "@/components/settings/hooks/use-shortcuts-settings-view-props";
 import { ShortcutsSettings } from "@/components/settings/shortcuts-settings";
 import i18n from "@/lib/i18n";

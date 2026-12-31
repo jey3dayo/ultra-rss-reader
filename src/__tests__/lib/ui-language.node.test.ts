@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { resolveUiLanguage } from "@/lib/ui/ui-language";
 
 describe("resolveUiLanguage", () => {

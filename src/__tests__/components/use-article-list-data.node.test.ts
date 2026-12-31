@@ -1,6 +1,6 @@
 import { buildArticleListDataParams, buildArticleListDataSourcePlan } from "@tests/helpers/article-list-data-params";
 import { sampleArticles, sampleFeeds } from "@tests/helpers/fixtures";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { buildArticleListData } from "@/components/reader/hooks/article-list/use-article-list-data";
 import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
 

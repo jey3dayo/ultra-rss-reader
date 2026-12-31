@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { useSubscriptionReviewStore } from "@/stores/subscription-review-store";
 
 function keptOf(accountId: string): string[] {

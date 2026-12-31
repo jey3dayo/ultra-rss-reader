@@ -1,5 +1,5 @@
 import { is, parse, safeParse } from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   MAX_COMMAND_HISTORY,
   MAX_COMMAND_HISTORY_ENTRY_LENGTH,

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { GeneralSettings } from "@/components/settings/general-settings";
 import { InfoSettings } from "@/components/settings/info-settings";
 import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";

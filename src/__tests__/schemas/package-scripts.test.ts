@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { is, parse } from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { type PackageJson, PackageJsonSchema } from "@/schemas/app-config";
 import { isSchemaParseError, parseJsonWithSchema } from "@/schemas/parse";
 

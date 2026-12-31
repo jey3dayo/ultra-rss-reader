@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { flushTestResizeObservers, getTestResizeObservers } from "@tests/setup";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ArticleListFooter } from "@/components/reader/article-list-footer";
 
 function mockFooterLayout(buttonWidths: number[], contentWidths: number[]) {

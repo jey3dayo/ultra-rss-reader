@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { AccountDto } from "@/api/tauri-commands";
 import { resolveSidebarAccountSelectionAction } from "@/components/reader/hooks/sidebar/use-sidebar-account-selection";
 import { DEV_SCENARIO_ID } from "@/dev/scenario-ids";

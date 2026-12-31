@@ -5,7 +5,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { sampleFeeds } from "@tests/helpers/fixtures";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import { useRef, useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { FeedDisplayPresetMenu } from "@/components/reader/feed-display-preset-menu";
 import { ContextMenu } from "@/design-system/context-menu";
 import { useUpdateFeedDisplaySettings } from "@/hooks/use-update-feed-display-mode";

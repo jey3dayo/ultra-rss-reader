@@ -6,7 +6,7 @@ import type { Select as SelectPrimitive } from "@base-ui/react/select";
 import type { VariantProps } from "class-variance-authority";
 import type * as React from "react";
 import type { Ref } from "react";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import type {
   Button,
   buttonVariants,

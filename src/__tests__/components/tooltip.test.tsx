@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MOTION_POPUP_SURFACE_CLASS_NAME } from "@/constants";
 import { APP_STACKING_CLASS_NAMES } from "@/lib/window/window-chrome";
 

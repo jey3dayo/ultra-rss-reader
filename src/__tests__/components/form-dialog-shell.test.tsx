@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { FormDialogShell } from "@/design-system";
 
 // Uses real keyboard events, not `fireEvent.submit`, which bypasses the

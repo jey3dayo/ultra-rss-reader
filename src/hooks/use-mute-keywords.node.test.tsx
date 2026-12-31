@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import type { ReactNode } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { APP_EVENTS } from "@/constants/events";
 import { resolveMuteKeywordInvalidationQueryKeys, useMuteKeywordMcpChanges } from "./use-mute-keywords";
 

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { Eye, X } from "lucide-react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   MOTION_DATA_ICON_ATTRIBUTE,
   MOTION_DATA_STATE_ATTRIBUTE,

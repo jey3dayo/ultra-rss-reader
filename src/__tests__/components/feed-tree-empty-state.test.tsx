@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { FeedTreeEmptyState } from "@/components/reader/feed-tree-empty-state";
 
 describe("FeedTreeEmptyState", () => {

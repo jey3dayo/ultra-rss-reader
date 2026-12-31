@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import commandPaletteSource from "@/components/reader/hooks/command-palette/use-command-palette-data?raw";
 import feedSectionControllerSource from "@/components/reader/hooks/sidebar/use-sidebar-feed-section-controller?raw";
 import feedTreeSource from "@/components/reader/hooks/sidebar/use-sidebar-feed-tree?raw";

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { collectRustFiles } from "@tests/helpers/rust-source-files";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { commandArgsSchemas } from "../src/api/schemas/commands";
 import { TAURI_COMMAND_NAMES } from "../src/api/tauri-commands/command-names";
 import { commandArgsSchemaKeys } from "./helpers/command-args-schema-keys";

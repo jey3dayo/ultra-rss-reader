@@ -4,7 +4,7 @@ import { testRetryableAppError, testUserVisibleAppError } from "@tests/helpers/a
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred } from "@tests/helpers/deferred";
 import { type DevIntentState, resetDevIntentState } from "@tests/helpers/dev-intent";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { App } from "@/App";
 import type { WakeSyncResultDto } from "@/api/schemas";
 import type { AppError } from "@/api/tauri-commands";

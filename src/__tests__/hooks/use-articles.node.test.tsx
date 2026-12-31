@@ -7,7 +7,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { sampleArticles, sampleFeeds } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ArticleSearchScope } from "@/api/schemas";
 import { MAX_IPC_PAGINATION_OFFSET } from "@/api/schemas/commands/shared";
 import { QUERY_CACHE_KEY_VERSION } from "@/api/schemas/runtime-contracts";

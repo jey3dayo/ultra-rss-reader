@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { resetTauriRuntimeFlags, setTauriRuntimeMissing, setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   CLIPBOARD_TEXT_MAX_CHARS,
   copyTextToClipboard,

@@ -3,7 +3,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { sampleAccounts, sampleArticles } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { AppLayout } from "@/components/app-layout";
 import { AppShell } from "@/components/app-shell";
 import { ArticleEmptyStateView } from "@/components/reader/article-empty-state-view";

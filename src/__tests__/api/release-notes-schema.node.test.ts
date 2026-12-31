@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { commandArgsSchemas, downloadUpdateArgs, ReleaseHistoryDtoSchema, ReleaseNotesDtoSchema } from "@/api/schemas";
 import { parseWithSchema } from "@/schemas/parse";
 

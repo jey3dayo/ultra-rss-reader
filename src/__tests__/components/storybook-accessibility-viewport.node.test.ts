@@ -1,5 +1,5 @@
 import { MINIMAL_VIEWPORTS } from "storybook/viewport";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   resolveStorybookAccessibilityViewport,
   type StorybookAccessibilityViewportContext,

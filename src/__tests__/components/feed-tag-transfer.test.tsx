@@ -4,7 +4,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import i18n from "@tests/helpers/i18n-setup";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { FeedTagTransferView } from "@/components/settings/account-detail/feed-tag-transfer-view";
 import { useFeedTagTransfer } from "@/components/settings/hooks/account-detail/use-feed-tag-transfer";
 import { queryKeys } from "@/lib/query/query-invalidation";

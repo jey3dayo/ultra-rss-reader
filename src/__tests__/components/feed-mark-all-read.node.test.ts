@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { buildFeedMarkAllReadConfirmation } from "@/components/reader/feed-mark-all-read";
 
 describe("feed-mark-all-read", () => {

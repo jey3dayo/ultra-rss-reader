@@ -1,6 +1,6 @@
 import { mountMotionFeed, mountMotionFolder } from "@tests/helpers/feed-move-motion-dom";
 import { flushTestMutationObservers } from "@tests/setup";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { MOTION_DATA_SIDEBAR_ROW_LEAVING_ATTRIBUTE } from "@/constants";
 import {
   captureFeedMoveSnapshot,

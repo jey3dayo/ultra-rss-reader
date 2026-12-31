@@ -1,7 +1,7 @@
 import type { Resource } from "i18next";
 import i18n from "i18next";
 import { initReactI18next, setI18n } from "react-i18next";
-import { beforeEach } from "vitest";
+import { beforeEach } from "vite-plus/test";
 import { formatI18nInterpolation, registerCountFormatter } from "@/lib/i18n-count";
 import {
   i18nDeferredResourceNamespaces,

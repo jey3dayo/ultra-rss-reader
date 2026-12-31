@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { extractRegisteredRustCommandNames } from "@tests/helpers/tauri-command-contract";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { type TauriCapability, TauriCapabilityFileSchema } from "@/schemas/app-config";
 import { parseJsonWithSchema } from "@/schemas/parse";
 

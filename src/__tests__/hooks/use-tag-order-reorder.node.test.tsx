@@ -6,7 +6,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { createSampleTags } from "@tests/helpers/fixtures";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { FeedTagDto, TagDto } from "@/api/tauri-commands";
 import { useReorderFeedTags } from "@/hooks/use-feed-tags";
 import { tagQueryKeys, useReorderTags } from "@/hooks/use-tags";

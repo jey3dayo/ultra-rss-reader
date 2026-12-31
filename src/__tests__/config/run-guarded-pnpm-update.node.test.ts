@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 vi.mock("node:child_process", () => ({ spawnSync: vi.fn() }));
 

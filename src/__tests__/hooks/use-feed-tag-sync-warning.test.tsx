@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { configureFeedTagSync, getFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
 import { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
 import { useFeedTagSyncWarningStore } from "@/stores/feed-tag-sync-warning-store";

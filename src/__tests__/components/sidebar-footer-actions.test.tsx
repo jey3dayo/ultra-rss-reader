@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { SidebarFooterActions } from "@/components/reader/sidebar-footer-actions";
 import { SidebarFooterActionButton, TooltipProvider } from "@/design-system";
 import { usePreferencesStore } from "@/stores/preferences-store";

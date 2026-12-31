@@ -124,6 +124,14 @@ export function classifyPortOwnerCommandLine(commandLine: string): PortOwnerKind
     return "vite";
   }
 
+  if (/\bpnpm(?:\.cmd)?\s+exec\s+vp\s+dev(?:\s|$)/.test(normalized)) {
+    return "vite";
+  }
+
+  if (/[/\\]vite-plus[/\\]bin[/\\]vp(?:"|\s|$)/.test(normalized)) {
+    return "vite";
+  }
+
   if (/[/\\]vite[/\\]bin[/\\]vite\.js(?:"|\s|$)/.test(normalized)) {
     return "vite";
   }
@@ -157,7 +165,8 @@ export function buildViteSpawnSpec(scriptUrl: string = import.meta.url, port: nu
   return {
     command: process.execPath,
     args: [
-      fileURLToPath(new URL("../node_modules/vite/bin/vite.js", scriptUrl)),
+      fileURLToPath(new URL("../node_modules/vite-plus/bin/vp", scriptUrl)),
+      "dev",
       "--host",
       DEFAULT_DEV_HOST,
       "--port",

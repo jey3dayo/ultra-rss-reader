@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { FeedTagDto } from "@/api/tauri-commands";
 import { buildFeedTagOverview } from "@/lib/subscriptions/feed-tag-overview";
 

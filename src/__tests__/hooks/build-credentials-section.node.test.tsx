@@ -2,7 +2,7 @@ import { createAccountDetailControllerStub } from "@tests/helpers/account-detail
 import { sampleAccounts } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
 import { type ComponentProps, isValidElement } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import type { AccountCredentialsSectionView } from "@/components/settings/account-detail/credentials-section-view";
 import { buildCredentialsSection } from "@/components/settings/hooks/account-detail/build-credentials-section";
 import type { AccountDetailControllerResult } from "@/components/settings/hooks/account-detail/use-account-detail-controller";

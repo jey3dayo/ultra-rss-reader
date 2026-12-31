@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { holdToConfirm, releaseHoldEarly } from "@tests/helpers/hold-to-confirm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MOTION_HOLD_CONFIRM_DURATION_MS } from "@/constants";
 import { ConfirmDialogView } from "@/design-system";
 

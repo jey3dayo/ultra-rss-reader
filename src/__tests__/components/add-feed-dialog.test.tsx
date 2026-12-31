@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createSampleAccounts } from "@tests/helpers/fixtures";
 import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { AddFeedDialog } from "@/components/reader/add-feed-dialog";
 import type { AddFeedDialogViewProps } from "@/components/reader/add-feed-dialog-view";
 import { queryKeys } from "@/lib/query/query-invalidation";

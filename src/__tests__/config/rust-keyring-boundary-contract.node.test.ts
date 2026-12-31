@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { collectRustFiles } from "@tests/helpers/rust-source-files";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 const srcTauriRoot = join(process.cwd(), "src-tauri");
 const KEYRING_STORE_DIR = "src/infra/keyring_store/";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { planOutputs, readImageSize, resolveOsSuffix } from "../../../scripts/lib/store-screenshot-output.ts";
 
 const paths = (platform: NodeJS.Platform, mode: "trial" | "publish", language: "en" | "ja" = "en") =>

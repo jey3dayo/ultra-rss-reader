@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { APP_TOAST_PLACEMENTS, AppToastView } from "@/design-system";
 import { createSyncFeedbackToastActions } from "@/lib/actions";
 import i18n from "@/lib/i18n";

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { FeedSiteDomainApprovalDto } from "@/api/tauri-commands";
 import { FeedSiteDomainApprovalRow } from "@/components/reader/feed-site-domain-approval-row";
 import { useFeedSiteDomainApproval, useSetFeedSiteDomainApproval } from "@/hooks/use-feed-site-domain-approval";

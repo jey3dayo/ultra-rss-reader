@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { buildTagOrderAfterDrop, buildTagOrderAfterMove } from "@/lib/tag/tag-order";
 
 const ids = ["alpha", "bravo", "charlie"];

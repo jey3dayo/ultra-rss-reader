@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { BrowserWebviewState } from "@/api/tauri-commands";
 import { setBrowserStateWithRef, updateBrowserStateWithRef } from "@/components/reader/browser-webview-state";
 import {

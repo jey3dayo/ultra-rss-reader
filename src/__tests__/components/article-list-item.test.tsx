@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { sampleArticles } from "@tests/helpers/fixtures";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ArticleListItem } from "@/components/reader/article-list-item";
 import * as articleListItemPresentation from "@/lib/articles/article-list-item-presentation";
 import { resolveArticleListItemPresentation as resolvePresentation } from "@/lib/articles/article-list-item-presentation";

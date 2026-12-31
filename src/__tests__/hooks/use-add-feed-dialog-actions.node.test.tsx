@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred } from "@tests/helpers/deferred";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { addLocalFeed, createFolder, discoverFeeds, updateFeedFolder } from "@/api/tauri-commands";
 import { createAddedFeedToast } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";
 import {

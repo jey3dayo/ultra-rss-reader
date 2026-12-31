@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FormEvent } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { CloudflareAccessControl } from "@/components/settings/shared/cloudflare-access-control";
 import type { CredentialStoreKind } from "@/lib/account/credential-failure";
 

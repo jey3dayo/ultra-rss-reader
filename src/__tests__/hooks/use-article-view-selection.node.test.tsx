@@ -1,7 +1,7 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { sampleArticles, sampleFeeds, sampleFolders } from "@tests/helpers/fixtures";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useArticleViewSelection } from "@/components/reader/hooks/article/use-article-view-selection";
 import type { PreferenceRecord } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";

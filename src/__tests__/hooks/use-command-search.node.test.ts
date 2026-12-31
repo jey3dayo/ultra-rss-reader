@@ -1,6 +1,6 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { parsePrefix, useCommandSearch } from "@/components/reader/hooks/command-palette/use-command-search";
 
 setupBrowserTestDom();

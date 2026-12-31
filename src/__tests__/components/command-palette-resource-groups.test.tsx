@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { CommandPaletteResourceGroups } from "@/components/reader/command-palette-resource-groups";
 import { Command, CommandList } from "@/components/ui/command";
 import { DEV_SCENARIO_ID } from "@/dev/scenario-ids";

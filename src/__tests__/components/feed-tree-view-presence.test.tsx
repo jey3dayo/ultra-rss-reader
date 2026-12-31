@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { FeedTreeView } from "@/components/reader/feed-tree-view";
 import { MOTION_DATA_SIDEBAR_ROW_LEAVING_ATTRIBUTE, MOTION_SIDEBAR_ROW_EXIT_DURATION_MS } from "@/constants";
 import i18n from "@/lib/i18n";

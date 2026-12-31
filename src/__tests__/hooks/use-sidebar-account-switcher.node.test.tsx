@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, renderHook, waitFor } from "@testing-library/r
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { sampleAccounts } from "@tests/helpers/fixtures";
 import type { MutableRefObject } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   useAccountSwitcherViewModel,
   useSidebarAccountSwitcher,

@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { openInBrowser } from "@/api/tauri-commands";
 import { AppConfirmDialog } from "@/components/app-confirm-dialog";
 import { useReaderLinkRouting } from "@/components/reader/hooks/use-reader-link-routing";

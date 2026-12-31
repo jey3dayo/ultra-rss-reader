@@ -3,7 +3,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { SidebarFeedTagDialog } from "@/components/reader/sidebar-feed-tag-dialog";
 import * as i18nResources from "@/lib/i18n-resources";
 

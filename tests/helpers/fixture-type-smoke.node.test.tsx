@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { describe, expectTypeOf, it } from "vitest";
+import { describe, expectTypeOf, it } from "vite-plus/test";
 import type { AccountDto } from "@/api/tauri-commands";
 import {
   createSampleAccounts,

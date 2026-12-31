@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { FolderDto } from "@/api/tauri-commands";
 import { RenameFolderDialog } from "@/components/reader/rename-folder-dialog";
 import { queryKeys } from "@/lib/query/query-keys";

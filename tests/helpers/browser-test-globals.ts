@@ -1,5 +1,5 @@
 import { JSDOM } from "jsdom";
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vite-plus/test";
 
 type BrowserTestDomHandle = {
   window: Window;

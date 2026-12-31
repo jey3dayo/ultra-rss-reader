@@ -26,16 +26,16 @@ run = "node --test scripts/ci/plan.test.ts scripts/ci/matrix-jobs.test.ts"
 
 ["test:unit"]
 description = "Run Vitest unit tests"
-# Single invocation: vitest.config.ts sequence.groupOrder already runs node before jsdom.
-run = "vitest run"
+# Single invocation: vite.config.ts test.projects sequence.groupOrder already runs node before jsdom.
+run = "vp test run"
 
 ["test:unit:fast"]
 description = "Run fast Vitest unit tests without jsdom"
-run = "vitest run --project node"
+run = "vp test run --project node"
 
 ["test:unit:dom"]
 description = "Run jsdom Vitest unit tests"
-run = "vitest run --project jsdom"
+run = "vp test run --project jsdom"
 
 ["test:unit:ci"]
 description = "Run Vitest unit tests with quieter CI output"
@@ -47,31 +47,31 @@ run_windows = "mise run test:unit:ci:node && mise run test:unit:ci:dom"
 
 ["test:unit:ci:node"]
 description = "Run the Vitest node project with quieter CI output; split from test:unit:ci so CI can report its own step duration"
-run = "vitest run --project node --reporter=dot --silent=passed-only"
+run = "vp test run --project node --reporter=dot --silent=passed-only"
 
 ["test:unit:ci:dom"]
 description = "Run the Vitest jsdom project with quieter CI output; split from test:unit:ci so CI can report its own step duration"
-run = "vitest run --project jsdom --reporter=dot --silent=passed-only"
+run = "vp test run --project jsdom --reporter=dot --silent=passed-only"
 
 ["test:unit:ci:dom:shard1"]
 description = "Run shard 1/2 of the Vitest jsdom project. CI runs this in its own job (parallel to shard2 and to the node+Rust job) so the jsdom per-file fixed cost is spread across independent runners instead of sequential steps in one job. Use with test:unit:ci:dom:shard2, whose union covers every jsdom file exactly once (see tests/release-repo-contract.node.test.ts for the pinned assertion)."
-run = "vitest run --project jsdom --shard=1/2 --reporter=dot --silent=passed-only"
+run = "vp test run --project jsdom --shard=1/2 --reporter=dot --silent=passed-only"
 
 ["test:unit:ci:dom:shard2"]
 description = "Run shard 2/2 of the Vitest jsdom project; see test:unit:ci:dom:shard1 for the shard-pairing contract and the parallel-job rationale."
-run = "vitest run --project jsdom --shard=2/2 --reporter=dot --silent=passed-only"
+run = "vp test run --project jsdom --shard=2/2 --reporter=dot --silent=passed-only"
 
 ["test:unit:profile"]
 description = "Run Vitest unit tests with verbose output for slow test profiling"
 run = """
-vitest run --project node --reporter=verbose --slow-test-threshold=300
-vitest run --project jsdom --reporter=verbose --slow-test-threshold=300
+vp test run --project node --reporter=verbose --slow-test-threshold=300
+vp test run --project jsdom --reporter=verbose --slow-test-threshold=300
 """
-run_windows = "vitest run --project node --reporter=verbose --slow-test-threshold=300 && vitest run --project jsdom --reporter=verbose --slow-test-threshold=300"
+run_windows = "vp test run --project node --reporter=verbose --slow-test-threshold=300 && vp test run --project jsdom --reporter=verbose --slow-test-threshold=300"
 
 ["test:unit:parallel:profile"]
 description = "Measure Vitest unit tests with node and jsdom projects in one Vitest invocation"
-run = "vitest run --reporter=dot --silent=passed-only"
+run = "vp test run --reporter=dot --silent=passed-only"
 
 ["test:e2e"]
 description = "Run Playwright E2E tests"

@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import { renderStory } from "@tests/helpers/render-story";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import sidebarSelectionReviewMeta, { Default } from "@/components/reader/sidebar-selection-review.stories";
 
 describe("SidebarSelectionReviewCanvas", () => {

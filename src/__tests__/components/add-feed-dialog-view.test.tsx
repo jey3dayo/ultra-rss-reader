@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { AddFeedDialogView, type AddFeedDialogViewProps } from "@/components/reader/add-feed-dialog-view";
 
 const defaultProps: AddFeedDialogViewProps = {
