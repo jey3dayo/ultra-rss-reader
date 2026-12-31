@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import {
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
   useCallback,
@@ -8,6 +9,13 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import {
+  MOTION_CONTENT_SWAP_CLASS_NAME,
+  MOTION_CONTENT_SWAP_SLOW_DURATION_MS,
+  MOTION_CONTENT_SWAP_SLOW_OFFSET_PX,
+  MOTION_DATA_PHASE_ATTRIBUTE,
+  MOTION_PHASE_ENTERING,
+} from "@/constants";
 import { isImeCommitKeyEvent } from "@/lib/keyboard/ime-key-event";
 import { resolveAdjacentSubscriptionFeedId } from "@/lib/subscriptions/subscription-list-navigation";
 import { countSubscriptionGroupRows } from "@/lib/subscriptions/subscriptions-index";
@@ -35,6 +43,12 @@ import { type SubscriptionsSearchCondition, SubscriptionsSearchConditionView } f
 
 const LIST_SCROLL_TOP_COMMIT_DELAY_MS = 120;
 const READY_LOAD_STATE: SubscriptionsListLoadState = { status: "ready" };
+type RowGroupsMotionStyle = CSSProperties &
+  Record<"--motion-content-swap-offset" | "--motion-duration-content-swap", string>;
+const ROW_GROUPS_MOTION_STYLE: RowGroupsMotionStyle = {
+  "--motion-content-swap-offset": MOTION_CONTENT_SWAP_SLOW_OFFSET_PX,
+  "--motion-duration-content-swap": MOTION_CONTENT_SWAP_SLOW_DURATION_MS,
+};
 
 type SubscriptionsListPaneProps = {
   heading: string;
@@ -347,8 +361,13 @@ export function SubscriptionsListPane({
             onSearchQueryChange={onSearchQueryChange}
           />
         ) : null}
-        {showRows
-          ? groups.map((group) => (
+        {showRows ? (
+          <div
+            className={`${MOTION_CONTENT_SWAP_CLASS_NAME} space-y-3`}
+            {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
+            style={ROW_GROUPS_MOTION_STYLE}
+          >
+            {groups.map((group) => (
               <SubscriptionGroupSection
                 key={group.key}
                 group={group}
@@ -365,8 +384,9 @@ export function SubscriptionsListPane({
                 onSelectFeed={handleRowSelect}
                 onToggleGroup={onToggleGroup}
               />
-            ))
-          : null}
+            ))}
+          </div>
+        ) : null}
       </div>
       {bulkSelection ? <SubscriptionsBulkActionBar bulkSelection={bulkSelection} /> : null}
     </section>

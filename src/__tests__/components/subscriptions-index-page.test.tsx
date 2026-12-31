@@ -302,17 +302,29 @@ describe("SubscriptionsIndexPage", () => {
     await waitFor(() => expect([...deleteFeedCalls].sort()).toEqual(["a-1", "a-2", "b-1", "b-2", "b-3"]));
   });
 
-  it("enters the subscriptions index page with the shared slow content-swap motion", async () => {
+  it("enters the subscription row groups with the shared slow content-swap motion", async () => {
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
-    await screen.findByRole("heading", { name: "購読一覧" });
+    await screen.findAllByRole("heading", { name: "Work" });
     const root = screen.getByTestId("subscriptions-workspace-scroll-region");
-    expect(root).toHaveClass("motion-content-swap");
-    expect(root).toHaveAttribute("data-motion-phase", "entering");
-    expect(root).toHaveStyle({
+    expect(root).not.toHaveClass("motion-content-swap");
+    expect(root).not.toHaveAttribute("style");
+
+    const scrollRegion = screen.getByTestId("subscriptions-list-scroll-region");
+    const rowGroupWrappers = scrollRegion.querySelectorAll(".motion-content-swap");
+    expect(rowGroupWrappers).toHaveLength(1);
+    const rowGroupWrapper = getRequiredHTMLElement(rowGroupWrappers[0] ?? null, "row group motion wrapper");
+    expect(rowGroupWrapper).toHaveAttribute("data-motion-phase", "entering");
+    expect(rowGroupWrapper).toHaveStyle({
       "--motion-content-swap-offset": "10px",
       "--motion-duration-content-swap": "260ms",
     });
+    expect(within(rowGroupWrapper).getAllByRole("heading", { name: "Work" })).toHaveLength(2);
+
+    const detailPane = screen.getByTestId("subscriptions-detail-pane");
+    const detailMotion = detailPane.querySelector(".motion-content-swap");
+    expect(detailMotion).toHaveAttribute("data-motion-phase", "entering");
+    expect(detailMotion).not.toHaveAttribute("style");
   });
 
   it("renders the filter bar and selects the first feed by default", async () => {
