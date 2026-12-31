@@ -2,9 +2,9 @@ import { cn } from "cn";
 import { ChevronLeft } from "lucide-react";
 import { CloudflareAccessControl } from "@/components/settings/shared/cloudflare-access-control";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
+import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SETTINGS_DIVIDER_CLASS } from "@/components/settings/shared/settings-surface";
 import { FormActionButtons, SurfaceCard } from "@/design-system";
 import type { AddAccountCredentialsSection } from "./form-view";
 import { ADD_ACCOUNT_LABEL_COLUMN_CLASS, type AddAccountInputControl, AddAccountInputRow } from "./input-row";
@@ -50,10 +50,8 @@ export function AccountConfigFormView({
   onSubmit,
 }: AccountConfigFormViewProps) {
   return (
-    <div className="p-6">
-      <div
-        className={cn("mb-5 grid grid-cols-[auto_1fr_auto] items-center gap-3 border-b pb-4", SETTINGS_DIVIDER_CLASS)}
-      >
+    <SettingsContentLayout title={title} contentTestId="add-account-config-layout">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <SettingsActionButton
           type="button"
           tone="subtle"
@@ -61,13 +59,11 @@ export function AccountConfigFormView({
           onClick={onBack}
           disabled={submitting}
           aria-label={backAriaLabel}
-          className="gap-0.5 justify-self-start bg-transparent px-2 text-sm shadow-none"
+          className="gap-0.5 bg-transparent px-2 text-sm shadow-none"
         >
           <ChevronLeft className="size-4" />
           {backLabel}
         </SettingsActionButton>
-        <h2 className="text-center font-sans text-[19px] font-medium tracking-[-0.02em] text-foreground">{title}</h2>
-        <div aria-hidden="true" className="size-8 justify-self-end" />
       </div>
 
       {serviceSummary && (
@@ -148,6 +144,6 @@ export function AccountConfigFormView({
           submitType="submit"
         />
       </form>
-    </div>
+    </SettingsContentLayout>
   );
 }

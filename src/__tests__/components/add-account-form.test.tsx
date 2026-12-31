@@ -206,7 +206,9 @@ describe("AddAccountForm", () => {
   it("renders the service picker with categories", () => {
     const { container } = render(<AddAccountForm />, { wrapper: createI18nWrapper() });
 
-    expect(container.firstElementChild).toHaveClass("min-h-0", "flex-1", "overflow-y-auto", "p-6");
+    expect(container.firstElementChild).toHaveClass("flex", "min-h-0", "flex-1", "motion-content-swap");
+    expect(container.firstElementChild).not.toHaveClass("overflow-y-auto", "p-6");
+    expect(screen.getByRole("heading", { level: 2, name: "Add account" })).toBeInTheDocument();
     expect(screen.getByText("Local Feeds")).toBeInTheDocument();
     expect(screen.getByText("FreshRSS")).toBeInTheDocument();
     for (const unavailableService of ["Feedly", "Fever", "NewsBlur", "Feedbin"]) {
@@ -221,7 +223,6 @@ describe("AddAccountForm", () => {
 
     render(
       <ServicePicker
-        title="Choose a service"
         categories={[
           {
             id: "custom",
@@ -250,7 +251,6 @@ describe("AddAccountForm", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Choose a service" })).toBeInTheDocument();
     expect(screen.getByText("Custom category")).toBeInTheDocument();
     expect(screen.getByText("Custom local description")).toBeInTheDocument();
     expect(screen.getByText("Custom feedly description")).toBeInTheDocument();
@@ -304,7 +304,9 @@ describe("AddAccountForm", () => {
       wrapper: createWrapper(),
     });
 
-    expect(container.firstElementChild).toHaveClass("min-h-0", "flex-1", "overflow-y-auto");
+    expect(container.firstElementChild).toHaveClass("flex", "min-h-0", "flex-1", "motion-content-swap");
+    expect(container.firstElementChild).not.toHaveClass("overflow-y-auto");
+    expect(screen.getByRole("heading", { level: 2, name: "FreshRSS" })).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
     expect(screen.getByLabelText("Server URL")).toBeInTheDocument();
     expect(screen.queryByText("Local Feeds")).not.toBeInTheDocument();
@@ -447,6 +449,8 @@ describe("AddAccountForm", () => {
 
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
     expect(screen.getByLabelText("Name").closest("[data-motion-phase='entering']")).toHaveClass("motion-content-swap");
+    expect(screen.getByRole("heading", { level: 2, name: "FreshRSS" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Back/ }).closest("form")).toBeNull();
     expect(screen.getByLabelText("Server URL")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Back/ })).toHaveClass("text-foreground-soft");
     expect(screen.getByText("freshrss.org")).toHaveClass("text-foreground-soft");

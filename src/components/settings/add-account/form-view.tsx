@@ -74,7 +74,7 @@ export function AddAccountFormView({
   onCancel,
 }: AddAccountFormViewProps) {
   return (
-    <SettingsContentLayout title={title} maxWidthClassName="max-w-[640px]" contentTestId="add-account-form-layout">
+    <SettingsContentLayout title={title} contentTestId="add-account-form-layout">
       <form
         action={() => {
           onSubmit();

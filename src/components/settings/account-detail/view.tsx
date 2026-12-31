@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
-import { SETTINGS_DETAIL_MAX_WIDTH_CLASS } from "@/components/settings/shared/settings-surface";
 import { AccountDangerZoneView } from "./danger-zone-view";
 import { AccountGeneralSectionView } from "./general-section-view";
 import { AccountSyncSectionView } from "./sync-section-view";
@@ -25,15 +24,7 @@ export function AccountDetailView({
   footer,
 }: AccountDetailViewProps) {
   return (
-    <SettingsContentLayout
-      title={title}
-      subtitle={subtitle}
-      footer={footer}
-      titleLayout="stacked-left"
-      maxWidthClassName={SETTINGS_DETAIL_MAX_WIDTH_CLASS}
-      alignTitleToCardContent
-      contentTestId="account-detail-layout"
-    >
+    <SettingsContentLayout title={title} subtitle={subtitle} footer={footer} contentTestId="account-detail-layout">
       <AccountGeneralSectionView {...generalSection} />
       {credentialsSection}
       <AccountSyncSectionView {...syncSection} />

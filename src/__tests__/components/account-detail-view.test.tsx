@@ -75,12 +75,11 @@ describe("AccountDetailView", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { level: 2, name: "Personal FreshRSS" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Personal FreshRSS" })).toHaveClass("wrap-anywhere");
     expect(screen.getByText("FreshRss")).toBeInTheDocument();
-    expect(screen.getByTestId("account-detail-layout").closest('[data-slot="scroll-area-content"]')).toHaveClass(
-      "max-w-[640px]",
-      "mx-auto",
-    );
+    const scrollContent = screen.getByTestId("account-detail-layout").closest('[data-slot="scroll-area-content"]');
+    expect(scrollContent).toHaveClass("w-full", "px-5", "sm:px-6");
+    expect(scrollContent).not.toHaveClass("max-w-[640px]", "mx-auto");
     expect(screen.getByRole("heading", { level: 3, name: "General" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "Syncing" })).toBeInTheDocument();
     const syncAlert = screen.getByRole("alert");
