@@ -24,7 +24,9 @@ import { denseNarrowViewportParameters } from "@/components/storybook/viewport-f
 import { FeedTagIcon, LabeledSelectRow, TAG_COLOR_PRESETS } from "@/design-system";
 import i18n from "@/lib/i18n";
 import { parseWithSchema } from "@/schemas/parse";
+import { AccountDetailView } from "./account-detail/view";
 import { AccountsNavView } from "./accounts-nav-view";
+import { AddAccountForm } from "./add-account/controller";
 import { FeedLabelSubscriptionsView } from "./feed-label-subscriptions";
 import { GeneralSettingsView } from "./general-settings-view";
 import { buildSettingsNavItemModels } from "./lib/settings-modal-view-model";
@@ -455,6 +457,7 @@ export const FullNavigationWithSettingRows: Story = {
 };
 
 type CategoryAlignmentCategory = "general" | "labels" | "tags" | "shortcuts";
+type CategoryAlignmentView = CategoryAlignmentCategory | "account-detail" | "add-account";
 
 const categoryAlignmentCategories: readonly CategoryAlignmentCategory[] = ["general", "labels", "tags", "shortcuts"];
 const categoryAlignmentAccountId = "alignment-account";
@@ -500,107 +503,130 @@ const categoryAlignmentArticleTags = [
   { id: "alignment-tag-reference", name: "参考", color: null },
 ];
 
+type ShortcutCategoryItem = ComponentProps<typeof ShortcutsSettingsView>["categories"][number]["items"][number];
+
+function alignmentShortcutItem(
+  id: string,
+  label: string,
+  displayKey: string,
+  resetDisabled = false,
+): ShortcutCategoryItem {
+  return {
+    id,
+    label,
+    displayKey,
+    isRecording: false,
+    resetDisabled,
+    resetAriaLabel: `${label}を初期設定に戻す`,
+    onReset: fn(),
+    onStartRecording: fn(),
+    onKeyDown: fn(),
+  };
+}
+
 const categoryAlignmentShortcutCategories: ComponentProps<typeof ShortcutsSettingsView>["categories"] = [
   {
     id: "navigation",
     heading: "ナビゲーション",
     items: [
-      {
-        id: "next_article",
-        label: "次の記事",
-        displayKey: "J",
-        isRecording: false,
-        resetDisabled: true,
-        resetAriaLabel: "次の記事を初期設定に戻す",
-        onReset: fn(),
-        onStartRecording: fn(),
-        onKeyDown: fn(),
-      },
-      {
-        id: "prev_article",
-        label: "前の記事",
-        displayKey: "K",
-        isRecording: false,
-        resetDisabled: false,
-        resetAriaLabel: "前の記事を初期設定に戻す",
-        onReset: fn(),
-        onStartRecording: fn(),
-        onKeyDown: fn(),
-      },
-      {
-        id: "next_feed",
-        label: "次のフィード",
-        displayKey: "N",
-        isRecording: false,
-        resetDisabled: false,
-        resetAriaLabel: "次のフィードを初期設定に戻す",
-        onReset: fn(),
-        onStartRecording: fn(),
-        onKeyDown: fn(),
-      },
-      {
-        id: "prev_feed",
-        label: "前のフィード",
-        displayKey: "P",
-        isRecording: false,
-        resetDisabled: false,
-        resetAriaLabel: "前のフィードを初期設定に戻す",
-        onReset: fn(),
-        onStartRecording: fn(),
-        onKeyDown: fn(),
-      },
-      {
-        id: "toggle_unread",
-        label: "未読と既読を切り替え",
-        displayKey: "U",
-        isRecording: false,
-        resetDisabled: false,
-        resetAriaLabel: "未読と既読の切り替えを初期設定に戻す",
-        onReset: fn(),
-        onStartRecording: fn(),
-        onKeyDown: fn(),
-      },
-      {
-        id: "toggle_star",
-        label: "スターを切り替え",
-        displayKey: "S",
-        isRecording: false,
-        resetDisabled: false,
-        resetAriaLabel: "スターの切り替えを初期設定に戻す",
-        onReset: fn(),
-        onStartRecording: fn(),
-        onKeyDown: fn(),
-      },
-      {
-        id: "open_browser",
-        label: "Webプレビューを開く",
-        displayKey: "V",
-        isRecording: false,
-        resetDisabled: false,
-        resetAriaLabel: "Webプレビューを開くを初期設定に戻す",
-        onReset: fn(),
-        onStartRecording: fn(),
-        onKeyDown: fn(),
-      },
-      {
-        id: "mark_all_read",
-        label: "すべて既読にする",
-        displayKey: "Shift A",
-        isRecording: false,
-        resetDisabled: false,
-        resetAriaLabel: "すべて既読にするを初期設定に戻す",
-        onReset: fn(),
-        onStartRecording: fn(),
-        onKeyDown: fn(),
-      },
+      alignmentShortcutItem("next_article", "次の記事", "J", true),
+      alignmentShortcutItem("prev_article", "前の記事", "K"),
+      alignmentShortcutItem("next_feed", "次のフィード", "N"),
+      alignmentShortcutItem("prev_feed", "前のフィード", "P"),
+      alignmentShortcutItem("toggle_unread", "未読と既読を切り替え", "U"),
+      alignmentShortcutItem("toggle_star", "スターを切り替え", "S"),
+      alignmentShortcutItem("open_browser", "Webプレビューを開く", "V"),
+      alignmentShortcutItem("mark_all_read", "すべて既読にする", "Shift A"),
     ],
   },
   {
     id: "global",
     heading: "全体",
-    items: [{ id: "open_settings", label: "設定を開く", displayKey: "⌘ ,", isLocked: true, isRecording: false }],
+    items: [
+      alignmentShortcutItem("search", "検索", "/"),
+      alignmentShortcutItem("open_command_palette", "コマンドパレットを開く", "⌘ K"),
+      alignmentShortcutItem("open_subscriptions_index", "購読一覧を開く", "I"),
+      alignmentShortcutItem("close_or_clear", "閉じる・クリア", "Escape"),
+      { id: "open_settings", label: "設定を開く", displayKey: "⌘ ,", isLocked: true, isRecording: false },
+    ],
   },
 ];
+
+const categoryAlignmentAccountDetailProps: ComponentProps<typeof AccountDetailView> = {
+  title: "個人用FreshRSS長い表示名の検証アカウント",
+  subtitle: "FreshRSS接続設定",
+  generalSection: {
+    heading: "基本情報",
+    nameLabel: "アカウント表示名",
+    nameValue: "個人用FreshRSS長い表示名の検証アカウント",
+    editNameTitle: "クリックして表示名を編集",
+    isEditingName: false,
+    nameDraft: "個人用FreshRSS長い表示名の検証アカウント",
+    infoRows: [
+      { label: "種類", value: "FreshRSS" },
+      {
+        label: "サーバーURL",
+        value: "https://very-long-reader-hostname.example.test/api/greader.php",
+        truncate: true,
+      },
+    ],
+    onStartEditingName: fn(),
+    onNameDraftChange: fn(),
+    onCommitName: fn(),
+    onCancelName: fn(),
+    saveLabel: "保存",
+    cancelLabel: "キャンセル",
+    unsavedLabel: "未保存の変更があります",
+    savedLabel: "保存しました",
+    savingLabel: "保存中…",
+    onNameKeyDown: fn(),
+  },
+  syncSection: {
+    heading: "同期設定",
+    note: "長い日本語ラベルと状態説明が狭い設定ペインで重ならないことを確認するfixture。",
+    syncInterval: {
+      name: "sync-interval",
+      label: "自動同期の間隔",
+      value: "3600",
+      options: [
+        { value: "900", label: "15分ごとに同期する" },
+        { value: "3600", label: "1時間ごとに同期する" },
+        { value: "7200", label: "2時間ごとに同期する" },
+      ],
+      onChange: fn(),
+    },
+    syncOnStartup: { label: "アプリ起動時に自動同期する", checked: true, onChange: fn() },
+    syncOnWake: { label: "スリープ解除時に自動同期する", checked: true, onChange: fn() },
+    keepReadItems: {
+      name: "keep-read-items",
+      label: "既読記事を保持する期間",
+      value: "30",
+      options: [
+        { value: "30", label: "1か月間保持する" },
+        { value: "90", label: "3か月間保持する" },
+        { value: "0", label: "削除せず保持する" },
+      ],
+      onChange: fn(),
+    },
+    statusRows: [
+      { label: "次回の自動再試行", value: "2026年5月11日 12:15" },
+      {
+        label: "最後の同期エラー",
+        value: "FreshRSSサーバーへの接続がタイムアウトしました。ネットワーク設定を確認してください。",
+      },
+    ],
+  },
+  dangerZone: {
+    dataHeading: "データ",
+    dangerHeading: "危険な操作",
+    importLabel: "OPMLを取り込む",
+    exportLabel: "OPMLを書き出す",
+    deleteLabel: "このアカウントを削除",
+    onImport: fn(),
+    onExport: fn(),
+    onRequestDelete: fn(),
+  },
+};
 
 function isCategoryAlignmentCategory(id: SettingsNavItemId): id is CategoryAlignmentCategory {
   return categoryAlignmentCategories.some((category) => category === id);
@@ -769,17 +795,18 @@ function CategoryAlignmentContent({
 }
 
 function CategoryAlignmentPreview() {
-  const [category, setCategory] = useState<CategoryAlignmentCategory>("general");
+  const [view, setView] = useState<CategoryAlignmentView>("general");
   const [subscriptionOpen, setSubscriptionOpen] = useState(false);
-  const selectCategory = (next: CategoryAlignmentCategory) => {
+  const selectView = (next: CategoryAlignmentView) => {
     setSubscriptionOpen(false);
-    setCategory(next);
+    setView(next);
   };
+  const activeCategory = categoryAlignmentCategories.find((category) => category === view) ?? null;
   const navigationItems = buildSettingsNavItemModels({
     t: (key) => fullNavigationLabels[key] ?? key,
-    settingsCategory: category,
-    settingsAccountId: null,
-    settingsAddAccount: false,
+    settingsCategory: activeCategory ?? "general",
+    settingsAccountId: view === "account-detail" ? categoryAlignmentAccountId : null,
+    settingsAddAccount: view === "add-account",
   }).flatMap((item) =>
     isCategoryAlignmentCategory(item.id) ? [{ ...item, id: item.id, icon: fullNavigationIcons[item.id] }] : [],
   );
@@ -791,36 +818,42 @@ function CategoryAlignmentPreview() {
         closeLabel="設定を閉じる"
         loadingLabel="読み込み中…"
         accountsHeading="アカウント"
-        navigation={<SettingsNavView ariaLabel="設定" items={navigationItems} onSelectCategory={selectCategory} />}
+        navigation={<SettingsNavView ariaLabel="設定" items={navigationItems} onSelectCategory={selectView} />}
         accountsNavigation={
           <AccountsNavView
             ariaLabel="アカウント"
             accounts={[
               { id: "acc-local", name: "ローカル", kind: "local", isActive: false },
               {
-                id: "acc-freshrss",
+                id: categoryAlignmentAccountId,
                 name: "FreshRSS",
                 kind: "freshrss",
                 username: "alice",
                 serverUrl: "https://reader.example.test/api/greader.php",
-                isActive: false,
+                isActive: view === "account-detail",
               },
             ]}
             addAccountLabel="アカウントを追加…"
-            isAddAccountActive={false}
-            onSelectAccount={fn()}
-            onAddAccount={fn()}
+            isAddAccountActive={view === "add-account"}
+            onSelectAccount={() => selectView("account-detail")}
+            onAddAccount={() => selectView("add-account")}
           />
         }
         content={
-          <CategoryAlignmentContent
-            category={category}
-            subscriptionOpen={subscriptionOpen}
-            onOpenSubscriptions={() => setSubscriptionOpen(true)}
-            onCloseSubscriptions={() => setSubscriptionOpen(false)}
-          />
+          view === "account-detail" ? (
+            <AccountDetailView {...categoryAlignmentAccountDetailProps} />
+          ) : view === "add-account" ? (
+            <AddAccountForm debugState={{ submitMessage: "Storybookでは実際のアカウントは追加しません。" }} />
+          ) : (
+            <CategoryAlignmentContent
+              category={view}
+              subscriptionOpen={subscriptionOpen}
+              onOpenSubscriptions={() => setSubscriptionOpen(true)}
+              onCloseSubscriptions={() => setSubscriptionOpen(false)}
+            />
+          )
         }
-        contentResetKey={`category-alignment::${category}::${subscriptionOpen ? "subscriptions" : "list"}`}
+        contentResetKey={`category-alignment::${view}::${subscriptionOpen ? "subscriptions" : "list"}`}
         onClose={fn()}
         onOpenChange={fn()}
       />

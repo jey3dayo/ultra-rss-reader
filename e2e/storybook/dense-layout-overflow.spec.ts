@@ -61,103 +61,221 @@ async function openStory(page: Page, storyId: string) {
 }
 
 const categoryAlignmentStoryId = "settings-shell-settingsmodalview--category-alignment";
-const categoryAlignmentNavLabels = ["一般", "フィードタグ", "記事タグ", "ショートカット"] as const;
 const settingsContentViewportSelector =
   '[data-testid="settings-content-scroll-area"] [data-slot="scroll-area-viewport"]';
+const settingsContentTitleSelector = '[data-testid="settings-content-title"]';
+const settingsFirstGroupSelector = 'section, form, [data-testid="service-picker-surface"]';
+
+const categoryAlignmentViewports: readonly ViewportSize[] = [
+  { width: 1440, height: 900 },
+  { width: 1280, height: 800 },
+  { width: 1120, height: 800 },
+  { width: 1024, height: 768 },
+  { width: 768, height: 600 },
+  { width: 640, height: 480 },
+  { width: 639, height: 480 },
+  { width: 390, height: 480 },
+];
+
+const shortcutReachabilityViewports: readonly ViewportSize[] = [
+  { width: 390, height: 568 },
+  { width: 390, height: 480 },
+  { width: 320, height: 568 },
+];
 
 type SettingsAlignmentMetrics = {
+  contentShellLeft: number;
+  headerGutter: number;
+  viewportGutter: number;
   headingLeft: number;
   firstGroupLeft: number | null;
 };
 
+async function waitForContentSwap(page: Page) {
+  await page.evaluate(() =>
+    Promise.race([
+      Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
+      new Promise((resolve) => setTimeout(resolve, 500)),
+    ]),
+  );
+}
+
 async function readSettingsAlignmentMetrics(page: Page): Promise<SettingsAlignmentMetrics> {
-  return page.evaluate(() => {
+  return page.evaluate((firstGroupSelector) => {
+    const shell = document.querySelector<HTMLElement>('[data-testid="settings-content-shell"]');
+    const header = document.querySelector<HTMLElement>('[data-testid="settings-content-header"]');
     const heading = document.querySelector<HTMLElement>('[data-testid="settings-content-title"]');
     const viewport = document.querySelector<HTMLElement>(
       '[data-testid="settings-content-scroll-area"] [data-slot="scroll-area-viewport"]',
     );
-    if (!heading || !viewport) {
-      throw new Error("Settings content heading or scroll viewport was not rendered");
+    if (!shell || !header || !heading || !viewport) {
+      throw new Error("Settings content shell, heading, or scroll viewport was not rendered");
     }
-    const firstGroup = viewport.querySelector<HTMLElement>("section, form");
+    const firstGroup = viewport.querySelector<HTMLElement>(firstGroupSelector);
     return {
+      contentShellLeft: shell.getBoundingClientRect().left,
+      headerGutter: (header.offsetWidth - header.clientWidth) / 2,
+      viewportGutter: (viewport.offsetWidth - viewport.clientWidth) / 2,
       headingLeft: heading.getBoundingClientRect().left,
       firstGroupLeft: firstGroup ? firstGroup.getBoundingClientRect().left : null,
     };
-  });
+  }, settingsFirstGroupSelector);
+}
+
+type CategoryAlignmentState = {
+  label: string;
+  title: string;
+  open: (page: Page) => Promise<void>;
+};
+
+async function selectNavCategory(page: Page, label: string) {
+  await page.getByRole("button", { name: label, exact: true }).click();
+}
+
+const categoryAlignmentStates: readonly CategoryAlignmentState[] = [
+  { label: "一般", title: "一般", open: (page) => selectNavCategory(page, "一般") },
+  { label: "フィードタグ", title: "フィードタグ", open: (page) => selectNavCategory(page, "フィードタグ") },
+  {
+    label: "フィードタグの購読管理",
+    title: "@Must Read",
+    open: async (page) => {
+      await selectNavCategory(page, "フィードタグ");
+      await expect(page.locator(settingsContentTitleSelector)).toHaveText("フィードタグ");
+      await page.getByRole("button", { name: "@Must Readの購読を管理", exact: true }).click();
+    },
+  },
+  { label: "記事タグ", title: "記事タグ", open: (page) => selectNavCategory(page, "記事タグ") },
+  { label: "ショートカット", title: "ショートカット", open: (page) => selectNavCategory(page, "ショートカット") },
+  {
+    label: "アカウント詳細",
+    title: "個人用FreshRSS長い表示名の検証アカウント",
+    open: async (page) => {
+      await page
+        .getByRole("group", { name: "アカウント" })
+        .getByRole("button", { name: /FreshRSS/ })
+        .click();
+    },
+  },
+  {
+    label: "追加・サービス選択",
+    title: "アカウントを追加",
+    open: async (page) => {
+      await page.getByRole("button", { name: "アカウントを追加…", exact: true }).click();
+    },
+  },
+  {
+    label: "追加・設定入力",
+    title: "FreshRSS",
+    open: async (page) => {
+      await page.getByRole("button", { name: "アカウントを追加…", exact: true }).click();
+      await expect(page.locator(settingsContentTitleSelector)).toHaveText("アカウントを追加");
+      await page
+        .locator(settingsContentViewportSelector)
+        .getByRole("button", { name: /FreshRSS/ })
+        .click();
+    },
+  },
+];
+
+async function collectCategoryAlignmentMeasurements(page: Page, viewportWidth: number) {
+  const measurements: Array<{ label: string } & SettingsAlignmentMetrics> = [];
+  for (const state of categoryAlignmentStates) {
+    await state.open(page);
+    await expect(page.locator(settingsContentTitleSelector)).toHaveText(state.title);
+    await waitForContentSwap(page);
+    measurements.push({ label: state.label, ...(await readSettingsAlignmentMetrics(page)) });
+  }
+
+  const expectedInset = viewportWidth >= 640 ? 24 : 20;
+  for (const measurement of measurements) {
+    const headingInset = measurement.headingLeft - measurement.contentShellLeft - measurement.headerGutter;
+    expect(
+      Math.abs(headingInset - expectedInset),
+      `${measurement.label} heading inset was ${headingInset}px, expected ${expectedInset}px`,
+    ).toBeLessThanOrEqual(1);
+    expect(measurement.firstGroupLeft, `${measurement.label} first group edge`).not.toBeNull();
+    if (measurement.firstGroupLeft === null) continue;
+    const firstGroupInset = measurement.firstGroupLeft - measurement.contentShellLeft - measurement.viewportGutter;
+    expect(
+      Math.abs(firstGroupInset - expectedInset),
+      `${measurement.label} first group inset was ${firstGroupInset}px, expected ${expectedInset}px`,
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(measurement.headingLeft - measurement.firstGroupLeft),
+      `${measurement.label} heading and first group left edges were ${measurement.headingLeft}px and ${measurement.firstGroupLeft}px`,
+    ).toBeLessThanOrEqual(1);
+  }
+  const headingLefts = measurements.map((measurement) => measurement.headingLeft);
+  expect(Math.max(...headingLefts) - Math.min(...headingLefts)).toBeLessThanOrEqual(1);
 }
 
 test.describe("Storybook settings category alignment", () => {
-  // Enable after the settings alignment changes in #1544 land.
-  test.fixme("keeps the page heading and first group on one left edge across categories", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await openStory(page, categoryAlignmentStoryId);
+  for (const viewport of categoryAlignmentViewports) {
+    test(`keeps the page heading and first group on one left edge at ${viewport.width}x${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await openStory(page, categoryAlignmentStoryId);
+      await collectCategoryAlignmentMeasurements(page, viewport.width);
 
-    const measurements: Array<{ label: string } & SettingsAlignmentMetrics> = [];
-    for (const label of categoryAlignmentNavLabels) {
-      await page.getByRole("button", { name: label, exact: true }).click();
-      await expect(page.locator('[data-testid="settings-content-title"]')).toBeVisible();
-      measurements.push({ label, ...(await readSettingsAlignmentMetrics(page)) });
-    }
-
-    for (const measurement of measurements) {
-      expect(measurement.firstGroupLeft, `${measurement.label} first group edge`).not.toBeNull();
-      if (measurement.firstGroupLeft === null) continue;
-      expect(
-        Math.abs(measurement.headingLeft - measurement.firstGroupLeft),
-        `${measurement.label} heading and first group left edges were ${measurement.headingLeft}px and ${measurement.firstGroupLeft}px`,
-      ).toBeLessThanOrEqual(1);
-    }
-    const headingLefts = measurements.map((measurement) => measurement.headingLeft);
-    expect(Math.max(...headingLefts) - Math.min(...headingLefts)).toBeLessThanOrEqual(1);
-  });
-
-  // Enable after the settings alignment changes in #1544 land.
-  test.fixme("keeps the final shortcut control reachable after scrolling", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 568 });
-    await openStory(page, categoryAlignmentStoryId);
-    await page.getByRole("button", { name: "ショートカット", exact: true }).click();
-    await expect(page.locator('[data-testid="settings-content-title"]')).toBeVisible();
-
-    const viewport = page.locator(settingsContentViewportSelector);
-    const reachability = await viewport.evaluate((element) => {
-      element.scrollTop = element.scrollHeight;
-      const viewportRect = element.getBoundingClientRect();
-      const buttons = Array.from(element.querySelectorAll<HTMLButtonElement>("button")).filter((button) => {
-        const rect = button.getBoundingClientRect();
-        const style = window.getComputedStyle(button);
-        return (
-          !button.disabled &&
-          button.getAttribute("aria-hidden") !== "true" &&
-          rect.width > 0 &&
-          rect.height > 0 &&
-          style.visibility !== "hidden"
-        );
-      });
-      const lastButton = buttons.at(-1) ?? null;
-      const buttonRect = lastButton?.getBoundingClientRect() ?? null;
-      const hit = buttonRect
-        ? document.elementFromPoint(buttonRect.left + buttonRect.width / 2, buttonRect.top + buttonRect.height / 2)
-        : null;
-      return {
-        scrollTop: element.scrollTop,
-        maxScrollTop: element.scrollHeight - element.clientHeight,
-        hasButton: lastButton !== null && buttonRect !== null,
-        insideViewport:
-          lastButton !== null &&
-          buttonRect !== null &&
-          buttonRect.top >= viewportRect.top - 1 &&
-          buttonRect.bottom <= viewportRect.bottom + 1 &&
-          buttonRect.left >= viewportRect.left - 1 &&
-          buttonRect.right <= viewportRect.right + 1,
-        hitByPointer: lastButton !== null && hit !== null && (hit === lastButton || lastButton.contains(hit)),
-      };
+      const overflow = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      }));
+      expect(overflow.scrollWidth).toBe(overflow.clientWidth);
     });
-    expect(reachability.scrollTop).toBeGreaterThanOrEqual(reachability.maxScrollTop - 1);
-    expect(reachability.hasButton, "final shortcut control").toBe(true);
-    expect(reachability.insideViewport, "final shortcut control is clipped by the scroll viewport").toBe(true);
-    expect(reachability.hitByPointer, "final shortcut control is covered at its center").toBe(true);
-  });
+  }
+
+  for (const viewport of shortcutReachabilityViewports) {
+    test(`keeps the final shortcut control reachable after scrolling at ${viewport.width}x${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await openStory(page, categoryAlignmentStoryId);
+      await selectNavCategory(page, "ショートカット");
+      await expect(page.locator(settingsContentTitleSelector)).toHaveText("ショートカット");
+      await waitForContentSwap(page);
+
+      const viewportLocator = page.locator(settingsContentViewportSelector);
+      const reachability = await viewportLocator.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+        const viewportRect = element.getBoundingClientRect();
+        const buttons = Array.from(element.querySelectorAll<HTMLButtonElement>("button")).filter((button) => {
+          const rect = button.getBoundingClientRect();
+          const style = window.getComputedStyle(button);
+          return (
+            !button.disabled &&
+            button.getAttribute("aria-hidden") !== "true" &&
+            rect.width > 0 &&
+            rect.height > 0 &&
+            style.visibility !== "hidden"
+          );
+        });
+        const lastButton = buttons.at(-1) ?? null;
+        const buttonRect = lastButton?.getBoundingClientRect() ?? null;
+        const hit = buttonRect
+          ? document.elementFromPoint(buttonRect.left + buttonRect.width / 2, buttonRect.top + buttonRect.height / 2)
+          : null;
+        return {
+          scrollTop: element.scrollTop,
+          maxScrollTop: element.scrollHeight - element.clientHeight,
+          hasButton: lastButton !== null && buttonRect !== null,
+          insideViewport:
+            lastButton !== null &&
+            buttonRect !== null &&
+            buttonRect.top >= viewportRect.top - 1 &&
+            buttonRect.bottom <= viewportRect.bottom + 1 &&
+            buttonRect.left >= viewportRect.left - 1 &&
+            buttonRect.right <= viewportRect.right + 1,
+          hitByPointer: lastButton !== null && hit !== null && (hit === lastButton || lastButton.contains(hit)),
+        };
+      });
+      expect(reachability.scrollTop).toBeGreaterThanOrEqual(reachability.maxScrollTop - 1);
+      expect(reachability.hasButton, "final shortcut control").toBe(true);
+      expect(reachability.insideViewport, "final shortcut control is clipped by the scroll viewport").toBe(true);
+      expect(reachability.hitByPointer, "final shortcut control is covered at its center").toBe(true);
+    });
+  }
 });
 
 test.describe("Storybook dense UI layout overflow", () => {
