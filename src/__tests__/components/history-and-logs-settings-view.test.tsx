@@ -243,6 +243,55 @@ describe("HistoryAndLogsSettingsView", () => {
     expect(emptyState).toHaveFocus();
   });
 
+  it("moves focus to the empty state when the removed clear button falls back to the dialog surface", () => {
+    const renderView = (props: Partial<ViewProps>) => (
+      <div role="dialog" tabIndex={-1} data-testid="settings-dialog">
+        <HistoryAndLogsSettingsView {...baseProps} entries={entries} {...props} />
+      </div>
+    );
+    const { rerender } = render(renderView({ clearing: true }));
+    const dialog = screen.getByTestId("settings-dialog");
+    dialog.focus();
+    expect(dialog).toHaveFocus();
+
+    rerender(renderView({ clearing: false, entries: [], clearSuccessCount: 1 }));
+
+    expect(screen.getByText("No failed notifications have been recorded.")).toHaveFocus();
+  });
+
+  it("moves focus to the empty state when focus falls back to a focusable container around the view", () => {
+    const renderView = (props: Partial<ViewProps>) => (
+      <div tabIndex={-1} data-testid="settings-content-wrapper">
+        <HistoryAndLogsSettingsView {...baseProps} entries={entries} {...props} />
+      </div>
+    );
+    const { rerender } = render(renderView({ clearing: true }));
+    const wrapper = screen.getByTestId("settings-content-wrapper");
+    wrapper.focus();
+    expect(wrapper).toHaveFocus();
+
+    rerender(renderView({ clearing: false, entries: [], clearSuccessCount: 1 }));
+
+    expect(screen.getByText("No failed notifications have been recorded.")).toHaveFocus();
+  });
+
+  it("keeps focus on another control the user moved to inside the same dialog", () => {
+    const renderView = (props: Partial<ViewProps>) => (
+      <div role="dialog" tabIndex={-1}>
+        <button type="button">Other control</button>
+        <HistoryAndLogsSettingsView {...baseProps} entries={entries} {...props} />
+      </div>
+    );
+    const { rerender } = render(renderView({ clearing: true }));
+    const otherControl = screen.getByRole("button", { name: "Other control" });
+    otherControl.focus();
+
+    rerender(renderView({ clearing: false, entries: [], clearSuccessCount: 1 }));
+
+    expect(otherControl).toHaveFocus();
+    expect(screen.getByText("No failed notifications have been recorded.")).not.toHaveFocus();
+  });
+
   it("keeps focus unchanged while clearing fails and the records remain", () => {
     const { rerender } = render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} clearing />);
     const outside = document.createElement("button");

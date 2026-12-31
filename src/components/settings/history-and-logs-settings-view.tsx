@@ -43,6 +43,20 @@ type HistoryAndLogsSettingsViewProps = {
   logDirectorySection: ReactNode;
 };
 
+function isDialogFocusFallback(activeElement: Element | null, anchor: HTMLElement | null): boolean {
+  if (activeElement === null || activeElement === document.body || activeElement === document.documentElement) {
+    return true;
+  }
+  if (!(activeElement instanceof HTMLElement)) {
+    return false;
+  }
+  const role = activeElement.getAttribute("role");
+  if (role === "dialog" || role === "alertdialog" || activeElement.hasAttribute("data-base-ui-focus-guard")) {
+    return true;
+  }
+  return anchor !== null && activeElement.tabIndex < 0 && activeElement.contains(anchor);
+}
+
 export function HistoryAndLogsSettingsView({
   title,
   failuresHeading,
@@ -79,9 +93,8 @@ export function HistoryAndLogsSettingsView({
       return;
     }
     pendingClearFocusRef.current = false;
-    // The clear button is removed with the last entry; only replace focus that fell back to the document.
-    const activeElement = document.activeElement;
-    if (activeElement !== null && activeElement !== document.body && activeElement !== document.documentElement) {
+    // The clear button is removed with the last entry; replace focus only when it fell back to a dialog fallback, not a control the user chose.
+    if (!isDialogFocusFallback(document.activeElement, emptyStateRef.current)) {
       return;
     }
     emptyStateRef.current?.focus();
