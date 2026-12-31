@@ -170,7 +170,7 @@ it.each([
     freshRss: true,
     canSync: false,
     folderKey: "local_mcp.manage_folders_requires_url",
-    subscriptionKey: "local_mcp.manage_subscriptions_local",
+    subscriptionKey: "local_mcp.manage_subscriptions_requires_url",
   },
 ] as const)(
   "lists the exposed tools for freshRss=$freshRss canSync=$canSync",
@@ -193,6 +193,15 @@ it.each([
       expect(organizationList?.textContent).toContain(i18n.t(`settings:${folderKey}`));
       expect(organizationList?.textContent).toContain(i18n.t(`settings:${subscriptionKey}`));
       expect(organizationList?.textContent).toContain(i18n.t("settings:local_mcp.manage_mute_keywords"));
+      const subscriptionKeys = [
+        "local_mcp.manage_subscriptions_local",
+        "local_mcp.manage_subscriptions_remote",
+        "local_mcp.manage_subscriptions_requires_url",
+      ] as const;
+      for (const key of subscriptionKeys) {
+        if (key === subscriptionKey) continue;
+        expect(organizationList?.textContent).not.toContain(i18n.t(`settings:${key}`));
+      }
     } finally {
       view.unmount();
       client.clear();
