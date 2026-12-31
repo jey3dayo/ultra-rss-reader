@@ -29,10 +29,11 @@ function BulkSelectionToggle({
     <Button
       ref={bulkSelection.toggleButtonRef}
       type="button"
-      variant="ghost"
+      variant={selecting ? "outline" : "ghost"}
       disabled={disabled}
       onClick={selecting ? bulkSelection.onEnd : bulkSelection.onStart}
       size="multiline"
+      className="text-(length:--font-size-xs)"
     >
       <span className="grid justify-items-center">
         <span aria-hidden={selecting ? "true" : undefined} className={bulkToggleLabelVariants({ active: !selecting })}>
