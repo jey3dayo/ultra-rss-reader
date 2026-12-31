@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { sampleAccounts } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
@@ -157,6 +158,41 @@ describe("AccountDetail connection failure visibility", () => {
     await user.click(screen.getByRole("button", { name: "Check connection" }));
     await waitFor(() => expect(scrollIntoViewMock).toHaveBeenCalledTimes(2));
     expect(scrollIntoViewMock.mock.contexts.at(-1)).toBe(screen.getByRole("alert"));
+  });
+
+  it("reveals the Cloudflare Access failure notice once its metadata finishes loading", async () => {
+    const user = userEvent.setup();
+    const metadata = createDeferred<unknown>();
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_accounts") return buildFreshRssAccounts();
+      if (cmd === "get_account_cloudflare_access") return metadata.promise;
+      if (cmd === "test_account_connection") {
+        throw {
+          type: "UserVisible",
+          message: "Keychain error: dummy",
+          credential_failure: { target: "cloudflare_access", cause: "not_allowed" },
+        };
+      }
+      return undefined;
+    });
+
+    renderAccountDetail();
+    expect(await screen.findByText("Checking Cloudflare Access settings…")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Check connection" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Check connection" })).toBeEnabled());
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(scrollIntoViewMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      metadata.resolve({ status: "loaded", client_id: null });
+    });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAttribute("data-credential-failure-notice", "cloudflare_access");
+    await waitFor(() => expect(scrollIntoViewMock).toHaveBeenCalledTimes(1));
+    expect(scrollIntoViewMock.mock.contexts.at(-1)).toBe(alert);
+    expect(scrollIntoViewMock).toHaveBeenLastCalledWith({ block: "nearest" });
   });
 
   it("does not move the view when copying the server URL fails", async () => {

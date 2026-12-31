@@ -1,7 +1,8 @@
 import { cn } from "cn";
 import { Copy } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
 import type { CredentialFailureRevealRequest } from "@/components/settings/hooks/account-detail/account-detail-credentials-editor-state";
+import { useCredentialFailureReveal } from "@/components/settings/hooks/account-detail/use-credential-failure-reveal";
 import { ChangedFieldIndicator } from "@/components/settings/shared/changed-field-indicator";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
@@ -107,35 +108,11 @@ export function AccountCredentialsSectionView({
 
   const inputClass = (field: keyof ChangedFieldState) => inputClassFor(changed[field]);
   const accessory = (field: keyof ChangedFieldState) => indicatorFor(changed[field], changedFieldLabel);
-
-  useEffect(() => {
-    if (failureRevealRequest === null || failureRevealRequest === undefined) {
-      return;
-    }
-    const selector = `[data-credential-failure-notice="${failureRevealRequest.target}"]`;
-    let frame = 0;
-    let cancelled = false;
-    const reveal = () => {
-      if (cancelled) {
-        return;
-      }
-      const notice = document.querySelector<HTMLElement>(selector);
-      if (notice === null) {
-        return;
-      }
-      // 離脱確認などのモーダルが本文を inert にしている間は、閉じてから見せる
-      if (notice.closest("[inert]") !== null) {
-        frame = requestAnimationFrame(reveal);
-        return;
-      }
-      notice.scrollIntoView?.({ block: "nearest" });
-    };
-    reveal();
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(frame);
-    };
-  }, [failureRevealRequest]);
+  useCredentialFailureReveal(failureRevealRequest, {
+    hasPasswordNotice: Boolean(passwordFailureNotice),
+    hasSectionError: Boolean(sectionErrorMessage),
+    cloudflareAccess,
+  });
 
   return (
     <SettingsSection heading={heading} note={note} surface="flat" className="mb-6 sm:mb-7">
