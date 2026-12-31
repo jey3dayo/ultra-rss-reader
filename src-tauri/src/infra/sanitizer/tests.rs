@@ -457,6 +457,18 @@ fn decodes_character_references_the_way_browsers_do() {
     assert_eq!(decode_html_entities("a&nosuch;b"), "a&nosuch;b");
     assert_eq!(decode_html_entities("a&#x;b"), "a&#x;b");
     assert_eq!(decode_html_entities("a&#;b"), "a&#;b");
+    assert_eq!(decode_html_entities("a&Hat;b"), "a^b");
+    assert_eq!(decode_html_entities("a&hyphen;b"), "a&hyphen;b");
+    assert_eq!(decode_html_entities("a&tilde;b"), "a&tilde;b");
+    assert_eq!(decode_html_entities("a&#0;b"), "a\u{FFFD}b");
+    assert_eq!(decode_html_entities("a&#x80;b"), "a\u{20AC}b");
+    assert_eq!(decode_html_entities("a&#129;b"), "a\u{81}b");
+    assert_eq!(decode_html_entities("a&#xD800;b"), "a\u{FFFD}b");
+    assert_eq!(decode_html_entities("a&#x110000;b"), "a\u{FFFD}b");
+    assert_eq!(
+        decode_html_entities("a&#999999999999999999999;b"),
+        "a\u{FFFD}b"
+    );
 }
 
 #[test]
@@ -479,6 +491,14 @@ fn prefilter_leaves_comments_and_raw_text_untouched() {
     let textarea = "<textarea><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></textarea>";
     assert_eq!(prefilter_srcset_attributes(textarea), textarea);
 
+    let iframe =
+        "<iframe><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></iframe>";
+    assert_eq!(prefilter_srcset_attributes(iframe), iframe);
+
+    let title =
+        "<title><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></title>";
+    assert_eq!(prefilter_srcset_attributes(title), title);
+
     let mixed = format!("{comment}<img srcset=\"https://example.com/b.jpg 1x, vbscript:evil 2x\">");
     let output = prefilter_srcset_attributes(&mixed);
     assert!(
@@ -487,6 +507,46 @@ fn prefilter_leaves_comments_and_raw_text_untouched() {
     );
     assert!(output.contains("srcset=\"https://example.com/b.jpg 1x\""));
     assert!(!output.contains("vbscript:"));
+}
+
+#[test]
+fn prefilter_ends_comments_at_abrupt_and_bang_terminators() {
+    let abrupt = "<!--><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">";
+    let output = prefilter_srcset_attributes(abrupt);
+    assert!(
+        output.starts_with("<!-->"),
+        "abrupt comment should stay verbatim: {output}"
+    );
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "markup after an abrupt comment is real: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+
+    let bang = "<!-- x --!><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">";
+    let output = prefilter_srcset_attributes(bang);
+    assert!(
+        output.starts_with("<!-- x --!>"),
+        "bang-closed comment should stay verbatim: {output}"
+    );
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "markup after a bang-closed comment is real: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+}
+
+#[test]
+fn prefilter_treats_svg_title_children_as_markup() {
+    let input = "<svg><title><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></title></svg>";
+
+    let output = prefilter_srcset_attributes(input);
+
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "img inside an SVG title should be filtered: {output}"
+    );
+    assert!(!output.contains("javascript:"));
 }
 
 #[test]

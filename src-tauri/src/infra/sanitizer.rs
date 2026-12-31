@@ -106,7 +106,17 @@ fn filter_srcset(srcset: &str) -> Option<String> {
     (!filtered.is_empty()).then_some(filtered)
 }
 
-const RAW_TEXT_TAG_NAMES: &[&str] = &["script", "style", "textarea", "title"];
+const RAW_TEXT_TAG_NAMES: &[&str] = &[
+    "script",
+    "style",
+    "textarea",
+    "title",
+    "iframe",
+    "xmp",
+    "noembed",
+    "noframes",
+    "plaintext",
+];
 
 #[derive(Default)]
 struct PrefilterState {
@@ -114,6 +124,8 @@ struct PrefilterState {
     quote: Option<u8>,
     last_significant: Option<u8>,
     open_tag: Option<&'static str>,
+    open_svg: Option<bool>,
+    svg_depth: u32,
     raw_text: Option<&'static str>,
     in_comment: bool,
 }
@@ -153,9 +165,7 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
 
     while index < bytes.len() {
         if state.in_comment {
-            let end = find_subsequence(bytes, index, b"-->")
-                .map(|start| start + 3)
-                .unwrap_or(bytes.len());
+            let end = comment_end(bytes, index).unwrap_or(bytes.len());
             out.extend_from_slice(&bytes[index..end]);
             index = end;
             state.in_comment = false;
@@ -188,10 +198,16 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
         let was_in_tag = state.in_tag;
         if state.consume_plain(byte) {
             if !was_in_tag && state.in_tag {
-                state.open_tag = raw_text_tag_at(bytes, index);
+                state.open_tag = raw_text_tag_at(bytes, index, state.svg_depth > 0);
+                state.open_svg = svg_tag_at(bytes, index);
                 state.last_significant = None;
             } else if was_in_tag && !state.in_tag {
                 state.raw_text = state.open_tag.take();
+                match state.open_svg.take() {
+                    Some(true) if bytes[index - 1] != b'/' => state.svg_depth += 1,
+                    Some(false) => state.svg_depth = state.svg_depth.saturating_sub(1),
+                    _ => {}
+                }
                 state.last_significant = None;
             } else if state.in_tag && byte != b'<' && !byte.is_ascii_whitespace() {
                 state.last_significant = Some(byte);
@@ -244,15 +260,61 @@ fn is_tag_name_boundary(byte: Option<u8>) -> bool {
 }
 
 /// Returns the raw-text tag name when a start tag for one opens at
-/// `index`, which must point at its `<`.
-fn raw_text_tag_at(bytes: &[u8], index: usize) -> Option<&'static str> {
+/// `index`, which must point at its `<`. Inside SVG content, `title`
+/// is a regular element whose children are markup, not raw text.
+fn raw_text_tag_at(bytes: &[u8], index: usize, in_svg: bool) -> Option<&'static str> {
     let rest = &bytes[index + 1..];
     RAW_TEXT_TAG_NAMES.iter().copied().find(|name| {
+        if in_svg && *name == "title" {
+            return false;
+        }
         let name_bytes = name.as_bytes();
         rest.len() > name_bytes.len()
             && rest[..name_bytes.len()].eq_ignore_ascii_case(name_bytes)
             && is_tag_name_boundary(rest.get(name_bytes.len()).copied())
     })
+}
+
+/// Returns `Some(true)` for an `<svg>` start tag and `Some(false)` for
+/// an `</svg>` end tag at `index`, which must point at the `<`.
+fn svg_tag_at(bytes: &[u8], index: usize) -> Option<bool> {
+    let rest = &bytes[index + 1..];
+    let (is_end, rest) = match rest.first() {
+        Some(b'/') => (true, &rest[1..]),
+        _ => (false, rest),
+    };
+    if rest.len() > 3
+        && rest[..3].eq_ignore_ascii_case(b"svg")
+        && is_tag_name_boundary(rest.get(3).copied())
+    {
+        Some(!is_end)
+    } else {
+        None
+    }
+}
+
+/// Returns the offset just past a comment's terminator. `from` is the
+/// offset just after the opening `<!--`. Besides `-->` and `--!>`, the
+/// tokenizer also closes a comment abruptly at `<!-->` and `<!--->`.
+fn comment_end(bytes: &[u8], from: usize) -> Option<usize> {
+    let rest = bytes.get(from..)?;
+    if rest.starts_with(b">") {
+        return Some(from + 1);
+    }
+    if rest.starts_with(b"->") {
+        return Some(from + 2);
+    }
+    let mut cursor = from;
+    while let Some(start) = find_subsequence(bytes, cursor, b"--") {
+        if bytes.get(start + 2) == Some(&b'>') {
+            return Some(start + 3);
+        }
+        if bytes.get(start + 2) == Some(&b'!') && bytes.get(start + 3) == Some(&b'>') {
+            return Some(start + 4);
+        }
+        cursor = start + 1;
+    }
+    None
 }
 
 /// Finds the end tag closing a raw-text element, returning the offset
@@ -394,17 +456,23 @@ fn decode_character_reference(input: &str) -> Option<(char, usize)> {
             Some(b'x' | b'X') => (16, 3),
             _ => (10, 2),
         };
-        let digits_end = input[digits_start..]
+        let digits = &input[digits_start..];
+        let digits_len = digits
             .find(|character: char| !character.is_digit(radix))
-            .map(|offset| digits_start + offset)
-            .unwrap_or(input.len());
-        if digits_end == digits_start {
+            .unwrap_or(digits.len());
+        if digits_len == 0 {
             return None;
         }
-        let value = u32::from_str_radix(&input[digits_start..digits_end], radix).ok()?;
-        let character = char::from_u32(value)?;
+        let mut value: u32 = 0;
+        for character in digits[..digits_len].chars() {
+            let digit = character
+                .to_digit(radix)
+                .expect("digit run only holds digits");
+            value = (value * radix + digit).min(0x11_0000);
+        }
+        let digits_end = digits_start + digits_len;
         let consumed = digits_end + usize::from(bytes.get(digits_end) == Some(&b';'));
-        return Some((character, consumed));
+        return Some((numeric_character_reference_char(value), consumed));
     }
 
     let name_end = input[1..]
@@ -424,6 +492,44 @@ fn decode_character_reference(input: &str) -> Option<(char, usize)> {
     legacy_named_character_reference(name).map(|character| (character, name_end))
 }
 
+/// Maps a numeric character reference value the way the HTML tokenizer
+/// does: null, surrogates and out-of-range values become U+FFFD, and the
+/// C1 range follows the Windows-1252 replacement table.
+fn numeric_character_reference_char(value: u32) -> char {
+    match value {
+        0x00 => '\u{FFFD}',
+        0x80 => '\u{20AC}',
+        0x82 => '\u{201A}',
+        0x83 => '\u{0192}',
+        0x84 => '\u{201E}',
+        0x85 => '\u{2026}',
+        0x86 => '\u{2020}',
+        0x87 => '\u{2021}',
+        0x88 => '\u{02C6}',
+        0x89 => '\u{2030}',
+        0x8A => '\u{0160}',
+        0x8B => '\u{2039}',
+        0x8C => '\u{0152}',
+        0x8E => '\u{017D}',
+        0x91 => '\u{2018}',
+        0x92 => '\u{2019}',
+        0x93 => '\u{201C}',
+        0x94 => '\u{201D}',
+        0x95 => '\u{2022}',
+        0x96 => '\u{2013}',
+        0x97 => '\u{2014}',
+        0x98 => '\u{02DC}',
+        0x99 => '\u{2122}',
+        0x9A => '\u{0161}',
+        0x9B => '\u{203A}',
+        0x9C => '\u{0153}',
+        0x9E => '\u{017E}',
+        0x9F => '\u{0178}',
+        0xD800..=0xDFFF => '\u{FFFD}',
+        _ => char::from_u32(value).unwrap_or('\u{FFFD}'),
+    }
+}
+
 /// Named references whose replacement is a single ASCII character.
 fn named_ascii_character_reference(name: &str) -> Option<char> {
     Some(match name {
@@ -441,7 +547,6 @@ fn named_ascii_character_reference(name: &str) -> Option<char> {
         "ast" => '*',
         "plus" => '+',
         "comma" => ',',
-        "hyphen" => '-',
         "period" => '.',
         "sol" => '/',
         "colon" => ':',
@@ -454,13 +559,12 @@ fn named_ascii_character_reference(name: &str) -> Option<char> {
         "lsqb" => '[',
         "bsol" => '\\',
         "rsqb" => ']',
-        "hat" => '^',
+        "Hat" => '^',
         "lowbar" => '_',
         "grave" => '`',
         "lcub" => '{',
         "verbar" => '|',
         "rcub" => '}',
-        "tilde" => '~',
         _ => return None,
     })
 }
