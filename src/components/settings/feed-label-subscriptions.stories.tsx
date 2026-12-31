@@ -52,12 +52,44 @@ const tag: FeedTagDto = {
   feed_ids: feeds.slice(0, 9).map((feed) => feed.id),
 };
 
-function setupStoryFeeds() {
-  let assignedIds = [...tag.feed_ids];
+const manyFeeds: FeedDto[] = Array.from({ length: 126 }, (_, index) => {
+  const number = String(index + 1).padStart(3, "0");
+  const id = `many-feed-${number}`;
+  const host = `feed-${number}.example`;
+  return {
+    id,
+    account_id: accountId,
+    folder_id: null,
+    remote_id: null,
+    title: `Assigned Feed ${number}`,
+    url: `https://${host}/feed.xml`,
+    site_url: `https://${host}`,
+    icon_url: null,
+    unread_count: 0,
+    reader_mode: "inherit",
+    web_preview_mode: "inherit",
+    created_at: null,
+  };
+});
+
+const manyTag: FeedTagDto = {
+  id: "many",
+  account_id: accountId,
+  name: "@Many Reads",
+  feed_ids: manyFeeds.map((feed) => feed.id),
+};
+
+type StoryFeedFixture = {
+  feeds: readonly FeedDto[];
+  tag: FeedTagDto;
+};
+
+function setupStoryFeeds({ feeds: fixtureFeeds, tag: fixtureTag }: StoryFeedFixture) {
+  let assignedIds = [...fixtureTag.feed_ids];
   const restore = installStoryRuntimeTauriInternals();
   mockIPC((command, payload) => {
-    if (command === "list_feeds") return feeds;
-    if (command === "list_feed_tags") return [{ ...tag, feed_ids: assignedIds }];
+    if (command === "list_feeds") return fixtureFeeds;
+    if (command === "list_feed_tags") return [{ ...fixtureTag, feed_ids: assignedIds }];
     if (command === "add_feed_tag_links" || command === "remove_feed_tag_links") {
       const { feedIds } = parseWithSchema(addFeedTagLinksArgs, payload);
       assignedIds =
@@ -89,7 +121,8 @@ const meta = {
     tag,
     onBack: fn(),
   },
-  beforeEach: async () => setupStoryFeeds(),
+  beforeEach: async ({ args, parameters }) =>
+    setupStoryFeeds(parameters.feedFixture === "many" ? { feeds: manyFeeds, tag: manyTag } : { feeds, tag: args.tag }),
   decorators: [
     (Story) => (
       <div className="h-[640px] w-full max-w-[760px] bg-background p-4">
@@ -148,5 +181,46 @@ export const AssignedSelectionAll: Story = {
       await expect(checkbox.closest("label")).toHaveClass("bg-surface-selected");
     }
     await expect(canvas.getByRole("status")).toHaveTextContent("9 selected");
+  },
+};
+
+export const ManyAssignedFeeds: Story = {
+  args: { tag: manyTag },
+  parameters: { feedFixture: "many" },
+  play: async ({ canvasElement, canvas, userEvent }) => {
+    const heading = await canvas.findByRole("heading", { name: "@Many Reads" });
+    const back = canvas.getByRole("button", { name: "Back" });
+    await expect(canvas.getByText("126 subscriptions")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Add subscriptions" })).toBeVisible();
+    expect(heading.getBoundingClientRect().bottom).toBeLessThanOrEqual(back.getBoundingClientRect().top);
+
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Assigned Feed 001" }));
+    const footer = canvas.getByTestId("feed-label-assigned-footer");
+    const removeButton = canvas.getByRole("button", { name: "Remove tag" });
+    await expect(footer).toHaveTextContent("1 selected");
+    await expect(removeButton).toBeEnabled();
+
+    const viewport = canvasElement.querySelector(
+      '[data-testid="settings-content-scroll-area"] [data-slot="scroll-area-viewport"]',
+    );
+    if (!(viewport instanceof HTMLElement)) throw new Error("Expected scroll viewport");
+    const maxScroll = viewport.scrollHeight - viewport.clientHeight;
+    expect(maxScroll).toBeGreaterThan(0);
+
+    const positions = [0, Math.round(maxScroll / 2), maxScroll];
+    const footerTops: number[] = [];
+    for (const scrollTop of positions) {
+      viewport.scrollTop = scrollTop;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(Math.round(viewport.scrollTop)).toBeGreaterThanOrEqual(scrollTop - 1);
+      await expect(removeButton).toBeVisible();
+      await expect(footer).toHaveTextContent("1 selected");
+      const footerRect = footer.getBoundingClientRect();
+      const containerRect = canvasElement.getBoundingClientRect();
+      expect(footerRect.top).toBeGreaterThanOrEqual(containerRect.top);
+      expect(footerRect.bottom).toBeLessThanOrEqual(containerRect.bottom + 1);
+      footerTops.push(Math.round(footerRect.top));
+    }
+    expect(new Set(footerTops).size).toBe(1);
   },
 };
