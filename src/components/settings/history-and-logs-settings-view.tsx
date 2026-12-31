@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { NotificationHistorySeverity } from "@/api/schemas";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
@@ -64,6 +64,17 @@ export function HistoryAndLogsSettingsView({
   onReload,
   logDirectorySection,
 }: HistoryAndLogsSettingsViewProps) {
+  const emptyStateRef = useRef<HTMLParagraphElement>(null);
+  const previousEntryCountRef = useRef(entries.length);
+
+  useEffect(() => {
+    const previousEntryCount = previousEntryCountRef.current;
+    previousEntryCountRef.current = entries.length;
+    if (status === "ready" && previousEntryCount > 0 && entries.length === 0) {
+      emptyStateRef.current?.focus();
+    }
+  }, [entries.length, status]);
+
   return (
     <SettingsContentLayout title={title} outerTestId="history-and-logs-settings-root">
       <div className="grid min-w-0 gap-3.5">
@@ -104,7 +115,9 @@ export function HistoryAndLogsSettingsView({
               </div>
             </div>
           ) : entries.length === 0 ? (
-            <p className="wrap-anywhere text-sm leading-[1.5] text-foreground-soft">{emptyLabel}</p>
+            <p ref={emptyStateRef} tabIndex={-1} className="wrap-anywhere text-sm leading-[1.5] text-foreground-soft">
+              {emptyLabel}
+            </p>
           ) : (
             <ul className="min-w-0 space-y-2.5" aria-label={failuresHeading}>
               {entries.map((entry) => (

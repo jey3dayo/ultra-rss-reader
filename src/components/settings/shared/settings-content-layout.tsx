@@ -3,11 +3,7 @@ import { type CSSProperties, createContext, type ReactNode, use, useId } from "r
 import { useScrollOverflowState } from "@/components/settings/hooks/use-scroll-overflow-state";
 import { FOCUSABLE_HEADING_CLASS_NAME } from "@/constants";
 import { ScrollArea } from "@/design-system";
-import {
-  SETTINGS_DIVIDER_CLASS,
-  SETTINGS_PANE_INSET_CLASS,
-  SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS,
-} from "./settings-surface";
+import { SETTINGS_DIVIDER_CLASS, SETTINGS_PANE_INSET_CLASS } from "./settings-surface";
 
 const HIDDEN_SCROLLBAR_CLASS = "[&>[data-slot='scroll-area-scrollbar']]:hidden";
 const STABLE_BOTH_EDGES_SCROLLBAR_GUTTER_CLASS =
@@ -63,16 +59,16 @@ function SettingsContentHeader({
     ? { "data-settings-control": titleControlId, tabIndex: -1 }
     : { "data-settings-control": undefined, tabIndex: undefined };
   return (
+    // Fixed header scrolls inside a capped height so a wrapped title cannot consume the body and footer on short viewports.
     <header
       data-testid="settings-content-header"
       className={cn(
-        "flex min-h-[4rem] shrink-0 items-center py-0 backdrop-blur-sm",
+        "flex max-h-[min(8rem,30dvh)] min-h-[4rem] shrink-0 items-center overflow-x-hidden overflow-y-auto py-0 backdrop-blur-sm [scrollbar-gutter:stable_both-edges]",
         SETTINGS_DIVIDER_CLASS,
-        SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS,
       )}
       style={{ backgroundColor: "var(--settings-shell-content-header)" }}
     >
-      <div className={cn("flex min-h-10 w-full flex-wrap items-center gap-2 py-2", SETTINGS_PANE_INSET_CLASS)}>
+      <div className={cn("my-auto flex min-h-10 w-full flex-wrap items-center gap-2 py-2", SETTINGS_PANE_INSET_CLASS)}>
         <div className="min-w-0">
           <h2
             id={titleId}

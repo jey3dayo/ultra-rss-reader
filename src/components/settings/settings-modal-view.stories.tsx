@@ -24,6 +24,7 @@ import { denseNarrowViewportParameters } from "@/components/storybook/viewport-f
 import { FeedTagIcon, LabeledSelectRow, TAG_COLOR_PRESETS } from "@/design-system";
 import i18n from "@/lib/i18n";
 import { parseWithSchema } from "@/schemas/parse";
+import { AccountActionBar } from "./account-detail/account-action-bar";
 import { AccountDetailView } from "./account-detail/view";
 import { AccountsNavView } from "./accounts-nav-view";
 import { AddAccountForm } from "./add-account/controller";
@@ -860,6 +861,42 @@ function CategoryAlignmentPreview() {
     </StoryQueryClientProvider>
   );
 }
+
+const hundredCharacterAccountTitle = "長いアカウント表示名".repeat(10);
+
+export const LongTitleWithActionFooter: Story = {
+  tags: ["!autodocs"],
+  args: {
+    title: "設定",
+    closeLabel: "設定を閉じる",
+    loadingLabel: "読み込み中…",
+    accountsHeading: "アカウント",
+    navigation: <DefaultNavigation />,
+    accountsNavigation: <DefaultAccountsNavigation />,
+    content: (
+      <AccountDetailView
+        {...categoryAlignmentAccountDetailProps}
+        title={hundredCharacterAccountTitle}
+        footer={
+          <AccountActionBar
+            hasUnsavedChanges={false}
+            running={false}
+            message="未保存の変更があります"
+            discardLabel="破棄"
+            saveAndTestLabel="保存して接続確認"
+            testConnectionLabel="接続確認"
+            testingLabel="確認中…"
+            connectionVerified={false}
+            connectionVerifiedLabel="接続確認済み"
+            onDiscard={fn()}
+            onTestConnection={fn()}
+          />
+        }
+      />
+    ),
+    contentResetKey: "long-title-with-action-footer::account-detail",
+  },
+};
 
 export const CategoryAlignment: Story = {
   tags: ["!autodocs"],

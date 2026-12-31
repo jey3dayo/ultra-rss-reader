@@ -67,6 +67,9 @@ describe("HistoryAndLogsSettings clear flow", () => {
       expect(recorder.calls).toContainEqual({ cmd: "clear_notification_history", args: {} });
     });
     expect(await screen.findByText("No warning or error records have been recorded.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("No warning or error records have been recorded.")).toHaveFocus();
+    });
     expect(screen.queryByRole("button", { name: "Clear records" })).not.toBeInTheDocument();
     expect(await screen.findByTestId("test-toast-host")).toHaveTextContent("Warning and error records cleared.");
   });

@@ -210,6 +210,35 @@ describe("HistoryAndLogsSettingsView", () => {
     expect(clearButton).toHaveAttribute("aria-busy", "true");
   });
 
+  it("moves focus to the empty state when clearing removes the last record", () => {
+    const { rerender } = render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} clearing />);
+
+    rerender(<HistoryAndLogsSettingsView {...baseProps} entries={[]} clearing={false} />);
+
+    const emptyState = screen.getByText("No failed notifications have been recorded.");
+    expect(emptyState).toHaveAttribute("tabindex", "-1");
+    expect(emptyState).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Clear records" })).not.toBeInTheDocument();
+  });
+
+  it("keeps focus unchanged while clearing fails and the records remain", () => {
+    const { rerender } = render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} clearing />);
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+
+    rerender(<HistoryAndLogsSettingsView {...baseProps} entries={entries} clearing={false} />);
+    expect(screen.getByRole("button", { name: "Clear records" })).toBeInTheDocument();
+    expect(outside).toHaveFocus();
+    outside.remove();
+  });
+
+  it("does not move focus to an initially empty state", () => {
+    render(<HistoryAndLogsSettingsView {...baseProps} entries={[]} />);
+
+    expect(screen.getByText("No failed notifications have been recorded.")).not.toHaveFocus();
+  });
+
   it("invokes onClear when the clear button is pressed", async () => {
     const user = userEvent.setup();
     const onClear = vi.fn();

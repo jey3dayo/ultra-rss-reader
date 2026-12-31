@@ -145,8 +145,29 @@ describe("AccountActionBar", () => {
     render(<AccountActionBar {...buildProps({ hasUnsavedChanges: true })} />);
 
     expect(screen.getByTestId("account-action-bar").firstElementChild?.lastElementChild).toHaveClass(
+      "flex",
+      "w-full",
+      "justify-end",
       "sm:ms-auto",
       "sm:w-auto",
     );
+  });
+
+  it.each([
+    ["clean", {}],
+    ["checking", { running: true }],
+    ["verified", { connectionVerified: true }],
+  ])("keeps the standalone check button on the card content trailing edge when %s", (_label, overrides) => {
+    render(<AccountActionBar {...buildProps(overrides)} />);
+
+    const bar = screen.getByTestId("account-action-bar");
+    const row = bar.firstElementChild;
+    const actionWrapper = row?.lastElementChild;
+    const button = screen.getByRole("button");
+
+    expect(row).toHaveClass("w-full", "px-[calc(1.25rem+1px+1rem)]", "sm:px-[calc(1.5rem+1px+1.25rem)]");
+    expect(actionWrapper).toHaveClass("flex", "w-full", "justify-end", "sm:ms-auto", "sm:w-auto");
+    expect(actionWrapper).toContainElement(button);
+    expect(button.parentElement).toBe(actionWrapper);
   });
 });

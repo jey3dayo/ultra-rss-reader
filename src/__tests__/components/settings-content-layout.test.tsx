@@ -23,11 +23,11 @@ describe("SettingsContentLayout", () => {
       "min-h-[4rem]",
       "py-0",
       "items-center",
-      "overflow-hidden",
+      "overflow-y-auto",
       "[scrollbar-gutter:stable_both-edges]",
     );
-    expect(header).not.toHaveClass("justify-center", "border-b");
-    expect(header.firstElementChild).toHaveClass("w-full", "px-5", "sm:px-6");
+    expect(header).not.toHaveClass("justify-center", "border-b", "overflow-hidden");
+    expect(header.firstElementChild).toHaveClass("w-full", "my-auto", "px-5", "sm:px-6");
     expect(header.firstElementChild).not.toHaveClass("max-w-[640px]", "sm:px-8");
     expect(title).toHaveClass(
       "text-[22px]",
@@ -66,6 +66,34 @@ describe("SettingsContentLayout", () => {
       "text-[color:var(--settings-shell-section-label)]",
       "text-(length:--font-size-sm)",
     );
+  });
+
+  it("caps and scrolls the header so a 100-character Japanese title stays readable above a fixed footer", () => {
+    const longTitle = "長いアカウント表示名".repeat(11);
+    render(
+      <SettingsContentLayout
+        title={longTitle}
+        headerSummary={<button type="button">Reset</button>}
+        footer={<button type="button">Save</button>}
+      >
+        <div>Body</div>
+      </SettingsContentLayout>,
+    );
+
+    const header = screen.getByTestId("settings-content-header");
+    const title = screen.getByTestId("settings-content-title");
+
+    expect(header).toHaveClass("max-h-[min(8rem,30dvh)]", "overflow-y-auto", "shrink-0");
+    expect(title).toHaveTextContent(longTitle);
+    expect(title).toHaveClass("wrap-anywhere");
+    expect(header.firstElementChild).toHaveClass("my-auto", "flex-wrap");
+    expect(screen.getByRole("button", { name: "Reset" }).parentElement).toHaveClass(
+      "ms-auto",
+      "flex-wrap",
+      "justify-end",
+    );
+    expect(screen.getByTestId("settings-content-scroll-area")).toHaveClass("h-full", "min-h-0");
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
   });
 
   it("aligns the header summary to the trailing edge and lets it wrap", () => {

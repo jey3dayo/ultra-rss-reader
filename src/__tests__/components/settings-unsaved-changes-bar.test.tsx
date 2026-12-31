@@ -92,7 +92,14 @@ describe("SettingsUnsavedChangesBar", () => {
       />,
     );
 
-    expect(screen.getByTestId("settings-unsaved-changes-bar").lastElementChild).toHaveClass("sm:ms-auto", "sm:w-auto");
+    expect(screen.getByTestId("settings-unsaved-changes-bar").lastElementChild).toHaveClass(
+      "flex",
+      "w-full",
+      "justify-end",
+      "sm:ms-auto",
+      "sm:w-auto",
+    );
+    expect(screen.getByTestId("settings-unsaved-changes-bar")).toHaveClass("sm:justify-between");
   });
 
   it("calls onDiscard when the discard button is clicked", async () => {
