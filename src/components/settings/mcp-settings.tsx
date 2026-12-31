@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
-import { SETTINGS_DETAIL_MAX_WIDTH_CLASS } from "@/components/settings/shared/settings-surface";
 import { LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
@@ -13,12 +12,7 @@ import { LocalMcpAccessSetting } from "./account-detail/local-mcp-access-setting
 export function McpSettings() {
   const { t } = useTranslation("settings");
   return (
-    <SettingsContentLayout
-      title={t("nav.mcp")}
-      titleLayout="stacked-left"
-      maxWidthClassName={SETTINGS_DETAIL_MAX_WIDTH_CLASS}
-      titleControlId="mcp-account"
-    >
+    <SettingsContentLayout title={t("nav.mcp")} titleControlId="mcp-account">
       <McpAccountSettings />
     </SettingsContentLayout>
   );

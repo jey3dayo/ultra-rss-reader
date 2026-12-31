@@ -65,13 +65,7 @@ export function HistoryAndLogsSettingsView({
   logDirectorySection,
 }: HistoryAndLogsSettingsViewProps) {
   return (
-    <SettingsContentLayout
-      title={title}
-      titleLayout="stacked-left"
-      maxWidthClassName="max-w-[760px]"
-      alignTitleToCardContent="compact"
-      outerTestId="history-and-logs-settings-root"
-    >
+    <SettingsContentLayout title={title} outerTestId="history-and-logs-settings-root">
       <div className="grid min-w-0 gap-3.5">
         {logDirectorySection}
         <SettingsSection
