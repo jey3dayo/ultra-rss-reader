@@ -100,6 +100,20 @@ function setup(
   return recorder.calls;
 }
 
+it("uses the unified full-width layout for the no-account branch", async () => {
+  const recorder = createTauriMockCallRecorder((command) => (command === "list_accounts" ? [] : undefined));
+  setupTauriMocks(recorder.handler);
+  useUiStore.setState({ selectedAccountId: null });
+  const { wrapper } = createQueryWrapper();
+  const { container } = render(<FeedLabelsSettings />, { wrapper });
+
+  expect(await screen.findByText("Add an account to manage its feed tags.")).toBeVisible();
+  const scrollContent = container.querySelector('[data-slot="scroll-area-content"]');
+  expect(scrollContent).toHaveClass("w-full", "px-5", "sm:px-6");
+  expect(scrollContent).not.toHaveClass("max-w-[640px]", "mx-auto");
+  expect(screen.getByTestId("settings-content-header").firstElementChild).toHaveClass("px-5", "sm:px-6");
+});
+
 it("manages labels only in the chosen account and links FreshRSS sync to the sync settings", async () => {
   const user = userEvent.setup();
   const calls = setup();

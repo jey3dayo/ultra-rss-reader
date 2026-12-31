@@ -222,22 +222,26 @@ it("switches the detail when another feed tag is requested while one is open", a
   expect(screen.getByText("No subscriptions have this feed tag yet.")).toBeVisible();
 });
 
-it("constrains the detail to the settings column and pairs back with add in one toolbar row", async () => {
+it("uses the unified full-width detail layout and pairs back with add in one wrapping toolbar row", async () => {
   const user = userEvent.setup();
   setup();
   await openDetail(user, "Work", 1);
 
   const root = screen.getByTestId("feed-label-subscriptions-root");
   const scrollContent = root.querySelector('[data-slot="scroll-area-content"]');
-  expect(scrollContent).toHaveClass("max-w-[640px]", "mx-auto");
-  expect(screen.getByTestId("settings-content-header").firstElementChild).toHaveClass("px-[calc(1.25rem+1px+1rem)]");
+  expect(scrollContent).toHaveClass("w-full", "px-5", "sm:px-6");
+  expect(scrollContent).not.toHaveClass("max-w-[640px]", "mx-auto");
+  const header = screen.getByTestId("settings-content-header");
+  expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
+  expect(header.firstElementChild).not.toHaveClass("px-[calc(1.25rem+1px+1rem)]");
 
   const back = screen.getByRole("button", { name: "Back" });
   const addTrigger = screen.getByRole("button", { name: "Add subscriptions" });
   const toolbar = back.parentElement;
   if (!toolbar) throw new Error("Expected toolbar row");
   expect(toolbar).toBe(addTrigger.parentElement);
-  expect(toolbar).toHaveClass("justify-between", "items-center");
+  expect(toolbar).toHaveClass("flex-wrap", "justify-between", "items-center");
+  expect(addTrigger).toHaveClass("ms-auto");
   expect(back.compareDocumentPosition(addTrigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(addTrigger).toHaveAttribute("data-slot", "button");
   expect(addTrigger).toHaveClass("bg-surface-3");
@@ -297,8 +301,11 @@ it("keeps the assigned bulk action in the footer outside the scroll area with th
   const root = screen.getByTestId("feed-label-subscriptions-root");
   const scrollArea = within(root).getByTestId("settings-content-scroll-area");
   const footer = screen.getByTestId("feed-label-assigned-footer");
-  expect(footer).toHaveClass("border-t");
+  expect(footer).toHaveClass("border-t", "overflow-hidden", "[scrollbar-gutter:stable_both-edges]");
   expect(scrollArea.contains(footer)).toBe(false);
+  const footerRow = footer.firstElementChild;
+  expect(footerRow).toHaveClass("w-full", "px-[calc(1.25rem+1px+1rem)]", "sm:px-[calc(1.5rem+1px+1.25rem)]");
+  expect(footerRow).not.toHaveClass("max-w-[640px]", "mx-auto");
   expect(footer.querySelector(".justify-end")).not.toBeNull();
   const removeButton = within(footer).getByRole("button", { name: "Remove feed tag" });
   expect(removeButton).toBeDisabled();

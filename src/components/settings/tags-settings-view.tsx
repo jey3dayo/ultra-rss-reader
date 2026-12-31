@@ -13,10 +13,7 @@ import { SettingsActionButton } from "@/components/settings/shared/settings-acti
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import {
-  SETTINGS_DETAIL_MAX_WIDTH_CLASS,
-  SETTINGS_LIST_ROW_CLASS,
-} from "@/components/settings/shared/settings-surface";
+import { SETTINGS_LIST_ROW_CLASS } from "@/components/settings/shared/settings-surface";
 import { FeedTagIcon, SurfaceCard } from "@/design-system";
 import { buildTagOrderAfterDrop, buildTagOrderAfterMove } from "@/lib/tag/tag-order";
 import type { TagViewItem } from "@/lib/tags.types";
@@ -185,24 +182,19 @@ export function TagsSettingsView({
   };
 
   return (
-    <SettingsContentLayout
-      title={title}
-      subtitle={feedTagsHint}
-      titleLayout="stacked-left"
-      maxWidthClassName={SETTINGS_DETAIL_MAX_WIDTH_CLASS}
-      alignTitleToCardContent
-      outerTestId="tags-settings-root"
-    >
+    <SettingsContentLayout title={title} subtitle={feedTagsHint} outerTestId="tags-settings-root">
       <div className="space-y-5">
         {before}
-        {createForm}
-        <p
-          role="status"
-          aria-live="polite"
-          className="min-h-5 text-(length:--font-size-sm) leading-[1.4] text-foreground-soft"
-        >
-          {liveRegionMessage}
-        </p>
+        <div className="space-y-2">
+          {createForm}
+          <p
+            role="status"
+            aria-live="polite"
+            className="min-h-5 text-(length:--font-size-sm) leading-[1.4] text-foreground-soft"
+          >
+            {liveRegionMessage}
+          </p>
+        </div>
         <SettingsSection
           heading={savedHeading}
           headingAccessory={

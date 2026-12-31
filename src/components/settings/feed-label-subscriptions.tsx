@@ -10,7 +10,6 @@ import {
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
-import { SETTINGS_DETAIL_MAX_WIDTH_CLASS } from "@/components/settings/shared/settings-surface";
 import { Button } from "@/design-system";
 import { useChangeFeedTags } from "@/hooks/use-feed-tags";
 import { useFeeds } from "@/hooks/use-feeds";
@@ -140,9 +139,6 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
     <SettingsContentLayout
       title={tag.name}
       subtitle={t("labels.subscription_count", { count: tag.feed_ids.length })}
-      titleLayout="stacked-left"
-      maxWidthClassName={SETTINGS_DETAIL_MAX_WIDTH_CLASS}
-      alignTitleToCardContent
       outerTestId="feed-label-subscriptions-root"
       footer={
         feeds !== undefined && !adding ? (
@@ -157,7 +153,7 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
       }
     >
       <div className="space-y-5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <SettingsActionButton
             type="button"
             tone="subtle"
@@ -177,6 +173,7 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
               type="button"
               size="multiline"
               disabled={pending}
+              className="ms-auto"
               onClick={() => {
                 if (pending) return;
                 setAddError(null);
