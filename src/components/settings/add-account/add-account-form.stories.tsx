@@ -19,8 +19,8 @@ const meta = {
         <div
           className={
             context.viewMode === "docs"
-              ? "mx-auto w-full max-w-[440px] bg-background p-4"
-              : "mx-auto h-[820px] w-full max-w-[440px] overflow-auto bg-background p-4"
+              ? "mx-auto flex w-full max-w-[440px] flex-col bg-background p-4"
+              : "mx-auto flex h-[820px] w-full max-w-[440px] flex-col overflow-hidden bg-background p-4"
           }
         >
           <Story />

@@ -1,5 +1,7 @@
+import { cn } from "cn";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { MOTION_CONTENT_SWAP_CLASS_NAME, MOTION_DATA_PHASE_ATTRIBUTE, MOTION_PHASE_ENTERING } from "@/constants/motion";
 import type { AddAccountProviderKind } from "@/lib/account/add-account-form";
 import { useUiStore } from "@/stores/ui-store";
@@ -36,7 +38,7 @@ export function AddAccountForm({ initialKind, debugState, guardLeave }: AddAccou
       <div
         key={`config:${step.kind}`}
         {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
-        className={`min-h-0 flex-1 overflow-y-auto ${MOTION_CONTENT_SWAP_CLASS_NAME}`}
+        className={cn("flex min-h-0 flex-1 flex-col", MOTION_CONTENT_SWAP_CLASS_NAME)}
       >
         <AccountConfigForm kind={step.kind} onBack={handleBack} debugState={debugState} guardLeave={guardLeave} />
       </div>
@@ -47,13 +49,11 @@ export function AddAccountForm({ initialKind, debugState, guardLeave }: AddAccou
     <div
       key="pick"
       {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
-      className={`min-h-0 flex-1 overflow-y-auto p-6 ${MOTION_CONTENT_SWAP_CLASS_NAME}`}
+      className={cn("flex min-h-0 flex-1 flex-col", MOTION_CONTENT_SWAP_CLASS_NAME)}
     >
-      <ServicePicker
-        title={`${t("account.heading")}…`}
-        categories={buildServicePickerCategories(t)}
-        onSelect={handleSelect}
-      />
+      <SettingsContentLayout title={t("account.heading")} contentTestId="add-account-service-picker-layout">
+        <ServicePicker categories={buildServicePickerCategories(t)} onSelect={handleSelect} />
+      </SettingsContentLayout>
     </div>
   );
 }

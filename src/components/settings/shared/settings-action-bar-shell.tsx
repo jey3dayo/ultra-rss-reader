@@ -3,7 +3,6 @@ import { cn } from "cn";
 import type { ReactNode } from "react";
 import {
   SETTINGS_CARD_CONTENT_INSET_CLASS,
-  SETTINGS_DETAIL_MAX_WIDTH_CLASS,
   SETTINGS_DIVIDER_CLASS,
   SETTINGS_PANE_INSET_CLASS,
   SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS,
@@ -17,7 +16,7 @@ const settingsActionBarVariants = cva("flex shrink-0 flex-col gap-3 py-3 sm:flex
     },
     alignment: {
       pane: `border-t ${SETTINGS_PANE_INSET_CLASS}`,
-      "card-controls": `mx-auto w-full ${SETTINGS_DETAIL_MAX_WIDTH_CLASS} ${SETTINGS_CARD_CONTENT_INSET_CLASS}`,
+      "card-controls": `w-full ${SETTINGS_CARD_CONTENT_INSET_CLASS}`,
     },
   },
 });
@@ -58,7 +57,7 @@ export function SettingsActionBarShell({
       <section
         data-testid={testId}
         aria-label={label}
-        className={cn("shrink-0 border-t", SETTINGS_DIVIDER_CLASS)}
+        className={cn("shrink-0 border-t", SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS, SETTINGS_DIVIDER_CLASS)}
         style={{ backgroundColor: "var(--settings-shell-content)" }}
       >
         <div className={rowClassName}>{content}</div>

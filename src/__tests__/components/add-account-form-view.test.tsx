@@ -105,6 +105,7 @@ describe("AddAccountFormView", () => {
     );
 
     expect(screen.getByRole("heading", { level: 2, name: "Add account" })).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="scroll-area-content"]')).not.toHaveClass("max-w-[640px]");
     expect(screen.getByRole("combobox", { name: "Type" })).toHaveTextContent("FreshRSS");
     expect(screen.getByLabelText("Server URL")).toHaveValue("https://example.com");
     expect(screen.getByLabelText("Name")).toHaveClass("w-full");
@@ -326,6 +327,39 @@ describe("AddAccountFormView", () => {
 });
 
 describe("AccountConfigFormView", () => {
+  it("renders the shared page heading and keeps the back button outside the form", () => {
+    const { container } = render(
+      <AccountConfigFormView
+        title="FreshRSS"
+        backLabel="Back"
+        backAriaLabel="Back to services"
+        accountHeading="Account"
+        accountName={{
+          label: "Name",
+          name: "account-name",
+          value: "Work RSS",
+          placeholder: "FreshRSS",
+          onChange: () => {},
+          disabled: false,
+        }}
+        submitLabel="Add"
+        submittingLabel="Adding…"
+        cancelLabel="Cancel"
+        submitting={false}
+        onBack={() => {}}
+        onSubmit={() => {}}
+        onCancel={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { level: 2, name: "FreshRSS" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 3, name: "FreshRSS" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to services" }).closest("form")).toBeNull();
+    const scrollContent = container.querySelector('[data-slot="scroll-area-content"]');
+    expect(scrollContent).toHaveClass("w-full", "px-5", "sm:px-6");
+    expect(scrollContent).not.toHaveClass("max-w-[640px]", "mx-auto");
+  });
+
   it("uses native form submit semantics without browser navigation", () => {
     const onSubmit = vi.fn();
     const { container } = render(

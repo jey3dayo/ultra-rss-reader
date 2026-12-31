@@ -26,15 +26,13 @@ export type ServicePickerCategory = {
 };
 
 type ServicePickerProps = {
-  title: string;
   categories: ServicePickerCategory[];
   onSelect: (kind: AddAccountProviderKind) => void;
 };
 
-export function ServicePicker({ title, categories, onSelect }: ServicePickerProps) {
+export function ServicePicker({ categories, onSelect }: ServicePickerProps) {
   return (
     <div data-testid="service-picker-surface" className={cn("p-4 sm:p-6", SETTINGS_INFO_SURFACE_CLASS)}>
-      <h2 className="mb-6 text-center text-lg font-semibold">{title}</h2>
       <div className="space-y-4">
         {categories.map((category) => {
           const labelId = `service-category-${category.id}`;
