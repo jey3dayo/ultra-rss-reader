@@ -6,7 +6,12 @@ import { SettingsLoadingActionButton } from "@/components/settings/settings-load
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SETTINGS_DIVIDER_CLASS, SETTINGS_LIST_ROW_CLASS } from "@/components/settings/shared/settings-surface";
+import {
+  SETTINGS_CARD_CONTENT_INSET_CLASS,
+  SETTINGS_DETAIL_MAX_WIDTH_CLASS,
+  SETTINGS_DIVIDER_CLASS,
+  SETTINGS_LIST_ROW_CLASS,
+} from "@/components/settings/shared/settings-surface";
 import { Checkbox, Input } from "@/design-system";
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
 
@@ -63,42 +68,62 @@ type FeedLabelAssignedSectionProps = {
   feeds: readonly FeedDto[];
   selected: ReadonlySet<string>;
   pending: boolean;
-  pendingKind: PendingKind;
-  error: string | null;
   onToggle: (feedId: string, checked: boolean) => void;
-  onRemove: () => void;
 };
 
-export function FeedLabelAssignedSection({
-  feeds,
-  selected,
-  pending,
-  pendingKind,
-  error,
-  onToggle,
-  onRemove,
-}: FeedLabelAssignedSectionProps) {
+export function FeedLabelAssignedSection({ feeds, selected, pending, onToggle }: FeedLabelAssignedSectionProps) {
   const { t } = useTranslation("settings");
-  const { t: tc } = useTranslation("common");
   return (
     <SettingsSection
       heading={t("labels.assigned_heading")}
       headingAccessory={<span className="text-xs tabular-nums text-foreground-muted">{feeds.length}</span>}
       surface="flat"
     >
-      <div className="space-y-3">
-        {feeds.length === 0 ? (
-          <p className="text-sm text-foreground-soft">{t("labels.assigned_empty")}</p>
-        ) : (
-          <FeedChecklist feeds={feeds} selected={selected} disabled={pending} onToggle={onToggle} />
+      {feeds.length === 0 ? (
+        <p className="text-sm text-foreground-soft">{t("labels.assigned_empty")}</p>
+      ) : (
+        <FeedChecklist feeds={feeds} selected={selected} disabled={pending} onToggle={onToggle} />
+      )}
+    </SettingsSection>
+  );
+}
+
+type FeedLabelRemoveActionBarProps = {
+  selectedCount: number;
+  pending: boolean;
+  pendingKind: PendingKind;
+  error: string | null;
+  onRemove: () => void;
+};
+
+export function FeedLabelRemoveActionBar({
+  selectedCount,
+  pending,
+  pendingKind,
+  error,
+  onRemove,
+}: FeedLabelRemoveActionBarProps) {
+  const { t } = useTranslation("settings");
+  const { t: tc } = useTranslation("common");
+  return (
+    <section
+      data-testid="feed-label-assigned-footer"
+      aria-label={t("labels.assigned_heading")}
+      className={cn("shrink-0 border-t", SETTINGS_DIVIDER_CLASS)}
+      style={{ backgroundColor: "var(--settings-shell-content)" }}
+    >
+      <div
+        className={cn(
+          "mx-auto flex w-full flex-col gap-2 py-3",
+          SETTINGS_DETAIL_MAX_WIDTH_CLASS,
+          SETTINGS_CARD_CONTENT_INSET_CLASS,
         )}
-        <div
-          data-testid="feed-label-assigned-footer"
-          className={cn("flex flex-wrap items-center justify-end gap-2 border-t pt-3", SETTINGS_DIVIDER_CLASS)}
-        >
-          {selected.size > 0 ? (
+      >
+        {error ? <SettingsErrorCard message={error} ariaLive="assertive" /> : null}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {selectedCount > 0 ? (
             <span role="status" className="text-xs tabular-nums text-foreground-soft">
-              {t("labels.selected_count", { count: selected.size })}
+              {t("labels.selected_count", { count: selectedCount })}
             </span>
           ) : null}
           <SettingsLoadingActionButton
@@ -106,15 +131,14 @@ export function FeedLabelAssignedSection({
             size="compact"
             loading={pendingKind === "remove"}
             loadingLabel={tc("saving")}
-            disabled={selected.size === 0 || pending}
+            disabled={selectedCount === 0 || pending}
             onClick={onRemove}
           >
             {t("labels.remove_action")}
           </SettingsLoadingActionButton>
         </div>
-        {error ? <SettingsErrorCard message={error} ariaLive="assertive" /> : null}
       </div>
-    </SettingsSection>
+    </section>
   );
 }
 

@@ -2,11 +2,16 @@ import { ChevronLeft, Plus } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagDto } from "@/api/tauri-commands";
-import { FeedLabelAddSection, FeedLabelAssignedSection } from "@/components/settings/feed-label-subscription-sections";
+import {
+  FeedLabelAddSection,
+  FeedLabelAssignedSection,
+  FeedLabelRemoveActionBar,
+} from "@/components/settings/feed-label-subscription-sections";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SETTINGS_DETAIL_MAX_WIDTH_CLASS } from "@/components/settings/shared/settings-surface";
+import { Button } from "@/design-system";
 import { useChangeFeedTags } from "@/hooks/use-feed-tags";
 import { useFeeds } from "@/hooks/use-feeds";
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
@@ -139,6 +144,17 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
       maxWidthClassName={SETTINGS_DETAIL_MAX_WIDTH_CLASS}
       alignTitleToCardContent
       outerTestId="feed-label-subscriptions-root"
+      footer={
+        feeds !== undefined && !adding ? (
+          <FeedLabelRemoveActionBar
+            selectedCount={selectedAssigned.length}
+            pending={pending}
+            pendingKind={pendingKind}
+            error={removeError}
+            onRemove={() => void removeSelected()}
+          />
+        ) : undefined
+      }
     >
       <div className="space-y-5">
         <div className="flex items-center justify-between gap-2">
@@ -156,10 +172,10 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
             {tc("back")}
           </SettingsActionButton>
           {feeds !== undefined && !adding ? (
-            <SettingsActionButton
+            <Button
               ref={addTriggerRef}
               type="button"
-              size="standalone"
+              size="multiline"
               onClick={() => {
                 setAddError(null);
                 setAdding(true);
@@ -167,7 +183,7 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
             >
               <Plus className="size-4" aria-hidden="true" />
               {t("labels.add_trigger")}
-            </SettingsActionButton>
+            </Button>
           ) : null}
         </div>
 
@@ -197,13 +213,10 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
               feeds={assignedFeeds}
               selected={selectedAssignedSet}
               pending={pending}
-              pendingKind={pendingKind}
-              error={removeError}
               onToggle={(feedId, checked) => {
                 setRemoveError(null);
                 setSelectedAssigned((current) => toggleId(current, feedId, checked));
               }}
-              onRemove={() => void removeSelected()}
             />
 
             {adding ? (

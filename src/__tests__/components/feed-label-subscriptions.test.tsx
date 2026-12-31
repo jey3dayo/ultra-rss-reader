@@ -239,6 +239,8 @@ it("constrains the detail to the settings column and pairs back with add in one 
   expect(toolbar).toBe(addTrigger.parentElement);
   expect(toolbar).toHaveClass("justify-between", "items-center");
   expect(back.compareDocumentPosition(addTrigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(addTrigger).toHaveAttribute("data-slot", "button");
+  expect(addTrigger).toHaveClass("bg-surface-3");
   const assignedHeading = screen.getByRole("heading", { name: "Assigned subscriptions" });
   expect(toolbar.compareDocumentPosition(assignedHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -287,13 +289,17 @@ it("uses neutral checkboxes and tints the selected row surface in assigned and c
   expect(candidate.closest("label")).toHaveClass("bg-surface-selected");
 });
 
-it("renders the assigned bulk action as a right-aligned card footer with the selection count", async () => {
+it("keeps the assigned bulk action in the footer outside the scroll area with the selection count", async () => {
   const user = userEvent.setup();
   setup();
   await openDetail(user, "Other", 2);
 
+  const root = screen.getByTestId("feed-label-subscriptions-root");
+  const scrollArea = within(root).getByTestId("settings-content-scroll-area");
   const footer = screen.getByTestId("feed-label-assigned-footer");
-  expect(footer).toHaveClass("justify-end", "border-t");
+  expect(footer).toHaveClass("border-t");
+  expect(scrollArea.contains(footer)).toBe(false);
+  expect(footer.querySelector(".justify-end")).not.toBeNull();
   const removeButton = within(footer).getByRole("button", { name: "Remove tag" });
   expect(removeButton).toBeDisabled();
   expect(within(footer).queryByRole("status")).not.toBeInTheDocument();
@@ -303,6 +309,25 @@ it("renders the assigned bulk action as a right-aligned card footer with the sel
   expect(count).toHaveTextContent("1 selected");
   expect(count.compareDocumentPosition(removeButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(removeButton).toBeEnabled();
+});
+
+it("hides the assigned remove action bar while the add panel is open so selection counts stay unambiguous", async () => {
+  const user = userEvent.setup();
+  setup();
+  await openDetail(user, "Work", 1);
+
+  await user.click(screen.getByRole("checkbox", { name: "Alpha" }));
+  expect(screen.getByTestId("feed-label-assigned-footer")).toHaveTextContent("1 selected");
+
+  await user.click(screen.getByRole("button", { name: "Add subscriptions" }));
+  expect(screen.queryByTestId("feed-label-assigned-footer")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("checkbox", { name: "Beta" }));
+  const root = screen.getByTestId("feed-label-subscriptions-root");
+  expect(within(root).getAllByRole("status")).toHaveLength(1);
+  expect(within(root).getByRole("status")).toHaveTextContent("1 selected");
+
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(await screen.findByTestId("feed-label-assigned-footer")).toHaveTextContent("1 selected");
 });
 
 it("adds searched subscriptions in bulk and removes only this tag while updating counts", async () => {
