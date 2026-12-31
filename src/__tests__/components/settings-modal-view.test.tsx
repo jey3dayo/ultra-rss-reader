@@ -3,7 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { flushTestResizeObservers } from "@tests/setup";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { AccountsNavView } from "@/components/settings/accounts-nav-view";
 import { SettingsModalView } from "@/components/settings/settings-modal-view";
+import { SettingsNavView } from "@/components/settings/settings-nav-view";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 
 function setScrollMetrics(scrollArea: HTMLElement, clientHeight: number, scrollHeight: number) {
@@ -256,6 +258,7 @@ describe("SettingsModalView", () => {
     expect(screen.getByTestId("settings-nav-shell")).not.toHaveClass("rounded-xl");
     expect(screen.getByTestId("settings-content-shell")).not.toHaveClass("rounded-xl");
     expect(screen.getByTestId("settings-modal-header")).toHaveClass("min-h-[4rem]");
+    expect(screen.getByTestId("settings-modal-header")).toHaveClass("shrink-0");
     expect(screen.getByTestId("settings-modal-header")).toHaveClass("py-0");
     expect(screen.getByTestId("settings-modal-header")).not.toHaveClass("border-b");
     expect(screen.getByTestId("settings-modal-header")).toHaveAttribute(
@@ -270,7 +273,7 @@ describe("SettingsModalView", () => {
       "style",
       expect.stringContaining("background-color: var(--settings-shell-rail)"),
     );
-    expect(screen.getByTestId("settings-nav-shell")).toHaveClass("max-h-[18rem]");
+    expect(screen.getByTestId("settings-nav-shell")).toHaveClass("max-h-[min(18rem,40%)]");
     expect(screen.getByTestId("settings-nav-shell")).toHaveClass("sm:h-auto");
     expect(screen.getByTestId("settings-accounts-section")).toHaveClass("p-3");
     expect(screen.getByTestId("settings-accounts-section")).toHaveClass("rounded-md");
@@ -278,12 +281,20 @@ describe("SettingsModalView", () => {
       "border-[var(--settings-shell-section-border)]",
     );
     expect(screen.getByTestId("settings-accounts-section")).toHaveClass("shadow-none");
+    expect(screen.getByTestId("settings-accounts-section")).toHaveClass("min-h-0");
+    expect(screen.getByTestId("settings-accounts-section")).toHaveClass("max-h-[min(17.75rem,40%)]");
+    expect(screen.getByTestId("settings-accounts-section")).toHaveClass("sm:flex", "flex-col");
     expect(screen.getByTestId("settings-accounts-section")).toHaveAttribute(
       "style",
       expect.stringContaining("background-color: var(--settings-shell-account-surface)"),
     );
-    expect(screen.getByTestId("settings-accounts-scroll-area")).toHaveClass("max-h-[15rem]");
-    expect(screen.getByTestId("settings-accounts-scroll-area")).toHaveClass("min-h-0");
+    expect(screen.getByTestId("settings-accounts-scroll-area")).toHaveClass("h-full", "min-h-0");
+    expect(screen.getByTestId("settings-accounts-scroll-area")).not.toHaveClass("max-h-[15rem]");
+    expect(screen.getByTestId("settings-accounts-scroll-area").parentElement).toHaveClass(
+      "relative",
+      "min-h-0",
+      "flex-1",
+    );
     expect(
       screen.getByTestId("settings-accounts-section").querySelector('[data-slot="scroll-area-content"]'),
     ).toHaveClass("pr-2");
@@ -314,7 +325,11 @@ describe("SettingsModalView", () => {
       "border-[var(--settings-shell-section-border)]",
     );
     expect(screen.getByTestId("settings-mobile-accounts-section")).toHaveClass("shadow-none");
-    expect(screen.getByTestId("settings-mobile-accounts-scroll-area")).toHaveClass("max-h-[4.75rem]");
+    expect(screen.getByTestId("settings-mobile-accounts-scroll-area")).toHaveClass(
+      "[&>[data-slot='scroll-area-viewport']]:max-h-[4.75rem]",
+      "min-h-0",
+    );
+    expect(screen.getByTestId("settings-mobile-accounts-scroll-area")).not.toHaveClass("max-h-[4.75rem]");
     expect(screen.getAllByText("Accounts navigation")[0].closest('[data-slot="scroll-area-content"]')).toHaveClass(
       "px-3",
       "py-1.5",
@@ -420,7 +435,7 @@ describe("SettingsModalView", () => {
     expect(surface).toHaveClass("flex-col");
     expect(surface).toHaveClass("sm:flex-row");
     expect(navPane).toHaveClass("w-full");
-    expect(navPane).toHaveClass("max-h-[18rem]");
+    expect(navPane).toHaveClass("max-h-[min(18rem,40%)]");
     expect(navPane).not.toHaveClass("h-[18rem]");
     expect(navPane).toHaveClass("sm:h-auto");
     expect(navPane).toHaveClass("sm:w-[292px]");
@@ -447,12 +462,13 @@ describe("SettingsModalView", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("renders the top loading bar only when isLoading is true", () => {
+  it("renders the top loading bar as a named indeterminate progress only while loading", () => {
     const { rerender } = render(
       <SettingsModalView
         open={true}
         title="Preferences"
         closeLabel="Close preferences"
+        loadingLabel="Loading…"
         navigation={<div>Settings navigation</div>}
         accountsHeading="Accounts"
         accountsNavigation={<div>Accounts navigation</div>}
@@ -465,12 +481,14 @@ describe("SettingsModalView", () => {
     );
 
     expect(document.querySelector(".animate-indeterminate")).toBeNull();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
 
     rerender(
       <SettingsModalView
         open={true}
         title="Preferences"
         closeLabel="Close preferences"
+        loadingLabel="Loading…"
         navigation={<div>Settings navigation</div>}
         accountsHeading="Accounts"
         accountsNavigation={<div>Accounts navigation</div>}
@@ -483,6 +501,93 @@ describe("SettingsModalView", () => {
     );
 
     expect(document.querySelector(".animate-indeterminate")).not.toBeNull();
+    const progress = screen.getByRole("progressbar", { name: "Loading…" });
+    expect(progress).not.toHaveAttribute("aria-valuenow");
+    expect(progress).not.toHaveAttribute("aria-live");
+  });
+
+  it("names the navigation and accounts group and keeps the selected item unique", async () => {
+    const user = userEvent.setup();
+    const onSelectCategory = vi.fn();
+    const content = settingsContent(<button type="button">Save settings</button>);
+
+    render(
+      <SettingsModalView
+        open={true}
+        title="Preferences"
+        closeLabel="Close preferences"
+        loadingLabel="Loading…"
+        navigation={
+          <SettingsNavView
+            ariaLabel="Settings"
+            items={[
+              { id: "general", label: "General", icon: null, isActive: true },
+              { id: "appearance", label: "Appearance", icon: null, isActive: false },
+            ]}
+            onSelectCategory={onSelectCategory}
+          />
+        }
+        accountsHeading="Accounts"
+        accountsNavigation={
+          <AccountsNavView
+            ariaLabel="Accounts"
+            accounts={[
+              { id: "acc-1", name: "Local", kind: "local", isActive: false },
+              { id: "acc-2", name: "FreshRSS", kind: "freshrss", isActive: false },
+            ]}
+            addAccountLabel="Add account…"
+            isAddAccountActive={false}
+            onSelectAccount={vi.fn()}
+            onAddAccount={vi.fn()}
+          />
+        }
+        content={content}
+        contentResetKey="general::false"
+        onClose={vi.fn()}
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("navigation", { name: "Settings" })).toBeInTheDocument();
+    const groups = screen.getAllByRole("group", { name: "Accounts" });
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toContainElement(screen.getAllByRole("button", { name: "Local" })[0]);
+    const currentItems = screen
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("aria-current") === "page");
+    expect(currentItems).toHaveLength(1);
+    expect(currentItems[0]).toHaveAccessibleName("General");
+
+    const appearanceButton = screen.getByRole("button", { name: "Appearance" });
+    await user.click(appearanceButton);
+
+    expect(onSelectCategory).toHaveBeenCalledWith("appearance");
+    expect(appearanceButton).toHaveFocus();
+    expect(screen.getByTestId("settings-content-motion")).not.toHaveFocus();
+  });
+
+  it("keeps the lock reason alongside the loading progress", () => {
+    render(
+      <SettingsModalView
+        open={true}
+        title="Preferences"
+        closeLabel="Close preferences"
+        loadingLabel="Loading…"
+        navigation={<div>Settings navigation</div>}
+        accountsHeading="Accounts"
+        accountsNavigation={<div>Accounts navigation</div>}
+        content={settingsContent(<div>Settings content</div>)}
+        isLoading={true}
+        isCloseDisabled={true}
+        lockMessage="Finish the first sync before closing this screen."
+        contentResetKey="general::false"
+        onClose={vi.fn()}
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("progressbar", { name: "Loading…" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Finish the first sync before closing this screen.");
   });
 
   it("resets only the content viewport scroll position when the content key changes", () => {

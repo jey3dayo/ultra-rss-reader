@@ -37,6 +37,7 @@ export type SettingsModalViewProps = {
   statusBanner?: ReactNode;
   leaveConfirmation?: ReactNode;
   isLoading?: boolean;
+  loadingLabel?: string;
   isCloseDisabled?: boolean;
   lockMessage?: string;
   onClose: () => void;
@@ -60,6 +61,7 @@ function findRequestedControl(root: HTMLElement | null, id: string): HTMLElement
 }
 
 const HIDDEN_SCROLLBAR_CLASS = "[&>[data-slot='scroll-area-scrollbar']]:hidden";
+const MOBILE_ACCOUNTS_VIEWPORT_CLASS = "[&>[data-slot='scroll-area-viewport']]:max-h-[4.75rem]";
 
 export function SettingsModalView({
   open,
@@ -76,6 +78,7 @@ export function SettingsModalView({
   statusBanner,
   leaveConfirmation,
   isLoading,
+  loadingLabel,
   isCloseDisabled = false,
   lockMessage,
   onClose,
@@ -127,11 +130,17 @@ export function SettingsModalView({
         showCloseButton={false}
         initialFocus={initialFocus}
       >
-        {isLoading && <IndeterminateProgress className="absolute inset-x-0 top-0 z-10" />}
+        {isLoading && (
+          <IndeterminateProgress
+            className="absolute inset-x-0 top-0 z-10"
+            role="progressbar"
+            aria-label={loadingLabel}
+          />
+        )}
         <div
           data-testid="settings-nav-shell"
           className={cn(
-            "flex max-h-[18rem] w-full shrink-0 flex-col border-b sm:h-auto sm:max-h-none sm:w-[292px] sm:border-r sm:border-b-0",
+            "flex max-h-[min(18rem,40%)] w-full shrink-0 flex-col border-b sm:h-auto sm:max-h-none sm:w-[292px] sm:border-r sm:border-b-0",
             SETTINGS_DIVIDER_CLASS,
           )}
           style={{ backgroundColor: "var(--settings-shell-rail)" }}
@@ -139,7 +148,7 @@ export function SettingsModalView({
           <DialogHeader
             data-testid="settings-modal-header"
             className={cn(
-              "relative flex min-h-[4rem] flex-row items-center justify-center px-5 py-0 backdrop-blur-sm",
+              "relative flex min-h-[4rem] shrink-0 flex-row items-center justify-center px-5 py-0 backdrop-blur-sm",
               SETTINGS_DIVIDER_CLASS,
             )}
             style={{ backgroundColor: "var(--settings-shell-rail)" }}
@@ -161,7 +170,7 @@ export function SettingsModalView({
           {lockMessage ? (
             <p
               role="status"
-              className="mt-1 px-5 pb-3 text-center text-xs leading-[1.5] text-balance text-[var(--sidebar-foreground-tertiary)]"
+              className="mt-1 shrink-0 px-5 pb-3 text-center text-xs leading-[1.5] text-balance text-[var(--sidebar-foreground-tertiary)]"
               data-testid="settings-lock-message"
             >
               {lockMessage}
@@ -196,7 +205,7 @@ export function SettingsModalView({
               >
                 <ScrollArea
                   data-testid="settings-mobile-accounts-scroll-area"
-                  className="min-h-0 max-h-[4.75rem]"
+                  className={cn("min-h-0", MOBILE_ACCOUNTS_VIEWPORT_CLASS)}
                   contentClassName="flex w-max min-w-full gap-1.5 px-3 py-1.5 pr-5"
                 >
                   {accountsHeading ? (
@@ -220,17 +229,24 @@ export function SettingsModalView({
 
           <div
             data-testid="settings-accounts-section"
-            className={cn("mx-3 mb-3 hidden rounded-md border p-3 shadow-none sm:block", SETTINGS_SECTION_BORDER_CLASS)}
+            className={cn(
+              "mx-3 mb-3 hidden min-h-0 max-h-[min(17.75rem,40%)] flex-col rounded-md border p-3 shadow-none sm:flex",
+              SETTINGS_SECTION_BORDER_CLASS,
+            )}
             style={{ backgroundColor: "var(--settings-shell-account-surface)" }}
           >
-            {accountsHeading ? <SettingsShellSectionLabel>{accountsHeading}</SettingsShellSectionLabel> : null}
-            <ScrollArea
-              data-testid="settings-accounts-scroll-area"
-              className="min-h-0 max-h-[15rem]"
-              contentClassName="pr-2"
-            >
-              {accountsNavigation}
-            </ScrollArea>
+            {accountsHeading ? (
+              <SettingsShellSectionLabel className="shrink-0">{accountsHeading}</SettingsShellSectionLabel>
+            ) : null}
+            <div className="relative min-h-0 flex-1">
+              <ScrollArea
+                data-testid="settings-accounts-scroll-area"
+                className="h-full min-h-0"
+                contentClassName="pr-2"
+              >
+                {accountsNavigation}
+              </ScrollArea>
+            </div>
           </div>
         </div>
 
