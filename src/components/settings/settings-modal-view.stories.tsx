@@ -829,6 +829,7 @@ function CategoryAlignmentPreview() {
 }
 
 export const CategoryAlignment: Story = {
+  tags: ["!autodocs"],
   loaders: [loadSettingsNamespace],
   parameters: {
     docs: {
