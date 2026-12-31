@@ -47,10 +47,13 @@ test("scrolls many tags inside the filter rail so subscription rows stay reachab
 
   const tagBox = await tagOverview.boundingBox();
   const summaryBox = await summaryFilters.boundingBox();
+  const lastTagBox = await lastTag.boundingBox();
   expect(tagBox).not.toBeNull();
   expect(summaryBox).not.toBeNull();
-  if (!tagBox || !summaryBox) throw new Error("Expected rail group bounding boxes");
+  expect(lastTagBox).not.toBeNull();
+  if (!tagBox || !summaryBox || !lastTagBox) throw new Error("Expected rail group bounding boxes");
   expect(Math.abs(tagBox.y + tagBox.height / 2 - (summaryBox.y + summaryBox.height / 2))).toBeLessThan(4);
+  expect(summaryBox.x).toBeGreaterThanOrEqual(lastTagBox.x + lastTagBox.width - 1);
 
   await rail.evaluate((element) => {
     element.scrollLeft = 0;
@@ -59,12 +62,12 @@ test("scrolls many tags inside the filter rail so subscription rows stay reachab
   await expect(lastTag).toBeFocused();
   expect(await rail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   const railBox = await rail.boundingBox();
-  const lastTagBox = await lastTag.boundingBox();
+  const focusedLastTagBox = await lastTag.boundingBox();
   expect(railBox).not.toBeNull();
-  expect(lastTagBox).not.toBeNull();
-  if (!railBox || !lastTagBox) throw new Error("Expected rail and last tag bounding boxes");
-  expect(lastTagBox.x).toBeGreaterThanOrEqual(railBox.x - 1);
-  expect(lastTagBox.x + lastTagBox.width).toBeLessThanOrEqual(railBox.x + railBox.width + 1);
+  expect(focusedLastTagBox).not.toBeNull();
+  if (!railBox || !focusedLastTagBox) throw new Error("Expected rail and last tag bounding boxes");
+  expect(focusedLastTagBox.x).toBeGreaterThanOrEqual(railBox.x - 1);
+  expect(focusedLastTagBox.x + focusedLastTagBox.width).toBeLessThanOrEqual(railBox.x + railBox.width + 1);
 
   const scrollRegion = page.getByTestId("subscriptions-list-scroll-region");
   await expect(scrollRegion).toBeVisible();

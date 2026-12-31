@@ -73,7 +73,7 @@ export function SubscriptionsSummaryOptions({
         role="group"
         aria-label={model.ariaLabel}
         data-testid="subscriptions-summary-filter-bar"
-        className={cn("flex min-w-0 max-w-full gap-2", nowrap ? "shrink-0 flex-nowrap items-center" : "flex-wrap")}
+        className={cn("flex gap-2", nowrap ? "shrink-0 flex-nowrap items-center" : "min-w-0 max-w-full flex-wrap")}
       >
         {model.options.map((option) => (
           <SubscriptionsFilterButton key={option.filterKey} option={option} nowrap={nowrap} onSelect={onSelect} />

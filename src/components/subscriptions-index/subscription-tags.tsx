@@ -808,10 +808,7 @@ export function SubscriptionTagOverview() {
     { key: "untagged", name: t("feed_tags.untagged"), count: overview.untagged.feedIds.length },
   ];
   return (
-    <nav
-      aria-label={t("feed_tags.overview")}
-      className="flex min-w-0 max-w-full shrink-0 flex-nowrap items-center gap-2"
-    >
+    <nav aria-label={t("feed_tags.overview")} className="flex shrink-0 flex-nowrap items-center gap-2">
       {items.map((item) => (
         <ControlChipButton
           key={item.key}
