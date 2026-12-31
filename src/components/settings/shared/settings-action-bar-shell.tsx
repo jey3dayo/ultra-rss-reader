@@ -2,6 +2,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import type { ReactNode } from "react";
 import {
+  SETTINGS_CARD_CONTENT_INSET_CLASS,
   SETTINGS_DIVIDER_CLASS,
   SETTINGS_PANE_INSET_CLASS,
   SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS,
@@ -15,7 +16,7 @@ const settingsActionBarVariants = cva("flex shrink-0 flex-col gap-3 py-3 sm:flex
     },
     alignment: {
       pane: `border-t ${SETTINGS_PANE_INSET_CLASS}`,
-      "card-controls": `w-full ${SETTINGS_PANE_INSET_CLASS}`,
+      "card-controls": `w-full ${SETTINGS_CARD_CONTENT_INSET_CLASS}`,
     },
   },
 });

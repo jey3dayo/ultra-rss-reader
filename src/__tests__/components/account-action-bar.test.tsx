@@ -128,18 +128,17 @@ describe("AccountActionBar", () => {
     expect(screen.getByRole("button", { name: "Connection verified" })).toBeInTheDocument();
   });
 
-  it("keeps the detail bar on the shared content edges without a width cap", () => {
+  it("keeps the detail bar aligned to the card controls column without a width cap", () => {
     render(<AccountActionBar {...buildProps()} />);
 
     const bar = screen.getByTestId("account-action-bar");
     expect(bar).toHaveClass("overflow-hidden", "[scrollbar-gutter:stable_both-edges]");
-    expect(bar.firstElementChild).toHaveClass("w-full", "px-5", "sm:px-6");
-    expect(bar.firstElementChild).not.toHaveClass(
-      "mx-auto",
-      "max-w-[640px]",
+    expect(bar.firstElementChild).toHaveClass(
+      "w-full",
       "px-[calc(1.25rem+1px+1rem)]",
       "sm:px-[calc(1.5rem+1px+1.25rem)]",
     );
+    expect(bar.firstElementChild).not.toHaveClass("mx-auto", "max-w-[640px]", "px-5", "sm:px-6");
   });
 
   it("keeps wrapped action buttons trailing-aligned in the detail bar", () => {
