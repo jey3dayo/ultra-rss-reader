@@ -4,6 +4,7 @@ import { createWrapper } from "@tests/helpers/create-wrapper";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { AppConfirmDialog } from "@/components/app-confirm-dialog";
 import { HistoryAndLogsSettings } from "@/components/settings/history-and-logs-settings";
 import {
   type HistoryAndLogsEntryViewModel,
@@ -11,6 +12,7 @@ import {
 } from "@/components/settings/history-and-logs-settings-view";
 import { SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS } from "@/components/settings/shared/settings-surface";
 import i18n from "@/lib/i18n";
+import { useUiStore } from "@/stores/ui-store";
 
 const historyQuery = vi.hoisted(() => ({
   isPending: false,
@@ -26,8 +28,14 @@ const historyQuery = vi.hoisted(() => ({
   refetch: vi.fn(),
 }));
 
+const clearMutation = vi.hoisted(() => ({
+  isPending: false,
+  mutate: vi.fn(),
+}));
+
 vi.mock("@/hooks/use-notification-history", () => ({
   useNotificationHistory: () => historyQuery,
+  useClearNotificationHistory: () => clearMutation,
 }));
 
 function resetHistoryQuery() {
@@ -36,6 +44,8 @@ function resetHistoryQuery() {
   historyQuery.data = [];
   historyQuery.isFetching = false;
   historyQuery.refetch.mockReset();
+  clearMutation.isPending = false;
+  clearMutation.mutate.mockReset();
 }
 
 function getSectionByHeading(headingName: string): HTMLElement {
@@ -71,6 +81,10 @@ const baseProps: ViewProps = {
   errorLabel: "Warning and error records could not be loaded.",
   reloadLabel: "Reload",
   reloading: false,
+  clearLabel: "Clear records",
+  clearingLabel: "Clearing…",
+  clearing: false,
+  onClear: vi.fn(),
   warningLabel: "Warning",
   errorSeverityLabel: "Error",
   accountLabel: "Account",
@@ -172,6 +186,40 @@ describe("HistoryAndLogsSettingsView", () => {
     const logSection = screen.getByTestId("log-directory-section");
     const historyHeading = screen.getByRole("heading", { name: "Warning and error records" });
     expect(logSection.compareDocumentPosition(historyHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("offers clearing records only when history entries are shown", () => {
+    const { rerender } = render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} />);
+
+    expect(screen.getByRole("button", { name: "Clear records" })).toBeEnabled();
+
+    rerender(<HistoryAndLogsSettingsView {...baseProps} entries={[]} />);
+    expect(screen.queryByRole("button", { name: "Clear records" })).not.toBeInTheDocument();
+
+    rerender(<HistoryAndLogsSettingsView {...baseProps} status="loading" entries={entries} />);
+    expect(screen.queryByRole("button", { name: "Clear records" })).not.toBeInTheDocument();
+
+    rerender(<HistoryAndLogsSettingsView {...baseProps} status="error" entries={entries} />);
+    expect(screen.queryByRole("button", { name: "Clear records" })).not.toBeInTheDocument();
+  });
+
+  it("disables clearing while the clear request is pending", () => {
+    render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} clearing clearingLabel="Clearing…" />);
+
+    const clearButton = screen.getByRole("button", { name: "Clearing…" });
+    expect(clearButton).toBeDisabled();
+    expect(clearButton).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("invokes onClear when the clear button is pressed", async () => {
+    const user = userEvent.setup();
+    const onClear = vi.fn();
+
+    render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} onClear={onClear} />);
+
+    await user.click(screen.getByRole("button", { name: "Clear records" }));
+
+    expect(onClear).toHaveBeenCalledTimes(1);
   });
 
   it("wraps unbroken names inside the history row", () => {
@@ -325,5 +373,57 @@ describe("HistoryAndLogsSettings log directory", () => {
 
     expect(await screen.findByRole("heading", { name: "診断とログ" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "警告とエラーの記録" })).toBeVisible();
+  });
+});
+
+describe("HistoryAndLogsSettings clearing", () => {
+  beforeEach(() => {
+    resetHistoryQuery();
+  });
+
+  afterEach(async () => {
+    useUiStore.setState(useUiStore.getInitialState());
+    teardownTauriMocks();
+    vi.restoreAllMocks();
+    await i18n.changeLanguage("en");
+  });
+
+  it("asks for confirmation before clearing and only clears after the destructive action is confirmed", async () => {
+    historyQuery.data = [
+      {
+        recorded_at: "2026-12-24T09:12:00+09:00",
+        severity: "error",
+        message: "Sync failed: Network error",
+        account_name: "Demo Account",
+        feed_title: null,
+      },
+    ];
+    const user = userEvent.setup();
+    setupTauriMocks();
+    render(
+      <>
+        <HistoryAndLogsSettings />
+        <AppConfirmDialog />
+      </>,
+      { wrapper: createWrapper() },
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Clear records" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Delete all warning and error records? This cannot be undone.");
+    expect(clearMutation.mutate).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(clearMutation.mutate).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Clear records" }));
+    const confirmButton = await screen.findByRole("button", {
+      name: "Clear all warning and error records. This cannot be undone.",
+    });
+    confirmButton.focus();
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(clearMutation.mutate).toHaveBeenCalledTimes(1));
   });
 });

@@ -36,6 +36,8 @@ export function mockTauriRuntimeCommand(cmd: InvokableCommandName, args: Validat
       return null;
     case "list_notification_history":
       return [];
+    case "clear_notification_history":
+      return null;
     case "reset_oversized_dev_credentials_store":
       return false;
     case "get_credential_storage":

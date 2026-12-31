@@ -27,7 +27,7 @@ import {
 import * as runtimeMockCommands from "@/dev/mock-runtime-commands";
 import type { DevLocalSyncSettings } from "@/dev/mock-settings-commands";
 import * as settingsMockCommands from "@/dev/mock-settings-commands";
-import { resetDevMockDataState } from "@/dev/mock-state";
+import { mockNotificationHistory, resetDevMockDataState } from "@/dev/mock-state";
 import * as tagMockCommands from "@/dev/mock-tag-commands";
 import i18n from "@/lib/i18n";
 import type { RuntimeSchema } from "@/schemas/parse";
@@ -546,22 +546,10 @@ export function setupDevMocks(
         parseBrowserMockArgs("record_notification_history_entry", rawIpcPayload);
         return null;
       case "list_notification_history":
-        return [
-          {
-            recorded_at: "2026-12-24T09:12:00+09:00",
-            severity: "error",
-            message: "Sync failed: Network error",
-            account_name: "Demo Account",
-            feed_title: null,
-          },
-          {
-            recorded_at: "2026-12-24T08:03:00+09:00",
-            severity: "warning",
-            message: "Sync completed with warnings",
-            account_name: "Demo Account",
-            feed_title: "Example Feed",
-          },
-        ];
+        return mockNotificationHistory;
+      case "clear_notification_history":
+        mockNotificationHistory.splice(0, mockNotificationHistory.length);
+        return null;
       case "record_read_diagnostics_batch":
         parseBrowserMockArgs("record_read_diagnostics_batch", rawIpcPayload);
         return null;

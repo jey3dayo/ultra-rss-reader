@@ -13,6 +13,7 @@ export const TAURI_COMMAND_NAMES = [
   "check_for_update",
   "cleanup_feed_integrity_orphans",
   "clear_article_view_history",
+  "clear_notification_history",
   "close_browser_webview",
   "copy_to_clipboard",
   "count_account_starred_articles",

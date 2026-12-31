@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { LogDirectorySection } from "@/components/settings/shared/log-directory-section";
-import { useNotificationHistory } from "@/hooks/use-notification-history";
+import { useClearNotificationHistory, useNotificationHistory } from "@/hooks/use-notification-history";
 import { formatShortDateTime } from "@/lib/datetime";
+import { useUiStore } from "@/stores/ui-store";
 import {
   type HistoryAndLogsEntryViewModel,
   HistoryAndLogsSettingsView,
@@ -11,7 +12,17 @@ import {
 export function HistoryAndLogsSettings() {
   const { t, i18n } = useTranslation("settings");
   const query = useNotificationHistory();
+  const showConfirm = useUiStore((state) => state.showConfirm);
+  const clearHistory = useClearNotificationHistory();
   const status: HistoryAndLogsStatus = query.isPending ? "loading" : query.isError ? "error" : "ready";
+
+  const handleClear = () => {
+    showConfirm(t("history_and_logs.clear_confirm"), () => clearHistory.mutate(), {
+      actionLabel: t("history_and_logs.clear"),
+      actionAccessibleLabel: t("history_and_logs.clear_aria_label"),
+      variant: "destructive",
+    });
+  };
   const entries: HistoryAndLogsEntryViewModel[] = (query.data ?? []).map((entry, index) => ({
     key: `${entry.recorded_at}-${index}`,
     recordedAt: entry.recorded_at,
@@ -34,6 +45,10 @@ export function HistoryAndLogsSettings() {
       errorLabel={t("history_and_logs.error")}
       reloadLabel={t("history_and_logs.reload")}
       reloading={query.isFetching}
+      clearLabel={t("history_and_logs.clear")}
+      clearingLabel={t("history_and_logs.clearing")}
+      clearing={clearHistory.isPending}
+      onClear={handleClear}
       warningLabel={t("history_and_logs.severity_warning")}
       errorSeverityLabel={t("history_and_logs.severity_error")}
       accountLabel={t("history_and_logs.account")}

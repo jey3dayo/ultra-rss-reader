@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import type { ReactNode } from "react";
 import type { NotificationHistorySeverity } from "@/api/schemas";
+import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
@@ -29,6 +30,10 @@ type HistoryAndLogsSettingsViewProps = {
   errorLabel: string;
   reloadLabel: string;
   reloading: boolean;
+  clearLabel: string;
+  clearingLabel: string;
+  clearing: boolean;
+  onClear: () => void;
   warningLabel: string;
   errorSeverityLabel: string;
   accountLabel: string;
@@ -48,6 +53,10 @@ export function HistoryAndLogsSettingsView({
   errorLabel,
   reloadLabel,
   reloading,
+  clearLabel,
+  clearingLabel,
+  clearing,
+  onClear,
   warningLabel,
   errorSeverityLabel,
   accountLabel,
@@ -70,7 +79,21 @@ export function HistoryAndLogsSettingsView({
           surface="flat"
           className={cn(SETTINGS_SECTION_PADDING_CLASS, "min-w-0")}
         >
-          <p className="mb-3 wrap-anywhere text-sm leading-[1.5] text-foreground-soft">{description}</p>
+          <div className="mb-3 flex min-w-0 flex-wrap items-start justify-between gap-2">
+            <p className="min-w-0 flex-1 wrap-anywhere text-sm leading-[1.5] text-foreground-soft">{description}</p>
+            {status === "ready" && entries.length > 0 ? (
+              <SettingsLoadingActionButton
+                size="compact"
+                tone="danger"
+                disabled={clearing}
+                loading={clearing}
+                loadingLabel={clearingLabel}
+                onClick={onClear}
+              >
+                {clearLabel}
+              </SettingsLoadingActionButton>
+            ) : null}
+          </div>
           {status === "loading" ? (
             <p role="status" aria-live="polite" className="wrap-anywhere text-sm text-foreground-soft">
               {loadingLabel}
