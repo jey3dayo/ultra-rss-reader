@@ -10,7 +10,6 @@ import {
   type HistoryAndLogsEntryViewModel,
   HistoryAndLogsSettingsView,
 } from "@/components/settings/history-and-logs-settings-view";
-import { SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS } from "@/components/settings/shared/settings-surface";
 import i18n from "@/lib/i18n";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -171,7 +170,6 @@ describe("HistoryAndLogsSettingsView", () => {
     const header = screen.getByTestId("settings-content-header");
     expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
     expect(header.firstElementChild).not.toHaveClass("max-w-[760px]");
-    expect(header.firstElementChild).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
     expect(screen.getByTestId("log-directory-section").parentElement).toHaveClass("grid", "gap-3.5");
     expect(screen.getByTestId("log-directory-section").parentElement).not.toHaveClass("max-w-[760px]");
   });

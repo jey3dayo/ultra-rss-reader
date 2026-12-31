@@ -6,10 +6,6 @@ import { ActionsSettingsView } from "@/components/settings/actions-settings-view
 import { AppearanceSettingsView } from "@/components/settings/appearance-settings-view";
 import { GeneralSettingsView } from "@/components/settings/general-settings-view";
 import { ReadingSettingsView } from "@/components/settings/reading-settings-view";
-import {
-  SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS,
-  SETTINGS_DETAIL_MAX_WIDTH_CLASS,
-} from "@/components/settings/shared/settings-surface";
 
 describe("Settings surface views", () => {
   it("renders general settings sections and delegates changes", async () => {
@@ -197,8 +193,7 @@ describe("Settings surface views", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Actions" })).toBeInTheDocument();
     const header = screen.getByTestId("settings-content-header");
     expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
-    expect(header.firstElementChild).not.toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
-    expect(header.firstElementChild).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+    expect(header.firstElementChild).not.toHaveClass("max-w-[640px]");
     expect(screen.getByText("Copy link")).toBeInTheDocument();
     expect(screen.getByText("Copy link").closest(".motion-content-swap")).toHaveClass(
       "motion-content-swap",
