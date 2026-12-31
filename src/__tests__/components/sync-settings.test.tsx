@@ -149,14 +149,15 @@ describe("SyncSettings", () => {
     expect(within(dialog).queryByRole("heading", { name: "手動ファイル移行（JSON）" })).not.toBeInTheDocument();
   });
 
-  it("applies the sync page width and compact card alignment on the shared content layout", () => {
+  it("uses the shared full-width content layout on the sync page", () => {
     setupSync();
 
     const header = screen.getByTestId("settings-content-header");
     const bodyGrid = screen.getByTestId("settings-content-scroll-area").querySelector(".grid");
 
-    expect(header.firstElementChild).toHaveClass("max-w-[820px]");
-    expect(header.firstElementChild).toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+    expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
+    expect(header.firstElementChild).not.toHaveClass("max-w-[820px]");
+    expect(header.firstElementChild).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
     expect(bodyGrid).toHaveClass("grid", "gap-4");
     expect(bodyGrid).not.toHaveClass("max-w-[820px]");
   });

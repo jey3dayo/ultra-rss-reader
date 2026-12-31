@@ -169,8 +169,9 @@ describe("HistoryAndLogsSettingsView", () => {
     expect(screen.getByRole("heading", { name: "Warning and error records" })).toBeInTheDocument();
     expect(screen.getByTestId("log-directory-section")).toBeInTheDocument();
     const header = screen.getByTestId("settings-content-header");
-    expect(header.firstElementChild).toHaveClass("max-w-[760px]");
-    expect(header.firstElementChild).toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+    expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
+    expect(header.firstElementChild).not.toHaveClass("max-w-[760px]");
+    expect(header.firstElementChild).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
     expect(screen.getByTestId("log-directory-section").parentElement).toHaveClass("grid", "gap-3.5");
     expect(screen.getByTestId("log-directory-section").parentElement).not.toHaveClass("max-w-[760px]");
   });

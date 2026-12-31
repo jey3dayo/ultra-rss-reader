@@ -143,8 +143,8 @@ it("preselects the eligible account without rendering agent request controls", a
   const { calls } = setup();
   expect(await screen.findByRole("combobox")).toBeVisible();
   const headerContent = screen.getByTestId("settings-content-header").firstElementChild;
-  expect(headerContent).toHaveClass("max-w-[640px]");
   expect(headerContent).toHaveClass("px-5", "sm:px-6");
+  expect(headerContent).not.toHaveClass("max-w-[640px]");
   expect(screen.queryByRole("switch", { name: "Agent requests" })).not.toBeInTheDocument();
   expect(screen.queryByText(/JSON file intake/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /sync settings/i })).not.toBeInTheDocument();

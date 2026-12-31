@@ -112,14 +112,7 @@ export function SyncSettings({ focusCredentialStorage = false, onCredentialStora
   });
 
   return (
-    <SettingsContentLayout
-      title={t("sync.heading")}
-      subtitle={t("sync.subtitle")}
-      titleLayout="stacked-left"
-      maxWidthClassName="max-w-[820px]"
-      alignTitleToCardContent="compact"
-      outerTestId="sync-settings-root"
-    >
+    <SettingsContentLayout title={t("sync.heading")} subtitle={t("sync.subtitle")} outerTestId="sync-settings-root">
       <div className="grid gap-4">
         <FolderSyncSection />
         <LocalAccountSyncSection />

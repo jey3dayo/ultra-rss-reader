@@ -196,8 +196,9 @@ describe("Settings surface views", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "Actions" })).toBeInTheDocument();
     const header = screen.getByTestId("settings-content-header");
-    expect(header.firstElementChild).toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
-    expect(header.firstElementChild).toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
+    expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
+    expect(header.firstElementChild).not.toHaveClass(SETTINGS_DETAIL_MAX_WIDTH_CLASS);
+    expect(header.firstElementChild).not.toHaveClass(SETTINGS_COMPACT_CARD_CONTENT_INSET_CLASS);
     expect(screen.getByText("Copy link")).toBeInTheDocument();
     expect(screen.getByText("Copy link").closest(".motion-content-swap")).toHaveClass(
       "motion-content-swap",

@@ -4,10 +4,7 @@ import type {
 } from "@/components/settings/lib/actions-settings-view-model";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import {
-  SETTINGS_DETAIL_MAX_WIDTH_CLASS,
-  SETTINGS_SECTION_PADDING_CLASS,
-} from "@/components/settings/shared/settings-surface";
+import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
 import { MOTION_CONTENT_SWAP_CLASS_NAME, MOTION_DATA_PHASE_ATTRIBUTE, MOTION_PHASE_ENTERING } from "@/constants/motion";
 import { GradientSwitch, LabeledControlRow } from "@/design-system";
 import { RaindropSettings } from "./raindrop-settings";
@@ -26,13 +23,7 @@ export type ActionsSettingsViewProps = Omit<ActionsSettingsViewModel, "services"
 
 export function ActionsSettingsView({ title, heading, toggleLabel, services }: ActionsSettingsViewProps) {
   return (
-    <SettingsContentLayout
-      title={title}
-      titleLayout="stacked-left"
-      maxWidthClassName={SETTINGS_DETAIL_MAX_WIDTH_CLASS}
-      alignTitleToCardContent="compact"
-      outerTestId="actions-settings-root"
-    >
+    <SettingsContentLayout title={title} outerTestId="actions-settings-root">
       <SettingsSection
         heading={heading}
         headingAccessory={<span className="text-xs text-foreground-soft">{toggleLabel}</span>}
