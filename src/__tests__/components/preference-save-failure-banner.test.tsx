@@ -21,7 +21,14 @@ describe("PreferenceSaveFailureBanner", () => {
     const alert = screen.getByRole("alert");
     const frame = alert.parentElement;
 
-    expect(frame).toHaveClass("px-5", "sm:px-6", "overflow-hidden", "[scrollbar-gutter:stable_both-edges]", "pt-4");
+    expect(frame).toHaveClass(
+      "px-5",
+      "sm:px-6",
+      "overflow-hidden",
+      "[scrollbar-gutter:stable_both-edges]",
+      "pt-4",
+      "pb-4",
+    );
     expect(alert).not.toHaveClass("mx-5", "sm:mx-6", "sm:mx-8");
   });
 

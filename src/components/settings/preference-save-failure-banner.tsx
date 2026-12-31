@@ -14,7 +14,7 @@ type PreferenceSaveFailureBannerProps = {
 
 export function PreferenceSaveFailureBanner({ message, retryLabel, onRetry }: PreferenceSaveFailureBannerProps) {
   return (
-    <div className={cn("shrink-0 pt-4", SETTINGS_PANE_INSET_CLASS, SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS)}>
+    <div className={cn("shrink-0 pt-4 pb-4", SETTINGS_PANE_INSET_CLASS, SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS)}>
       <SurfaceCard
         variant="info"
         tone="danger"
