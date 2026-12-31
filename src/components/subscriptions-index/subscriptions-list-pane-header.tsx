@@ -1,15 +1,17 @@
+import { cn } from "cn";
 import { Plus, Search } from "lucide-react";
 import type { RefObject } from "react";
-import { Button, Input } from "@/design-system";
+import { Button, fieldControlSizeVariants, Input } from "@/design-system";
 import {
   SubscriptionActiveFilterConditions,
   SubscriptionFilterTrigger,
   SubscriptionTagLoadStatus,
-  SubscriptionTagOverview,
 } from "./subscription-tags";
 import { type SubscriptionsBulkRunStatus, SubscriptionsBulkRunStatusView } from "./subscriptions-bulk-run-status";
-import { SubscriptionsFilterBar, type SubscriptionsFilterBarProps } from "./subscriptions-filter-bar";
+import type { SubscriptionsFilterBarProps } from "./subscriptions-filter-bar";
+import { SubscriptionsFilterRail } from "./subscriptions-filter-rail";
 import { type SubscriptionsKeptBanner, SubscriptionsKeptBannerView } from "./subscriptions-kept-banner";
+import { SubscriptionsLoadFailureBanner } from "./subscriptions-load-status";
 
 type SubscriptionsListPaneHeaderProps = {
   heading: string;
@@ -59,7 +61,10 @@ export function SubscriptionsListPaneHeader({
         aria-label={searchLabel}
         placeholder={searchPlaceholder}
         onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
-        className="rounded-md border-[var(--workspace-low-wire-section-border)] bg-[var(--workspace-low-wire-group-surface)] pl-10 pr-3 text-[0.88rem] shadow-none"
+        className={cn(
+          fieldControlSizeVariants({ size: "wide" }),
+          "rounded-md border-[var(--workspace-low-wire-divider)] bg-[var(--workspace-low-wire-group-surface)] pl-10 pr-3 text-(length:--font-size-sm) shadow-none",
+        )}
       />
     </div>
   );
@@ -84,11 +89,13 @@ export function SubscriptionsListPaneHeader({
         {searchField}
         <SubscriptionFilterTrigger />
       </div>
+      <SubscriptionsFilterRail filterBar={filterBar} />
       <SubscriptionActiveFilterConditions />
-      <SubscriptionTagOverview />
       <SubscriptionTagLoadStatus />
+      {filterBar?.loadFailure ? (
+        <SubscriptionsLoadFailureBanner failure={filterBar.loadFailure} testId="subscriptions-summary-load-error" />
+      ) : null}
       {bulkRunStatus ? <SubscriptionsBulkRunStatusView status={bulkRunStatus} /> : null}
-      {filterBar ? <SubscriptionsFilterBar {...filterBar} /> : null}
       {keptBanner ? <SubscriptionsKeptBannerView banner={keptBanner} /> : null}
     </div>
   );

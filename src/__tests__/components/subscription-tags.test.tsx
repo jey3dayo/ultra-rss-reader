@@ -197,6 +197,53 @@ describe("Labels", () => {
     expect(screen.queryByRole("button", { name: "Web（" })).not.toBeInTheDocument();
   });
 
+  it("renders the tag overview and summary filters in one horizontal rail in tag-then-summary order", async () => {
+    const user = userEvent.setup();
+    setup();
+    const overview = await screen.findByRole("navigation", { name: "フィードタグ別" });
+    const summaryGroup = screen.getByRole("group", { name: "購読の絞り込み" });
+    const rail = screen.getByTestId("subscriptions-filter-rail");
+
+    expect(rail).toHaveClass("overflow-x-auto");
+    expect(rail).toContainElement(overview);
+    expect(rail).toContainElement(summaryGroup);
+    expect(rail.children).toHaveLength(3);
+    expect(rail.children[0]).toBe(overview);
+    expect(rail.children[1]).toHaveAttribute("aria-hidden", "true");
+    expect(rail.children[2]).toBe(summaryGroup);
+    expect(overview).toHaveClass("flex-nowrap", "shrink-0");
+    expect(summaryGroup).toHaveClass("flex-nowrap", "shrink-0");
+
+    const all = within(overview).getByRole("button", { name: "すべての購読（4件）" });
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    expect(all).toHaveClass("shrink-0", "whitespace-nowrap");
+    expect(all.querySelector("[data-label-chip]")).toHaveTextContent("4");
+
+    const art = within(overview).getByRole("button", { name: "Art（2件）" });
+    art.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(art).toHaveAttribute("aria-pressed", "true"));
+    expect(all).toHaveAttribute("aria-pressed", "false");
+    all.focus();
+    await user.keyboard(" ");
+    await waitFor(() => expect(all).toHaveAttribute("aria-pressed", "true"));
+  });
+
+  it("omits the rail divider when the tag list is unavailable", async () => {
+    setup("local", () => {
+      throw new Error("tags unavailable");
+    });
+    const header = screen.getByTestId("subscriptions-list-pane-header");
+    expect(
+      await within(header).findByText("フィードタグを読み込めませんでした。フォルダやホスト名で絞り込めます。"),
+    ).toBeVisible();
+
+    const rail = screen.getByTestId("subscriptions-filter-rail");
+    expect(within(rail).queryByRole("navigation", { name: "フィードタグ別" })).not.toBeInTheDocument();
+    expect(rail.children).toHaveLength(1);
+    expect(rail.children[0]).toBe(within(rail).getByRole("group", { name: "購読の絞り込み" }));
+  });
+
   it("updates overview counts when switching accounts", async () => {
     let current: FeedTagDto[] = [{ id: "a", account_id: "acc-1", name: "Web", feed_ids: ["Alpha", "Hidden"] }];
     setup("local", () => current, { feedTitlesByAccount: { "acc-2": ["Gamma", "Delta"] } });

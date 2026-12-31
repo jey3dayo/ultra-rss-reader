@@ -20,7 +20,11 @@ import {
   SubscriptionTags,
   useSubscriptionTags,
 } from "./subscription-tags";
-import { SubscriptionsFilterBar, type SubscriptionsFilterBarModel } from "./subscriptions-filter-bar";
+import {
+  SubscriptionsFilterBar,
+  type SubscriptionsFilterBarModel,
+  type SubscriptionsFilterBarProps,
+} from "./subscriptions-filter-bar";
 import { SubscriptionsListPaneHeader } from "./subscriptions-list-pane-header";
 
 const frequentCriteria = "直近30日で20本以上かつ未読50件以上";
@@ -198,6 +202,7 @@ const filterDialogLabels: SubscriptionFilterLabels = {
 type HeaderStoryProps = {
   rows?: SubscriptionListRow[];
   initialFilters?: Parameters<typeof useSubscriptionTags>[2];
+  loadFailure?: SubscriptionsFilterBarProps["loadFailure"];
   narrow?: boolean;
 };
 
@@ -215,7 +220,21 @@ function prepareFilterStory(tags: FeedTagDto[]) {
   };
 }
 
-function FilterHeaderStory({ rows = baseRows, initialFilters, narrow = false }: HeaderStoryProps) {
+function prepareFilterFailureStory() {
+  return async () => {
+    await loadI18nResourceNamespace(i18n, "subscriptions");
+    const restore = installStoryRuntimeTauriInternals();
+    mockIPC((command) => {
+      if (command === "list_feed_tags") {
+        throw new Error("Tag list unavailable");
+      }
+      throw new Error(`Unhandled story command: ${command}`);
+    });
+    return restore;
+  };
+}
+
+function FilterHeaderStory({ rows = baseRows, initialFilters, loadFailure = null, narrow = false }: HeaderStoryProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<SubscriptionSummaryFilterKey>("all");
@@ -251,7 +270,7 @@ function FilterHeaderStory({ rows = baseRows, initialFilters, narrow = false }: 
           searchQuery={searchQuery}
           searchLabel="Search subscriptions"
           searchPlaceholder="Search subscriptions"
-          filterBar={{ model: filterBar, loadFailure: null, onSelect: setActiveFilter }}
+          filterBar={{ model: filterBar, loadFailure, onSelect: setActiveFilter }}
           onSearchQueryChange={setSearchQuery}
         />
       </SubscriptionTags>
@@ -301,6 +320,49 @@ export const SearchHeaderNoConditions: Story = {
   render: () => (
     <StoryQueryClientProvider>
       <FilterHeaderStory />
+    </StoryQueryClientProvider>
+  ),
+  beforeEach: prepareFilterStory(baseTags),
+};
+
+export const SearchHeaderNoTags: Story = {
+  render: () => (
+    <StoryQueryClientProvider>
+      <FilterHeaderStory />
+    </StoryQueryClientProvider>
+  ),
+  beforeEach: prepareFilterStory([]),
+};
+
+export const SearchHeaderSingleTag: Story = {
+  render: () => (
+    <StoryQueryClientProvider>
+      <FilterHeaderStory />
+    </StoryQueryClientProvider>
+  ),
+  beforeEach: prepareFilterStory(baseTags.slice(0, 1)),
+};
+
+export const SearchHeaderTagLoadFailure: Story = {
+  render: () => (
+    <StoryQueryClientProvider>
+      <FilterHeaderStory />
+    </StoryQueryClientProvider>
+  ),
+  beforeEach: prepareFilterFailureStory(),
+};
+
+export const SearchHeaderSummaryLoadFailure: Story = {
+  render: () => (
+    <StoryQueryClientProvider>
+      <FilterHeaderStory
+        loadFailure={{
+          message: "Subscription summaries could not be loaded.",
+          retryLabel: "Retry",
+          retrying: false,
+          onRetry: fn(),
+        }}
+      />
     </StoryQueryClientProvider>
   ),
   beforeEach: prepareFilterStory(baseTags),
