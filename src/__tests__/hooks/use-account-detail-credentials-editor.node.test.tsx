@@ -2514,6 +2514,167 @@ describe("useAccountDetailCredentialsEditor", () => {
     expect(discarded.cloudflareAccessClientId).toBe("");
     expect(discarded.draftRevision).toBeGreaterThan(state.draftRevision);
   });
+
+  it("keeps a copy failure inline without requesting a failure reveal", async () => {
+    const account = sampleAccounts[1];
+    copyToClipboardMock.mockResolvedValueOnce(Result.fail({ message: "clipboard denied" }));
+    const { result } = renderHook(() =>
+      useAccountDetailCredentialsEditor({ account, queryClient: createTestQueryClient(), t }),
+    );
+
+    await act(async () => {
+      await result.current.handleCopyServerUrl();
+    });
+
+    expect(result.current.credentialsSectionErrorMessage).toBe("Failed to copy server URL: clipboard denied");
+    expect(result.current.failureRevealRequest).toBeNull();
+  });
+
+  it("requests a section reveal for each connection failure, including the same failure recurring", async () => {
+    const account = sampleAccounts[1];
+    testAccountConnectionMock.mockResolvedValue(Result.fail({ message: "timeout" }));
+    const { result } = renderHook(() =>
+      useAccountDetailCredentialsEditor({ account, queryClient: createTestQueryClient(), t }),
+    );
+
+    await act(async () => {
+      await result.current.handleTestConnection();
+    });
+    expect(result.current.failureRevealRequest).toEqual({ target: "section", sequence: 1 });
+
+    await act(async () => {
+      await result.current.handleTestConnection();
+    });
+    expect(result.current.failureRevealRequest).toEqual({ target: "section", sequence: 2 });
+  });
+
+  it.each([
+    ["password", "password"],
+    ["cloudflare_access", "cloudflare_access"],
+  ] as const)("reveals the %s notice for a structured connection failure", async (target, expectedTarget) => {
+    const account = sampleAccounts[1];
+    testAccountConnectionMock.mockResolvedValueOnce(
+      Result.fail({
+        type: "UserVisible",
+        message: "Keychain error: dummy",
+        credential_failure: { target, cause: "not_allowed" },
+      }),
+    );
+    const { result } = renderHook(() =>
+      useAccountDetailCredentialsEditor({ account, queryClient: createTestQueryClient(), t }),
+    );
+
+    await act(async () => {
+      await result.current.handleTestConnection();
+    });
+
+    expect(result.current.credentialFailure).toEqual({ target, cause: "not_allowed", operation: "check" });
+    expect(result.current.failureRevealRequest).toEqual({ target: expectedTarget, sequence: 1 });
+  });
+
+  it("requests a section reveal for a rejected credential save and targets structured save failures", async () => {
+    const account = sampleAccounts[1];
+    updateAccountCredentialsMock.mockRejectedValueOnce(new Error("network unavailable")).mockResolvedValueOnce(
+      Result.fail({
+        type: "UserVisible",
+        message: "Keychain error: dummy",
+        credential_failure: { target: "cloudflare_access", cause: "canceled" },
+      }),
+    );
+    const { result } = renderHook(() =>
+      useAccountDetailCredentialsEditor({ account, queryClient: createTestQueryClient(), t }),
+    );
+
+    act(() => {
+      result.current.setCredUsername("reader");
+    });
+    await act(async () => {
+      expect(await result.current.commitCredentials()).toBe(false);
+    });
+    expect(result.current.failureRevealRequest).toEqual({ target: "section", sequence: 1 });
+
+    await act(async () => {
+      expect(await result.current.commitCredentials()).toBe(false);
+    });
+    expect(result.current.credentialFailure).toEqual({
+      target: "cloudflare_access",
+      cause: "canceled",
+      operation: "save",
+    });
+    expect(result.current.failureRevealRequest).toEqual({ target: "cloudflare_access", sequence: 2 });
+  });
+
+  it("reveals the saved-but-unconfirmed warning without treating the saved draft as unsaved", async () => {
+    const account = sampleAccounts[1];
+    updateAccountCredentialsMock.mockResolvedValue(Result.succeed({ ...account, username: "reader" }));
+    testAccountConnectionMock.mockResolvedValueOnce(Result.fail({ message: "invalid credentials" }));
+    const { result } = renderHook(() =>
+      useAccountDetailCredentialsEditor({ account, queryClient: createTestQueryClient(), t }),
+    );
+    act(() => {
+      result.current.setCredUsername("reader");
+    });
+
+    await act(async () => {
+      expect(await result.current.handleSaveAndTestConnection()).toBe(false);
+    });
+
+    expect(result.current.dirtyState.dirty).toBe(false);
+    expect(result.current.credentialsSectionErrorMessage).toBe(
+      "Saved, but the connection couldn’t be confirmed: invalid credentials",
+    );
+    expect(result.current.failureRevealRequest).toEqual({ target: "section", sequence: 1 });
+  });
+
+  it("reveals the structured notice for a connection failure after a successful save", async () => {
+    const account = sampleAccounts[1];
+    updateAccountCredentialsMock.mockResolvedValue(Result.succeed({ ...account, username: "reader" }));
+    testAccountConnectionMock.mockResolvedValueOnce(
+      Result.fail({
+        type: "UserVisible",
+        message: "Keychain error: dummy",
+        credential_failure: { target: "password", cause: "not_allowed" },
+      }),
+    );
+    const { result } = renderHook(() =>
+      useAccountDetailCredentialsEditor({ account, queryClient: createTestQueryClient(), t }),
+    );
+    act(() => {
+      result.current.setCredUsername("reader");
+    });
+
+    await act(async () => {
+      expect(await result.current.handleSaveAndTestConnection()).toBe(false);
+    });
+
+    expect(result.current.dirtyState.dirty).toBe(false);
+    expect(result.current.credentialFailure).toEqual({
+      target: "password",
+      cause: "not_allowed",
+      operation: "check_after_save",
+    });
+    expect(result.current.failureRevealRequest).toEqual({ target: "password", sequence: 1 });
+  });
+
+  it("does not request a reveal for a save validation error", async () => {
+    setTauriRuntimePresent();
+    const account = sampleAccounts[1];
+    const { result } = renderHook(() =>
+      useAccountDetailCredentialsEditor({ account, queryClient: createTestQueryClient(), t }),
+    );
+    await waitFor(() => expect(result.current.cloudflareAccessStatus).toBe("ready"));
+
+    act(() => {
+      result.current.setCredServerUrl("not a url");
+      result.current.setCredUsername("alice");
+    });
+    await act(async () => {
+      expect(await result.current.commitCredentials()).toBe(false);
+    });
+
+    expect(updateAccountCredentialsMock).not.toHaveBeenCalled();
+    expect(result.current.failureRevealRequest).toBeNull();
+  });
 });
 
 function setInputRef(ref: RefObject<HTMLInputElement | null>, input: HTMLInputElement): void {

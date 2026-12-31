@@ -19,6 +19,8 @@ import {
   accountMayHaveSavedPassword,
   type CredentialChangedFields,
   type CredentialCommitOutcome,
+  type CredentialFailureRevealRequest,
+  type CredentialFailureRevealTarget,
   createInitialAccountDetailCredentialsEditorState,
   isCurrentSuccessfulConnectionTest,
   MASKED_PASSWORD_VALUE,
@@ -43,6 +45,7 @@ export type AccountDetailCredentialsEditorResult = {
   cloudflareAccessValidationError: CloudflareAccessDraftError | null;
   credentialFailure: CredentialFailureNotice | null;
   cloudflareAccessLoadFailure: CredentialFailureNotice | null;
+  failureRevealRequest: CredentialFailureRevealRequest | null;
   testingConnection: boolean;
   credentialSavePending: boolean;
   connectionTestSucceeded: boolean;
@@ -97,14 +100,24 @@ export function useAccountDetailCredentialsEditor({
   const serverUrlInputRef = useRef<HTMLInputElement>(null);
   const usernameInputRef = useRef<HTMLInputElement>(null);
   const [credentialsSectionErrorMessage, setCredentialsSectionErrorMessage] = useState<string | null>(null);
+  const [failureRevealRequest, setFailureRevealRequest] = useState<CredentialFailureRevealRequest | null>(null);
+  const failureRevealSequenceRef = useRef(0);
+  const requestFailureReveal = (target: CredentialFailureRevealTarget): void => {
+    failureRevealSequenceRef.current += 1;
+    setFailureRevealRequest({ target, sequence: failureRevealSequenceRef.current });
+  };
+  const persistSectionFailure = (message: string): void => {
+    setCredentialsSectionErrorMessage(message);
+    requestFailureReveal("section");
+  };
   const showCredentialSaveError = createAccountDetailErrorToast(t, "account.credential_save_failed", {
-    persistMessage: setCredentialsSectionErrorMessage,
+    persistMessage: persistSectionFailure,
   });
   const showConnectionError = createAccountDetailErrorToast(t, "account.connection_failed", {
-    persistMessage: setCredentialsSectionErrorMessage,
+    persistMessage: persistSectionFailure,
   });
   const showSavedConnectionError = createAccountDetailErrorToast(t, "account.saved_connection_unconfirmed", {
-    persistMessage: setCredentialsSectionErrorMessage,
+    persistMessage: persistSectionFailure,
   });
   const showCopyServerUrlError = createAccountDetailErrorToast(t, "account.copy_server_url_failed", {
     persistMessage: setCredentialsSectionErrorMessage,
@@ -215,6 +228,7 @@ export function useAccountDetailCredentialsEditor({
       dispatch,
       showConnectionError,
       showSavedConnectionError,
+      revealCredentialFailure: requestFailureReveal,
       isStaleVerificationRequest,
       requestAccountId,
       requestDraftRevision,
@@ -235,6 +249,7 @@ export function useAccountDetailCredentialsEditor({
     cloudflareAccessDirty,
     showCredentialSaveError,
     clearCredentialsSectionError: () => setCredentialsSectionErrorMessage(null),
+    revealCredentialFailure: requestFailureReveal,
     pendingCredentialSaveRef,
     pendingCredentialSaveRevisionRef,
     cloudflareAccessRequestIdRef,
@@ -355,6 +370,7 @@ export function useAccountDetailCredentialsEditor({
     cloudflareAccessValidationError,
     credentialFailure: state.credentialFailure,
     cloudflareAccessLoadFailure: state.cloudflareAccessLoadFailure,
+    failureRevealRequest,
     testingConnection,
     credentialSavePending,
     connectionTestSucceeded,

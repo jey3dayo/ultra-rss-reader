@@ -125,7 +125,13 @@ function CloudflareAccessRecoveryCard({
   const { t } = useTranslation("settings");
 
   return (
-    <SurfaceCard variant="info" tone="danger" padding="compact" role="alert">
+    <SurfaceCard
+      variant="info"
+      tone="danger"
+      padding="compact"
+      role="alert"
+      data-credential-failure-notice="cloudflare_access"
+    >
       {section.failureNotice && <CredentialFailureNoticeBody notice={section.failureNotice} />}
       {section.onRecoveryActionChange && (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -395,7 +401,9 @@ export function CloudflareAccessCredentialFields({
       {showInputRows && (
         <CloudflareAccessInputRows section={section} disabled={disabled} labelClassName={labelClassName} />
       )}
-      {status !== "error" && section.failureNotice && <CredentialFailureNoticeView notice={section.failureNotice} />}
+      {status !== "error" && section.failureNotice && (
+        <CredentialFailureNoticeView notice={section.failureNotice} noticeTarget="cloudflare_access" />
+      )}
     </>
   );
 }

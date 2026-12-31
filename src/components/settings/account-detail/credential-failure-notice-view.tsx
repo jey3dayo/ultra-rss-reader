@@ -37,9 +37,21 @@ export function CredentialFailureNoticeBody({ notice }: { notice: CredentialFail
   );
 }
 
-export function CredentialFailureNoticeView({ notice }: { notice: CredentialFailureNoticeViewModel }) {
+export function CredentialFailureNoticeView({
+  notice,
+  noticeTarget,
+}: {
+  notice: CredentialFailureNoticeViewModel;
+  noticeTarget?: "password" | "cloudflare_access";
+}) {
   return (
-    <SurfaceCard variant="info" tone="danger" padding="compact" role="alert">
+    <SurfaceCard
+      variant="info"
+      tone="danger"
+      padding="compact"
+      role="alert"
+      data-credential-failure-notice={noticeTarget}
+    >
       <CredentialFailureNoticeBody notice={notice} />
     </SurfaceCard>
   );

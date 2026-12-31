@@ -16,6 +16,7 @@ import type {
   AccountDetailCredentialsEditorState,
   CredentialCommitOutcome,
   CredentialDraftValues,
+  CredentialFailureRevealTarget,
   CredentialSaveSuccessToastKey,
 } from "./account-detail-credentials-editor-state";
 import {
@@ -41,6 +42,7 @@ export type CredentialDraftCommitContext = {
   cloudflareAccessDirty: ReturnType<typeof deriveCloudflareAccessDraftState>["dirty"];
   showCredentialSaveError: ReturnType<typeof createAccountDetailErrorToast>;
   clearCredentialsSectionError: () => void;
+  revealCredentialFailure: (target: CredentialFailureRevealTarget) => void;
   pendingCredentialSaveRef: RefObject<Promise<CredentialCommitOutcome> | null>;
   pendingCredentialSaveRevisionRef: RefObject<number | null>;
   cloudflareAccessRequestIdRef: RefObject<number>;
@@ -66,6 +68,7 @@ export function createCredentialDraftCommitter(
     cloudflareAccessDirty,
     showCredentialSaveError,
     clearCredentialsSectionError,
+    revealCredentialFailure,
     pendingCredentialSaveRef,
     pendingCredentialSaveRevisionRef,
     cloudflareAccessRequestIdRef,
@@ -161,6 +164,7 @@ export function createCredentialDraftCommitter(
         return;
       }
       dispatch({ type: "set-credential-failure", value: { ...failure, operation: "save" } });
+      revealCredentialFailure(failure.target);
     };
 
     const resolveCredentialSaveFailure = (

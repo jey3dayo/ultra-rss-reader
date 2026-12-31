@@ -86,6 +86,13 @@ export type CredentialCommitOutcome = {
   updatedAccount: AccountDetailCredentialsEditorParams["account"] | null;
 };
 
+export type CredentialFailureRevealTarget = "password" | "cloudflare_access" | "section";
+
+export type CredentialFailureRevealRequest = {
+  target: CredentialFailureRevealTarget;
+  sequence: number;
+};
+
 export type SuccessfulConnectionTest = {
   accountId: string;
   accountGeneration: number;

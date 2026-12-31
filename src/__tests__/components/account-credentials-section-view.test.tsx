@@ -1,8 +1,43 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
+import type { AccountCloudflareAccessSection } from "@/components/settings/account-detail/cloudflare-access-credential-fields";
 import { AccountCredentialsSectionView } from "@/components/settings/account-detail/credentials-section-view";
+import type { CredentialFailureRevealRequest } from "@/components/settings/hooks/account-detail/account-detail-credentials-editor-state";
+
+function buildCloudflareAccessSection(
+  overrides: Partial<AccountCloudflareAccessSection> = {},
+): AccountCloudflareAccessSection {
+  return {
+    status: "ready",
+    hasSavedSecret: false,
+    secretEditing: false,
+    secretVisible: false,
+    secretDescription: "Leave blank to keep the saved Secret.",
+    secretSavedLabel: "Saved",
+    secretChangeLabel: "Change",
+    secretChangeAriaLabel: "Change saved Client Secret",
+    secretCancelLabel: "Cancel",
+    secretShowLabel: "Show new Secret",
+    secretHideLabel: "Hide new Secret",
+    onSecretEditingChange: () => {},
+    onSecretVisibilityChange: () => {},
+    loadingMessage: "Checking…",
+    unavailableMessage: "Manage Access in the desktop app.",
+    authorizationRequiredMessage: "Run the connection test to load Access settings.",
+    label: "Cloudflare Access",
+    description: "Add Access authentication",
+    enabled: false,
+    onEnabledChange: () => {},
+    clientId: { label: "Client ID", value: "", onChange: () => {}, onBlur: () => {} },
+    clientSecret: { label: "Client Secret", value: "", onChange: () => {}, onBlur: () => {} },
+    clientIdError: "Enter a Client ID",
+    clientSecretError: "Enter a Client Secret",
+    validationError: null,
+    ...overrides,
+  };
+}
 
 describe("AccountCredentialsSectionView", () => {
   it("keeps a password failure right under the password field with a retry action", async () => {
@@ -731,5 +766,128 @@ describe("AccountCredentialsSectionView", () => {
     expect(recovery).toHaveBeenLastCalledWith("remove");
     expect(screen.getByText("Saved Access credentials will be removed when you save.")).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("scrolls the requested failure notice minimally only when a new reveal request arrives", async () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const renderView = (failureRevealRequest: CredentialFailureRevealRequest) => (
+        <AccountCredentialsSectionView
+          heading="Credentials"
+          usernameLabel="Username"
+          usernameValue="alice"
+          onUsernameChange={() => {}}
+          passwordLabel="Password"
+          passwordValue=""
+          passwordPlaceholder="Enter password"
+          onPasswordChange={() => {}}
+          sectionErrorMessage="Connection failed: timeout"
+          failureRevealRequest={failureRevealRequest}
+        />
+      );
+      const firstRequest: CredentialFailureRevealRequest = { target: "section", sequence: 1 };
+      const { rerender } = render(renderView(firstRequest));
+      const notice = screen.getByRole("alert");
+
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+      expect(scrollIntoView.mock.contexts.at(-1)).toBe(notice);
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+
+      rerender(renderView(firstRequest));
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+      rerender(renderView({ target: "section", sequence: 2 }));
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
+  it("reveals password and Cloudflare Access notices at their own positions", async () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const renderView = (failureRevealRequest: CredentialFailureRevealRequest) => (
+        <AccountCredentialsSectionView
+          heading="Credentials"
+          usernameLabel="Username"
+          usernameValue="alice"
+          onUsernameChange={() => {}}
+          passwordLabel="Password"
+          passwordValue=""
+          passwordPlaceholder="Enter password"
+          passwordFailureNotice={{
+            lines: ["Access to Keychain was canceled."],
+            retryLabel: "Retry Save",
+            onRetry: () => {},
+            retryDisabled: false,
+          }}
+          onPasswordChange={() => {}}
+          cloudflareAccess={buildCloudflareAccessSection({
+            failureNotice: {
+              lines: ["Cloudflare Access settings could not be read."],
+              retryLabel: "Try Again",
+              onRetry: () => {},
+              retryDisabled: false,
+            },
+          })}
+          failureRevealRequest={failureRevealRequest}
+        />
+      );
+      const { rerender } = render(renderView({ target: "password", sequence: 1 }));
+      const passwordNotice = document.querySelector('[data-credential-failure-notice="password"]');
+      const cloudflareNotice = document.querySelector('[data-credential-failure-notice="cloudflare_access"]');
+
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+      expect(scrollIntoView.mock.contexts.at(-1)).toBe(passwordNotice);
+
+      rerender(renderView({ target: "cloudflare_access", sequence: 2 }));
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
+      expect(scrollIntoView.mock.contexts.at(-1)).toBe(cloudflareNotice);
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
+  it("defers revealing a failure notice until a modal dialog releases the inert content", async () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const { container } = render(
+        <div inert>
+          <AccountCredentialsSectionView
+            heading="Credentials"
+            usernameLabel="Username"
+            usernameValue="alice"
+            onUsernameChange={() => {}}
+            passwordLabel="Password"
+            passwordValue=""
+            passwordPlaceholder="Enter password"
+            onPasswordChange={() => {}}
+            sectionErrorMessage="Couldn’t save credentials: keychain unavailable"
+            failureRevealRequest={{ target: "section", sequence: 1 }}
+          />
+        </div>,
+      );
+      const wrapper = container.firstElementChild;
+      if (!(wrapper instanceof HTMLElement)) {
+        throw new Error("Expected the inert wrapper element");
+      }
+
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      wrapper.removeAttribute("inert");
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+      expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole("alert"));
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
   });
 });

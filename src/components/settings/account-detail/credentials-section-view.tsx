@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import { Copy } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
+import type { CredentialFailureRevealRequest } from "@/components/settings/hooks/account-detail/account-detail-credentials-editor-state";
 import { ChangedFieldIndicator } from "@/components/settings/shared/changed-field-indicator";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
@@ -59,6 +60,7 @@ type AccountCredentialsSectionViewProps = {
   changedFieldLabel?: string;
   cloudflareAccess?: AccountCloudflareAccessSection;
   sectionErrorMessage?: string | null;
+  failureRevealRequest?: CredentialFailureRevealRequest | null;
   storageSettingsLabel?: string;
   storageSettingsDescription?: string;
   onOpenCredentialStorage?: () => void;
@@ -94,6 +96,7 @@ export function AccountCredentialsSectionView({
   changedFieldLabel,
   cloudflareAccess,
   sectionErrorMessage,
+  failureRevealRequest,
   storageSettingsLabel,
   storageSettingsDescription,
   onOpenCredentialStorage,
@@ -104,6 +107,35 @@ export function AccountCredentialsSectionView({
 
   const inputClass = (field: keyof ChangedFieldState) => inputClassFor(changed[field]);
   const accessory = (field: keyof ChangedFieldState) => indicatorFor(changed[field], changedFieldLabel);
+
+  useEffect(() => {
+    if (failureRevealRequest === null || failureRevealRequest === undefined) {
+      return;
+    }
+    const selector = `[data-credential-failure-notice="${failureRevealRequest.target}"]`;
+    let frame = 0;
+    let cancelled = false;
+    const reveal = () => {
+      if (cancelled) {
+        return;
+      }
+      const notice = document.querySelector<HTMLElement>(selector);
+      if (notice === null) {
+        return;
+      }
+      // 離脱確認などのモーダルが本文を inert にしている間は、閉じてから見せる
+      if (notice.closest("[inert]") !== null) {
+        frame = requestAnimationFrame(reveal);
+        return;
+      }
+      notice.scrollIntoView?.({ block: "nearest" });
+    };
+    reveal();
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [failureRevealRequest]);
 
   return (
     <SettingsSection heading={heading} note={note} surface="flat" className="mb-6 sm:mb-7">
@@ -180,7 +212,7 @@ export function AccountCredentialsSectionView({
         labelAccessory={accessory("password")}
         disabled={disabled}
       />
-      {passwordFailureNotice && <CredentialFailureNoticeView notice={passwordFailureNotice} />}
+      {passwordFailureNotice && <CredentialFailureNoticeView notice={passwordFailureNotice} noticeTarget="password" />}
       {onOpenCredentialStorage && (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <SettingsActionButton size="compact" disabled={disabled} onClick={onOpenCredentialStorage}>
@@ -197,7 +229,13 @@ export function AccountCredentialsSectionView({
         />
       )}
       {sectionErrorMessage ? (
-        <SurfaceCard variant="info" tone="danger" padding="compact" role="alert">
+        <SurfaceCard
+          variant="info"
+          tone="danger"
+          padding="compact"
+          role="alert"
+          data-credential-failure-notice="section"
+        >
           <p className="text-sm leading-[1.5]">{sectionErrorMessage}</p>
         </SurfaceCard>
       ) : null}

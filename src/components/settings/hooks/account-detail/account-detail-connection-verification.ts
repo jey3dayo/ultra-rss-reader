@@ -12,6 +12,7 @@ import type { createAccountDetailErrorToast } from "../../account-detail/toast";
 import {
   type AccountDetailCredentialsEditorAction,
   type AccountDetailCredentialsEditorParams,
+  type CredentialFailureRevealTarget,
   mergeVerifiedAccount,
 } from "./account-detail-credentials-editor-state";
 
@@ -21,6 +22,7 @@ export async function runAccountConnectionVerification({
   dispatch,
   showConnectionError,
   showSavedConnectionError,
+  revealCredentialFailure,
   isStaleVerificationRequest,
   requestAccountId,
   requestDraftRevision,
@@ -31,6 +33,7 @@ export async function runAccountConnectionVerification({
   dispatch: Dispatch<AccountDetailCredentialsEditorAction>;
   showConnectionError: ReturnType<typeof createAccountDetailErrorToast>;
   showSavedConnectionError: ReturnType<typeof createAccountDetailErrorToast>;
+  revealCredentialFailure: (target: CredentialFailureRevealTarget) => void;
   isStaleVerificationRequest: (requestAccountId: string, requestDraftRevision: number) => boolean;
   requestAccountId: string;
   requestDraftRevision: number;
@@ -47,6 +50,7 @@ export async function runAccountConnectionVerification({
       type: "set-credential-failure",
       value: { ...failure, operation: saved ? "check_after_save" : "check" },
     });
+    revealCredentialFailure(failure.target);
   };
 
   dispatch({ type: "set-credential-failure", value: null });
