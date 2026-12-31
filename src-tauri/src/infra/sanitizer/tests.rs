@@ -185,7 +185,7 @@ fn fixes_reader_media_and_link_privacy_attributes() {
 
 #[test]
 fn records_current_sanitizer_contract_version() {
-    assert_eq!(SANITIZER_VERSION, 7);
+    assert_eq!(SANITIZER_VERSION, 8);
 }
 
 #[test]
