@@ -42,7 +42,7 @@ function SettingsPageSelectRow({ control }: SettingsPageControlRowProps<Settings
       onChange={control.onChange}
       disabled={control.disabled}
       open={control.open}
-      rowClassName={SETTINGS_PAGE_INLINE_ROW_CLASS}
+      layout="container"
       triggerClassName={cn(SETTINGS_CONTROL_SURFACE_CLASS, "sm:w-[192px]")}
     />
   );

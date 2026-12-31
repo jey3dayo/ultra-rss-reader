@@ -20,6 +20,32 @@ describe("LabeledControlRow", () => {
     );
   });
 
+  it("switches to a container-query row layout without changing the default rail", () => {
+    render(
+      <LabeledControlRow layout="container" label="Show unread articles in the navigation sidebar">
+        <button type="button">Control</button>
+      </LabeledControlRow>,
+    );
+
+    const label = screen.getByText("Show unread articles in the navigation sidebar");
+    const container = label.closest("div.\\@container");
+
+    expect(container).toHaveClass("motion-contextual-surface", "border-b", "border-border/60", "py-3");
+    expect(container?.firstElementChild).toHaveClass(
+      "grid",
+      "grid-cols-1",
+      "@min-[28rem]:grid-cols-[minmax(0,1fr)_auto]",
+      "@min-[28rem]:items-center",
+    );
+    expect(container?.firstElementChild).not.toHaveClass("lg:grid-cols-[minmax(180px,220px)_minmax(0,1fr)]");
+    expect(label).toHaveClass("@max-[28rem]:whitespace-normal", "@max-[28rem]:wrap-anywhere");
+    expect(screen.getByRole("button", { name: "Control" }).parentElement).toHaveClass(
+      "@min-[28rem]:flex",
+      "@min-[28rem]:items-center",
+      "@min-[28rem]:justify-end",
+    );
+  });
+
   it("exposes a stable description id to row-owned controls", () => {
     render(
       <LabeledControlRow label="Open links" description="Choose how article links open.">

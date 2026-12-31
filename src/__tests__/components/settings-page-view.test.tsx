@@ -254,7 +254,75 @@ describe("SettingsPageView", () => {
     expect(screen.getByText("フィード切り替え時にトップへスクロール")).not.toHaveClass("sm:whitespace-nowrap");
   });
 
-  it("keeps compact select labels on one line in two-column settings cards", () => {
+  it("stacks select rows in narrow grid columns so long labels never crowd the control", () => {
+    render(
+      <SettingsPageView
+        title="General"
+        sections={[
+          {
+            id: "app",
+            heading: "App",
+            controls: [
+              {
+                id: "feed-refresh-interval",
+                type: "select",
+                name: "feed_refresh_interval",
+                label: "フィードの更新間隔を変更する設定",
+                value: "30m",
+                options: [{ value: "30m", label: "30分" }],
+                onChange: vi.fn(),
+              },
+            ],
+          },
+          {
+            id: "sidebar",
+            heading: "Sidebar",
+            controls: [
+              {
+                id: "sidebar-visibility",
+                type: "select",
+                name: "sidebar_visibility",
+                label: "Show unread articles in the navigation sidebar",
+                value: "all",
+                options: [{ value: "all", label: "All" }],
+                onChange: vi.fn(),
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    for (const labelText of ["フィードの更新間隔を変更する設定", "Show unread articles in the navigation sidebar"]) {
+      const label = screen.getByText(labelText);
+      const rowContainer = label.closest("div.\\@container");
+
+      expect(rowContainer).not.toBeNull();
+      expect(rowContainer).toHaveClass("motion-contextual-surface", "border-b", "border-border/60");
+      const rowGrid = rowContainer?.firstElementChild;
+      expect(rowGrid).toHaveClass(
+        "grid",
+        "grid-cols-1",
+        "@min-[28rem]:grid-cols-[minmax(0,1fr)_auto]",
+        "@min-[28rem]:items-center",
+      );
+      expect(rowGrid).not.toHaveClass("lg:grid-cols-[minmax(0,1fr)_auto]");
+      expect(label).toHaveClass("whitespace-nowrap", "@max-[28rem]:whitespace-normal", "@max-[28rem]:wrap-anywhere");
+      const control = screen.getByRole("combobox", { name: labelText });
+      expect(rowGrid).toContainElement(control);
+      expect(rowGrid?.children[0]).toContainElement(label);
+      expect(rowGrid?.children[1]).toContainElement(control);
+      expect(rowGrid?.children[1]).toHaveClass(
+        "min-w-0",
+        "overflow-visible",
+        "@min-[28rem]:flex",
+        "@min-[28rem]:items-center",
+        "@min-[28rem]:justify-end",
+      );
+    }
+  });
+
+  it("keeps compact select labels on one line while switch labels wrap", () => {
     render(
       <SettingsPageView
         title="General"

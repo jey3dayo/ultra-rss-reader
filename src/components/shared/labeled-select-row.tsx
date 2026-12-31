@@ -20,6 +20,7 @@ export type LabeledSelectRowProps = {
   requireOptionPress?: boolean;
   disabled?: boolean;
   open?: boolean;
+  layout?: "default" | "container";
   rowClassName?: string;
   labelClassName?: string;
   triggerClassName?: string;
@@ -39,6 +40,7 @@ export function LabeledSelectRow({
   requireOptionPress = false,
   disabled,
   open,
+  layout,
   rowClassName,
   labelClassName,
   triggerClassName,
@@ -58,6 +60,7 @@ export function LabeledSelectRow({
       labelAccessory={labelAccessory}
       labelId={resolvedLabelId}
       className={rowClassName}
+      layout={layout}
       labelClassName={cn("whitespace-nowrap", labelClassName)}
     >
       <Select
