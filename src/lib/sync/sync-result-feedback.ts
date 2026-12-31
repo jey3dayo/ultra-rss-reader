@@ -78,7 +78,8 @@ const identitySyncWarningDetailLabelResolver: SyncWarningDetailLabelResolver = (
  * Maps a structured sync-warning detail to the locale key suffix
  * (`sync_warning_detail.<type>`) and interpolation params a caller's `t()`
  * needs to render it. Pure and UI-copy-free: callers own the actual
- * translated text and namespace (`sidebar` vs `settings`).
+ * translated text. Shared copy lives in `sidebar`; `settings` overrides only
+ * `credential_access_required`.
  *
  * `resolveLabel` translates the raw `mutation`/`operation` protocol values
  * embedded in some variants before they are interpolated, so the rendered

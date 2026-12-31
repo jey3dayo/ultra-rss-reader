@@ -271,14 +271,27 @@ describe("i18next locale contract", () => {
 
     for (const variantName of variantNames) {
       const snakeCaseType = pascalToSnakeCase(variantName);
-      for (const namespace of ["sidebar", "settings"] as const) {
-        if (!hasLocaleKeyInBothLocales(namespace, `sync_warning_detail.${snakeCaseType}`)) {
-          missing.push(`${namespace}:sync_warning_detail.${snakeCaseType}`);
-        }
+      if (!hasLocaleKeyInBothLocales("sidebar", `sync_warning_detail.${snakeCaseType}`)) {
+        missing.push(`sidebar:sync_warning_detail.${snakeCaseType}`);
+      }
+      if (
+        snakeCaseType === "credential_access_required" &&
+        !hasLocaleKeyInBothLocales("settings", `sync_warning_detail.${snakeCaseType}`)
+      ) {
+        missing.push(`settings:sync_warning_detail.${snakeCaseType}`);
       }
     }
 
     expect(missing).toEqual([]);
+  });
+
+  it("keeps settings sync_warning_detail limited to context-specific overrides while sidebar owns the shared copy", () => {
+    expect(Object.keys(enSettings.sync_warning_detail).toSorted()).toEqual(["credential_access_required"]);
+    expect(Object.keys(jaSettings.sync_warning_detail).toSorted()).toEqual(["credential_access_required"]);
+    expect(enSettings).not.toHaveProperty("sync_warning_detail_more_one");
+    expect(enSettings).not.toHaveProperty("sync_warning_detail_more_other");
+    expect(jaSettings).not.toHaveProperty("sync_warning_detail_more_one");
+    expect(jaSettings).not.toHaveProperty("sync_warning_detail_more_other");
   });
 
   it("keeps a sync_error_detail.<kind> locale key in both en and ja for every persisted last_error kind", () => {
@@ -299,10 +312,8 @@ describe("i18next locale contract", () => {
 
     const missing: string[] = [];
     for (const value of mutationValues) {
-      for (const namespace of ["sidebar", "settings"] as const) {
-        if (!hasLocaleKeyInBothLocales(namespace, `sync_warning_detail.mutation_labels.${value}`)) {
-          missing.push(`${namespace}:sync_warning_detail.mutation_labels.${value}`);
-        }
+      if (!hasLocaleKeyInBothLocales("sidebar", `sync_warning_detail.mutation_labels.${value}`)) {
+        missing.push(`sidebar:sync_warning_detail.mutation_labels.${value}`);
       }
     }
 
@@ -315,10 +326,8 @@ describe("i18next locale contract", () => {
 
     const missing: string[] = [];
     for (const value of operationValues) {
-      for (const namespace of ["sidebar", "settings"] as const) {
-        if (!hasLocaleKeyInBothLocales(namespace, `sync_warning_detail.operation_labels.${value}`)) {
-          missing.push(`${namespace}:sync_warning_detail.operation_labels.${value}`);
-        }
+      if (!hasLocaleKeyInBothLocales("sidebar", `sync_warning_detail.operation_labels.${value}`)) {
+        missing.push(`sidebar:sync_warning_detail.operation_labels.${value}`);
       }
     }
 
