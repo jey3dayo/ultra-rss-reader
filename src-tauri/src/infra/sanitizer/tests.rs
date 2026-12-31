@@ -479,8 +479,7 @@ fn prefilter_leaves_comments_and_raw_text_untouched() {
     let textarea = "<textarea><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></textarea>";
     assert_eq!(prefilter_srcset_attributes(textarea), textarea);
 
-    let mixed =
-        format!("{comment}<img srcset=\"https://example.com/b.jpg 1x, vbscript:evil 2x\">");
+    let mixed = format!("{comment}<img srcset=\"https://example.com/b.jpg 1x, vbscript:evil 2x\">");
     let output = prefilter_srcset_attributes(&mixed);
     assert!(
         output.starts_with(comment),
