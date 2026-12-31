@@ -91,6 +91,7 @@ type OrganizationScopeKey =
   | "local_mcp.manage_folders_requires_url"
   | "local_mcp.manage_subscriptions_local"
   | "local_mcp.manage_subscriptions_remote"
+  | "local_mcp.manage_subscriptions_requires_url"
   | "local_mcp.manage_mute_keywords";
 
 function resolveOrganizationScopeKeys({
@@ -107,8 +108,11 @@ function resolveOrganizationScopeKeys({
     : canSync
       ? "local_mcp.manage_folders_remote"
       : "local_mcp.manage_folders_requires_url";
-  const subscriptionScope: OrganizationScopeKey =
-    freshRss && canSync ? "local_mcp.manage_subscriptions_remote" : "local_mcp.manage_subscriptions_local";
+  const subscriptionScope: OrganizationScopeKey = !freshRss
+    ? "local_mcp.manage_subscriptions_local"
+    : canSync
+      ? "local_mcp.manage_subscriptions_remote"
+      : "local_mcp.manage_subscriptions_requires_url";
   const readScope: OrganizationScopeKey[] = showReadScope
     ? [freshRss ? "local_mcp.organization_read_local" : "local_mcp.organization_read"]
     : [];
