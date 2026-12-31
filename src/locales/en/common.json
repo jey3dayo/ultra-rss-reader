@@ -42,6 +42,12 @@
     "response_validation": "The response had an unexpected format and could not be processed. Check the diagnostic log.",
     "unknown": "Unknown error"
   },
+  "app_shell": {
+    "settings_preload_failed": "Couldn't load settings. Try reloading the app.",
+    "lazy_chunk_failed": "Couldn't load the screen. Try reloading the app.",
+    "close_blocked": "There are unsaved or running tasks. Confirm before quitting.",
+    "event_listener_failed": "Some desktop integrations could not start."
+  },
   "updater": {
     "about": "About",
     "version": "Version",

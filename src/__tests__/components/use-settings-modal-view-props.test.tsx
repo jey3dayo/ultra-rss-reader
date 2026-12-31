@@ -257,7 +257,7 @@ describe("useSettingsModalViewProps accessibility labels", () => {
   it.each([
     {
       language: "ja" as const,
-      navigationName: "環境設定",
+      navigationName: "設定",
       accountsName: "アカウント",
       loadingLabel: "読み込み中…",
     },

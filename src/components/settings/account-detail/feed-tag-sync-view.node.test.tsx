@@ -207,7 +207,7 @@ it("shows the last sync time and the pending outbox count", () => {
   );
   expect(view.getByText(/sync\.last_sync|Last synced|最終同期/u)).toBeDefined();
   expect(view.getByText(/sync\.outbox$|Unsent|未送信/u)).toBeDefined();
-  expect(view.getByText(/sync\.outbox_count|3 items|3 件/u)).toBeDefined();
+  expect(view.getByText(/sync\.outbox_count|3 items|3件/u)).toBeDefined();
   expect(view.queryByText(/sync\.last_sync_never|Not synced yet|まだ同期していません/u)).toBeNull();
 });
 

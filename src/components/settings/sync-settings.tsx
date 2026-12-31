@@ -32,8 +32,10 @@ import {
   SurfaceCard,
 } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
+import { resolveCredentialStoreKind } from "@/lib/account/credential-failure";
 import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
 import type { OptionWithLabel } from "@/lib/ui/options";
+import { usePlatformStore } from "@/stores/platform-store";
 import { isAccountSyncRunning, useUiStore } from "@/stores/ui-store";
 
 type SyncSettingsProps = {
@@ -684,6 +686,19 @@ function OtherSettingsSection({
 function CredentialStorageRow({ credentialStorage }: { credentialStorage: CredentialStorageController }) {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
+  const platformKind = usePlatformStore((s) => s.platform.kind);
+  const recommendedStoreKind = resolveCredentialStoreKind({
+    platform: platformKind,
+    storage: "os_keychain",
+    usesDevFileCredentials: false,
+  });
+  const recommendedStore = t(
+    recommendedStoreKind === "keychain"
+      ? "account.credential_store_name.keychain"
+      : recommendedStoreKind === "credential_manager"
+        ? "account.credential_store_name.credential_manager"
+        : "account.credential_store_name.os_store",
+  );
   const {
     loaded,
     storage,
@@ -732,7 +747,7 @@ function CredentialStorageRow({ credentialStorage }: { credentialStorage: Creden
           labelAccessory={
             <SettingsInfoPopover
               title={t("data.credential_storage_label")}
-              content={t("data.credential_storage_info_description")}
+              content={t("data.credential_storage_info_description", { store: recommendedStore })}
               ariaLabel={t("data.credential_storage_info_aria_label")}
             />
           }

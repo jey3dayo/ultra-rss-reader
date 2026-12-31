@@ -14,7 +14,7 @@ describe("translated destructive confirmation descriptions", () => {
     render(<DeleteTagDialogView open tagName="A & B" onOpenChange={vi.fn()} onConfirm={vi.fn()} />);
 
     expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
-      "A & B を削除しますか？このタグはすべての記事から削除されます。元に戻せません。",
+      "A & B を削除しますか？このタグはすべての記事から外れます（記事は削除されません）。元に戻せません。",
     );
   });
 
