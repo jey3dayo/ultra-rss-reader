@@ -480,7 +480,7 @@ describe("ArticleContextMenu", () => {
         cmd: "copy_to_clipboard",
         args: { text: sampleArticles[0]?.url },
       });
-      expect(showToast).toHaveBeenCalledWith("Link copied");
+      expect(showToast).toHaveBeenCalledWith("Copied");
     });
   });
 

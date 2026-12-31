@@ -184,10 +184,10 @@ describe("DebugSettings", () => {
     expect(screen.getByRole("button", { name: "Open reading display mode check" })).toBeInTheDocument();
   });
 
-  it("shows OS keyring for the native backend without a dev restart hint", async () => {
+  it("shows OS credential store for the native backend without a dev restart hint", async () => {
     render(<DebugSettings />, { wrapper: createWrapper() });
 
-    expect(await screen.findByText("OS keyring")).toBeInTheDocument();
+    expect(await screen.findByText("OS credential store")).toBeInTheDocument();
     expect(screen.queryByText("Restart the Dev app after changing credential backend.")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", {
@@ -207,7 +207,7 @@ describe("DebugSettings", () => {
     render(<DebugSettings />, { wrapper: createWrapper() });
 
     expect(await screen.findByText("Local file (unencrypted)")).toBeInTheDocument();
-    expect(screen.queryByText("OS keyring")).not.toBeInTheDocument();
+    expect(screen.queryByText("OS credential store")).not.toBeInTheDocument();
     expect(screen.queryByText("Restart the Dev app after changing credential backend.")).not.toBeInTheDocument();
   });
 
@@ -247,7 +247,7 @@ describe("DebugSettings", () => {
     expect(
       await screen.findByText("Could not load the credential storage. The storage location is unconfirmed."),
     ).toBeInTheDocument();
-    expect(screen.queryByText("OS keyring")).not.toBeInTheDocument();
+    expect(screen.queryByText("OS credential store")).not.toBeInTheDocument();
     expect(screen.queryByText("Restart the Dev app after changing credential backend.")).not.toBeInTheDocument();
   });
 
@@ -319,7 +319,7 @@ describe("DebugSettings", () => {
     expect(
       await screen.findByText("Platform info unavailable. Credentials backend was not detected."),
     ).toBeInTheDocument();
-    expect(screen.queryByText("OS keyring")).not.toBeInTheDocument();
+    expect(screen.queryByText("OS credential store")).not.toBeInTheDocument();
   });
 
   it("shows the Dev data seed command without an execution button", async () => {
@@ -343,7 +343,7 @@ describe("DebugSettings", () => {
     try {
       render(<DebugSettings />, { wrapper: createWrapper() });
 
-      expect(await screen.findByText("OS keyring")).toBeInTheDocument();
+      expect(await screen.findByText("OS credential store")).toBeInTheDocument();
       expect(screen.queryByText("Dev data seed")).not.toBeInTheDocument();
       expect(screen.queryByText("mise run app:dev:seed-from-prod")).not.toBeInTheDocument();
     } finally {

@@ -370,7 +370,7 @@ describe("sidebar-sync-feedback", () => {
     };
 
     expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
-      "FreshRSS の同期で問題が見つかりました。「Tech News」で 3 件の記事をスキップしました",
+      "FreshRSS の同期で問題が見つかりました。「Tech News」で3件の記事をスキップしました",
     );
   });
 

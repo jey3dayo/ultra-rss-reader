@@ -68,7 +68,7 @@ const baseProps: ViewProps = {
   entries: [],
   loadingLabel: "Loading failed notifications…",
   emptyLabel: "No failed notifications have been recorded.",
-  errorLabel: "Failed notifications could not be loaded.",
+  errorLabel: "Warning and error records could not be loaded.",
   reloadLabel: "Reload",
   reloading: false,
   warningLabel: "Warning",
@@ -136,7 +136,7 @@ describe("HistoryAndLogsSettingsView", () => {
 
     render(<HistoryAndLogsSettingsView {...baseProps} status="error" onReload={onReload} />);
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Failed notifications could not be loaded.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Warning and error records could not be loaded.");
 
     await user.click(screen.getByRole("button", { name: "Reload" }));
 
@@ -296,14 +296,16 @@ describe("HistoryAndLogsSettings log directory", () => {
     const historySection = getSectionByHeading("Warning and error records");
 
     expect(await within(historySection).findByRole("alert")).toHaveTextContent(
-      "Failed notifications could not be loaded.",
+      "Warning and error records could not be loaded.",
     );
 
     await user.click(within(logsSection).getByRole("button", { name: "Open log directory" }));
     expect(await within(logsSection).findByRole("alert")).toHaveTextContent(
       "Failed to open log directory: Synthetic log directory failure",
     );
-    expect(within(historySection).getByRole("alert")).toHaveTextContent("Failed notifications could not be loaded.");
+    expect(within(historySection).getByRole("alert")).toHaveTextContent(
+      "Warning and error records could not be loaded.",
+    );
 
     await user.click(within(historySection).getByRole("button", { name: "Reload" }));
     expect(historyQuery.refetch).toHaveBeenCalledTimes(1);

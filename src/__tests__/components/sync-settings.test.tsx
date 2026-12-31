@@ -126,7 +126,7 @@ describe("SyncSettings", () => {
 
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    const dialog = await screen.findByRole("dialog", { name: "環境設定" });
+    const dialog = await screen.findByRole("dialog", { name: "設定" });
     const nav = within(dialog).getByRole("navigation");
     const labels = within(nav)
       .getAllByRole("button")
@@ -138,7 +138,7 @@ describe("SyncSettings", () => {
     await user.click(within(nav).getByRole("button", { name: "同期とデータ" }));
 
     expect(within(dialog).getByRole("heading", { name: "同期とデータ" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "デバイス間の同期", level: 3 })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "端末間の同期", level: 3 })).toBeInTheDocument();
     expect(within(dialog).getByRole("heading", { name: "バックアップ" })).toBeInTheDocument();
     expect(within(dialog).getByText("メンテナンス").closest("details")).not.toHaveAttribute("open");
     expect(within(dialog).getByText("同期フォルダとデータのバックアップ・移行を管理します。")).toBeInTheDocument();
@@ -682,7 +682,7 @@ describe("SyncSettings", () => {
     await user.click(screen.getByRole("button", { name: "Show credential storage details" }));
     expect(
       screen.getByText(
-        "Switching storage moves saved FreshRSS API passwords and Cloudflare Access tokens for all accounts. Local file storage avoids keychain prompts, but other apps running as your user can read them in plain text. OS keychain is recommended.",
+        "Switching storage moves saved FreshRSS API passwords and Cloudflare Access tokens for all accounts. Local file storage avoids OS access prompts, but other apps running as your user can read them in plain text. We recommend {{store}}.",
       ),
     ).toBeVisible();
   });

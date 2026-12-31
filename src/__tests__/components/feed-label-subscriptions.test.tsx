@@ -300,7 +300,7 @@ it("keeps the assigned bulk action in the footer outside the scroll area with th
   expect(footer).toHaveClass("border-t");
   expect(scrollArea.contains(footer)).toBe(false);
   expect(footer.querySelector(".justify-end")).not.toBeNull();
-  const removeButton = within(footer).getByRole("button", { name: "Remove tag" });
+  const removeButton = within(footer).getByRole("button", { name: "Remove feed tag" });
   expect(removeButton).toBeDisabled();
   expect(within(footer).queryByRole("status")).not.toBeInTheDocument();
 
@@ -364,7 +364,7 @@ it("adds searched subscriptions in bulk and removes only this tag while updating
 
   await user.click(screen.getByRole("checkbox", { name: "Alpha" }));
   await user.click(screen.getByRole("checkbox", { name: "Gamma" }));
-  await user.click(screen.getByRole("button", { name: "Remove tag" }));
+  await user.click(screen.getByRole("button", { name: "Remove feed tag" }));
   await waitFor(() =>
     expect(calls).toContainEqual({
       cmd: "remove_feed_tag_links",
@@ -429,7 +429,7 @@ it("keeps the detail view and pending lock until a remove settles, then retains 
   const gate = createDeferred<void>();
   pending.remove = gate;
   failure.removeOnce = true;
-  await user.click(screen.getByRole("button", { name: "Remove tag" }));
+  await user.click(screen.getByRole("button", { name: "Remove feed tag" }));
 
   const back = screen.getByRole("button", { name: "Back" });
   const addTrigger = screen.getByRole("button", { name: "Add subscriptions" });
@@ -459,7 +459,7 @@ it("clears a stale remove error when the add panel opens", async () => {
 
   await user.click(screen.getByRole("checkbox", { name: "Alpha" }));
   failure.removeOnce = true;
-  await user.click(screen.getByRole("button", { name: "Remove tag" }));
+  await user.click(screen.getByRole("button", { name: "Remove feed tag" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not remove the feed tag: Remove failed");
 
   await user.click(screen.getByRole("button", { name: "Add subscriptions" }));
@@ -533,13 +533,13 @@ it("keeps selections and search for retry after add and remove failures", async 
   await user.click(screen.getByRole("checkbox", { name: "Beta" }));
   await user.click(screen.getByRole("checkbox", { name: "Gamma" }));
   failure.removeOnce = true;
-  await user.click(screen.getByRole("button", { name: "Remove tag" }));
+  await user.click(screen.getByRole("button", { name: "Remove feed tag" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not remove the feed tag: Remove failed");
   expect(screen.getByRole("checkbox", { name: "Beta" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Gamma" })).toBeChecked();
 
-  await user.click(screen.getByRole("button", { name: "Remove tag" }));
+  await user.click(screen.getByRole("button", { name: "Remove feed tag" }));
   await waitFor(() => expect(calls.filter(({ cmd }) => cmd === "remove_feed_tag_links")).toHaveLength(2));
   await waitFor(() => expect(screen.getByText("1 subscription")).toBeVisible());
 });

@@ -636,7 +636,7 @@ describe("ArticleView", () => {
 
     fireEvent.click(
       await within(await screen.findByTestId("browser-overlay-chrome")).findByRole("button", {
-        name: "Close WebView",
+        name: "Close Web Preview",
       }),
     );
 
@@ -694,7 +694,7 @@ describe("ArticleView", () => {
 
     fireEvent.click(
       await within(await screen.findByTestId("browser-overlay-chrome")).findByRole("button", {
-        name: "Close WebView",
+        name: "Close Web Preview",
       }),
     );
 
@@ -784,7 +784,7 @@ describe("ArticleView", () => {
 
     expect(
       within(overlayChrome).getByRole("button", {
-        name: "Close WebView",
+        name: "Close Web Preview",
       }),
     ).toBeInTheDocument();
     expect(
@@ -931,7 +931,7 @@ describe("ArticleView", () => {
 
     fireEvent.click(
       await within(await screen.findByTestId("browser-overlay-chrome")).findByRole("button", {
-        name: "Close WebView",
+        name: "Close Web Preview",
       }),
     );
 
@@ -993,7 +993,7 @@ describe("ArticleView", () => {
     });
 
     const closeOverlayButton = await within(await screen.findByTestId("browser-overlay-chrome")).findByRole("button", {
-      name: "Close WebView",
+      name: "Close Web Preview",
     });
     closeOverlayButton.focus();
     expect(closeOverlayButton).toHaveFocus();
@@ -1791,7 +1791,7 @@ describe("ArticleView", () => {
 
     render(<ArticleView />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Close WebView" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(useUiStore.getState().retainedArticleIds).toEqual(new Set(["art-1"]));
@@ -1871,7 +1871,7 @@ describe("ArticleView", () => {
 
     render(<ArticleView />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Close WebView" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back to Reader" })).not.toBeInTheDocument();
     expect(screen.queryByText("Select an article")).not.toBeInTheDocument();
     expect(useUiStore.getState().contentMode).toBe("browser");
@@ -1923,7 +1923,7 @@ describe("ArticleView", () => {
 
     render(<ArticleView />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Close WebView" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
     expect(screen.queryByText("Article not found")).not.toBeInTheDocument();
   });
 
@@ -1971,7 +1971,7 @@ describe("ArticleView", () => {
 
     render(<ArticleView />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Close WebView" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
     expect(screen.queryByText("Article not found")).not.toBeInTheDocument();
     expect(useUiStore.getState().browserUrl).toBe(previewUrl);
   });
@@ -2008,7 +2008,7 @@ describe("ArticleView", () => {
     });
     rerender(<ArticleView />);
 
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Close WebView" }));
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Close Web Preview" }));
 
     await waitFor(() => {
       expect(useUiStore.getState().contentMode).toBe("empty");

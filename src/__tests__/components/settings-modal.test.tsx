@@ -108,7 +108,7 @@ describe("SettingsModal", () => {
     expect(document.documentElement).toHaveAttribute("lang", "ja");
     expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close settings" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "環境設定" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "設定" })).not.toBeInTheDocument();
   });
 
   it("locks close and navigation while preference saves are pending", async () => {
@@ -397,11 +397,11 @@ describe("SettingsModal", () => {
       const user = userEvent.setup();
       render(<SettingsModal />, { wrapper: createWrapper() });
       const serverUrlInput = await openFreshRssAccountDetail(user);
-      await user.click(await screen.findByRole("button", { name: "Password storage (keychain or file)" }));
+      await user.click(await screen.findByRole("button", { name: "Credential storage" }));
       const dialog = await screen.findByRole("dialog", { name: "Save your changes?" });
       await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
       expect(serverUrlInput).toHaveValue(editedServerUrl);
-      await user.click(screen.getByRole("button", { name: "Password storage (keychain or file)" }));
+      await user.click(screen.getByRole("button", { name: "Credential storage" }));
       await user.click(
         within(await screen.findByRole("dialog", { name: "Save your changes?" })).getByRole("button", {
           name: "Discard",
@@ -426,7 +426,7 @@ describe("SettingsModal", () => {
       render(<SettingsModal />, { wrapper: createWrapper() });
       await openFreshRssAccountDetail(user);
       failStorageLoad = true;
-      await user.click(await screen.findByRole("button", { name: "Password storage (keychain or file)" }));
+      await user.click(await screen.findByRole("button", { name: "Credential storage" }));
       await user.click(
         within(await screen.findByRole("dialog", { name: "Save your changes?" })).getByRole("button", {
           name: "Discard",
@@ -470,7 +470,7 @@ describe("SettingsModal", () => {
       const user = userEvent.setup();
       useUiStore.getState().openSettingsAccount("acc-2");
       render(<SettingsModal />, { wrapper: createWrapper() });
-      const openStorage = await screen.findByRole("button", { name: "Password storage (keychain or file)" });
+      const openStorage = await screen.findByRole("button", { name: "Credential storage" });
       delayStorageLoad = true;
       await user.click(openStorage);
       await user.click(await screen.findByRole("button", { name: "General" }));
@@ -507,7 +507,7 @@ describe("SettingsModal", () => {
         "true",
       );
       expect(screen.getByRole("combobox", { name: "Keep read items" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Password storage (keychain or file)" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Credential storage" })).toBeDisabled();
       await act(async () => connection.resolve({ ...account, connection_verification_status: "verified" }));
       await waitFor(() => expect(screen.getByRole("textbox", { name: "Name" })).toBeEnabled());
     });

@@ -271,10 +271,10 @@ describe("SyncSettings local account folder sync", () => {
         "Sync subscriptions and article state with operation files. Use a separate folder from feed tag sync.",
       ),
     ).toBeVisible();
-    expect(within(section).queryByText(/Stores private subscription URLs/)).not.toBeInTheDocument();
+    expect(within(section).queryByText(/It stores Ultra RSS Reader operation files/)).not.toBeInTheDocument();
 
     await user.click(within(section).getByRole("button", { name: "Show local sync folder details" }));
-    expect(screen.getByText(/Stores private subscription URLs/)).toBeVisible();
+    expect(screen.getByText(/It stores Ultra RSS Reader operation files/)).toBeVisible();
     expect(screen.queryByText(/Automatically writes and reads operation files/)).not.toBeInTheDocument();
 
     await user.click(within(section).getByRole("button", { name: "Show automatic sync details" }));
