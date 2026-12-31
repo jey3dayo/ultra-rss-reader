@@ -925,6 +925,44 @@ describe("SubscriptionsListPane", () => {
     expect(screen.getByRole("button", { name: /Tree Feed/ })).toHaveClass("motion-list-item-enter");
   });
 
+  it("emphasizes unread counts only when unread articles exist and tokenizes folder headings", () => {
+    const buildRow = (feed: Partial<FeedDto>): SubscriptionListRow => ({
+      feed: buildFeed(feed),
+      folderId: null,
+      folderName: null,
+      latestArticleAt: "2026-05-07T00:00:00Z",
+      latestArticleDays: 1,
+      inactiveDays: 1,
+      recentArticleCount: 0,
+      status: { labelKey: "normal" },
+      reasonTooltipKey: null,
+    });
+    renderListPane([
+      buildRow({ id: "feed-unread", title: "Unread Feed", unread_count: 3 }),
+      buildRow({ id: "feed-read", title: "Read Feed", unread_count: 0 }),
+    ]);
+
+    const folderButton = screen.getByTestId("subscriptions-folder-row-ungrouped");
+    expect(within(folderButton).getByRole("heading", { level: 3, name: "フォルダなし" })).toHaveClass(
+      "text-(length:--font-size-2xs)",
+    );
+    expect(within(folderButton).getByText("2")).toHaveClass("text-(length:--font-size-2xs)");
+
+    const unreadRow = screen.getByRole("button", { name: /Unread Feed/ });
+    const unreadCell = within(unreadRow).getByTestId("subscription-row-unread");
+    expect(unreadCell).toHaveClass("text-foreground", "tabular-nums", "text-(length:--font-size-2xs)");
+    expect(unreadCell).not.toHaveClass("text-foreground-soft");
+    expect(within(unreadRow).getByTestId("subscription-row-latest")).toHaveClass(
+      "text-foreground-soft",
+      "tabular-nums",
+    );
+
+    const readRow = screen.getByRole("button", { name: /Read Feed/ });
+    const readCell = within(readRow).getByTestId("subscription-row-unread");
+    expect(readCell).toHaveClass("text-foreground-soft", "tabular-nums", "text-(length:--font-size-2xs)");
+    expect(readCell).not.toHaveClass("text-foreground");
+  });
+
   it("keeps collapsed folder panels hidden and inert", () => {
     renderListPane(
       [

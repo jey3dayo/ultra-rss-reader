@@ -46,9 +46,11 @@ function SubscriptionGroupDisclosureButton({
         )}
       />
       <span className="flex min-w-0 flex-1 items-center">
-        <h3 className="min-w-0 truncate text-[0.72rem] font-semibold uppercase tracking-[0.08em]">{group.label}</h3>
+        <h3 className="min-w-0 truncate text-(length:--font-size-2xs) font-semibold uppercase tracking-[0.08em]">
+          {group.label}
+        </h3>
       </span>
-      <span className="ml-auto shrink-0 text-[0.72rem] font-medium tabular-nums text-foreground-soft">
+      <span className="ml-auto shrink-0 text-(length:--font-size-2xs) font-medium tabular-nums text-foreground-soft">
         {group.rows.length}
       </span>
     </button>

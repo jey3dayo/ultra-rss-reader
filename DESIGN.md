@@ -143,6 +143,8 @@ The reader's article body is the exception to Body Reading: `article-content-vie
 Implementation tokens: System Caption (13px) is `--font-size-sm`, System Compact (12px) is `--font-size-xs`, and System Micro (11px) is `--font-size-2xs`, all defined in `src/styles/global.css`.
 Use them as `text-(length:--font-size-sm)` / `text-(length:--font-size-xs)` / `text-(length:--font-size-2xs)`; a `text-` prefixed custom name is treated as a color by `cn`.
 
+Row title exception: the subscriptions list row title (`src/components/subscriptions-index/subscriptions-list-row.tsx`) uses `text-[0.95rem]` (15.2px). No `--font-size-base` token exists between System Caption (`--font-size-sm`, 13px) and Body Sans (16px), and the smaller token would drop the row title below its hierarchy. Keep the literal there until a base token is defined.
+
 Typography principles:
 
 - Desktop-app UI should prefer platform-native font rendering for settings, navigation, forms, dialogs, and dense controls.
