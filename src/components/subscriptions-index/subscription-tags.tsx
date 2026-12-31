@@ -792,11 +792,16 @@ function revealTagChipInRail(rail: HTMLElement, chip: HTMLElement) {
   const chipRect = chip.getBoundingClientRect();
   const leftEdge = railRect.left + TAG_RAIL_EDGE_CLEARANCE_PX;
   const rightEdge = railRect.right - TAG_RAIL_EDGE_CLEARANCE_PX;
-  if (chipRect.left < leftEdge) {
-    rail.scrollLeft -= leftEdge - chipRect.left;
+  const safeWidth = rightEdge - leftEdge;
+  let delta = 0;
+  if (chipRect.width > safeWidth || chipRect.left < leftEdge) {
+    delta = chipRect.left - leftEdge;
   } else if (chipRect.right > rightEdge) {
-    rail.scrollLeft += chipRect.right - rightEdge;
+    delta = chipRect.right - rightEdge;
   }
+  if (delta === 0) return;
+  const maxScrollLeft = Math.max(0, rail.scrollWidth - rail.clientWidth);
+  rail.scrollLeft = Math.min(maxScrollLeft, Math.max(0, rail.scrollLeft + delta));
 }
 
 export function SubscriptionTagOverview() {
@@ -817,9 +822,15 @@ export function SubscriptionTagOverview() {
     if (selectedKey === null) return;
     const nav = navRef.current;
     const rail = nav?.parentElement;
-    const selected = nav?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!rail || !selected) return;
-    revealTagChipInRail(rail, selected);
+    if (!nav || !rail) return;
+    const reveal = () => {
+      const selected = nav.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (selected) revealTagChipInRail(rail, selected);
+    };
+    reveal();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reveal);
+    observer?.observe(rail);
+    return () => observer?.disconnect();
   }, [selectedKey]);
   if (!controls) return null;
   const { overview, selectOverview } = controls;

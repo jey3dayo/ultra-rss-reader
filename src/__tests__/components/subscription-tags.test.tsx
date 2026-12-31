@@ -4,6 +4,7 @@ import { createSampleAccounts, requireSampleFeed } from "@tests/helpers/api-fixt
 import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
+import { flushTestResizeObservers } from "@tests/setup";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { addFeedTagLinksArgs } from "@/api/schemas";
 import type { FeedTagDto } from "@/api/tauri-commands";
@@ -326,16 +327,17 @@ describe("Labels", () => {
     const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
     Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: scrollIntoView });
     try {
+      let railRight = 200;
       Object.defineProperty(tagRail, "clientWidth", { configurable: true, value: 200 });
       Object.defineProperty(tagRail, "scrollWidth", { configurable: true, value: 600 });
       Object.defineProperty(tagRail, "getBoundingClientRect", {
         configurable: true,
         value: () => ({
           left: 0,
-          right: 200,
+          right: railRight,
           top: 100,
           bottom: 136,
-          width: 200,
+          width: railRight,
           height: 36,
           x: 0,
           y: 100,
@@ -362,10 +364,54 @@ describe("Labels", () => {
       await waitFor(() => expect(tagRail.scrollLeft).toBe(156));
       expect(scrollIntoView).not.toHaveBeenCalled();
       expect(tagRail.scrollTop).toBe(0);
+
+      railRight = 150;
+      act(() => flushTestResizeObservers());
+      await waitFor(() => expect(tagRail.scrollLeft).toBe(362));
     } finally {
       if (descriptor) Object.defineProperty(Element.prototype, "scrollIntoView", descriptor);
       else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
     }
+  });
+
+  it("clamps selected tag scrolling when the chip is wider than the rail safe area", async () => {
+    const user = userEvent.setup();
+    setup();
+    const tagRail = await screen.findByTestId("subscriptions-tag-overview-rail");
+    Object.defineProperty(tagRail, "clientWidth", { configurable: true, value: 200 });
+    Object.defineProperty(tagRail, "scrollWidth", { configurable: true, value: 600 });
+    Object.defineProperty(tagRail, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({
+        left: 0,
+        right: 200,
+        top: 100,
+        bottom: 136,
+        width: 200,
+        height: 36,
+        x: 0,
+        y: 100,
+        toJSON: () => ({}),
+      }),
+    });
+    const web = await screen.findByRole("button", { name: "Web（2件）" });
+    Object.defineProperty(web, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({
+        left: 10,
+        right: 310,
+        top: 100,
+        bottom: 132,
+        width: 300,
+        height: 32,
+        x: 10,
+        y: 100,
+        toJSON: () => ({}),
+      }),
+    });
+    tagRail.scrollLeft = 100;
+    await user.click(web);
+    await waitFor(() => expect(tagRail.scrollLeft).toBe(74));
   });
 
   it("updates overview counts when switching accounts", async () => {
