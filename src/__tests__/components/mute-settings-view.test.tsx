@@ -482,4 +482,73 @@ describe("MuteSettingsView", () => {
 
     expect(screen.getByText("averyveryveryveryveryveryveryverylongunbrokenkeyword")).toHaveClass("min-w-0", "truncate");
   });
+
+  it("wraps saved keyword actions instead of overflowing narrow content panes", () => {
+    render(
+      <MuteSettingsView
+        title="Mute"
+        addHeading="Add muted keyword"
+        intro="Hide articles that match these rules."
+        keywordLabel="Keyword"
+        keywordHint="At least 3 characters"
+        keywordHelp="Muted keywords are hidden from lists and search. Use at least 3 characters. Case-insensitive matching applies to ASCII letters only."
+        keywordInfoAriaLabel="Show keyword rules"
+        keywordValue=""
+        keywordPlaceholder="spoiler"
+        scopeAriaLabel="Mute scope"
+        scopeValue="title"
+        scopeOptions={[
+          { value: "title", label: "Title" },
+          { value: "body", label: "Body" },
+          { value: "title_and_body", label: "Title and body" },
+        ]}
+        addLabel="Add"
+        onKeywordChange={vi.fn()}
+        onScopeChange={vi.fn()}
+        onAdd={vi.fn()}
+        addDisabled={true}
+        savedHeading="Saved rules"
+        emptyState="No mute keywords yet."
+        rules={[
+          {
+            id: "rule-1",
+            keyword: "フィードの更新間隔を変更する長いキーワード",
+            scope: "title_and_body",
+          },
+        ]}
+        savedScopeAriaLabel={() => "Saved scope"}
+        onRuleScopeChange={vi.fn()}
+        deleteLabel="Delete"
+        onRequestDelete={vi.fn()}
+        autoMarkReadHeading="Auto mark as read"
+        autoMarkReadLabel="Mark muted items as read"
+        autoMarkReadChecked={false}
+        autoMarkReadDisabled={false}
+        autoMarkReadSummary="Existing matches become read; turning this off does not restore unread state."
+        autoMarkReadInfoAriaLabel="Show auto mark as read details"
+        autoMarkReadHint="Existing matches are marked read immediately."
+        onAutoMarkReadChange={vi.fn()}
+        confirmOpen={false}
+        confirmMessage="Delete muted keyword?"
+        confirmActionLabel="Delete"
+        cancelLabel="Cancel"
+        onConfirmDelete={vi.fn()}
+        onCancelDelete={vi.fn()}
+      />,
+    );
+
+    const row = screen.getByTestId("mute-settings-row-rule-1");
+    const keyword = row.children[0];
+    const actions = row.children[1];
+
+    expect(row).toHaveClass("flex", "flex-wrap", "justify-between");
+    expect(keyword).toHaveClass("min-w-0", "grow", "shrink", "basis-auto", "truncate");
+    expect(actions).toHaveClass("flex", "min-w-0", "flex-wrap", "items-center", "justify-end", "gap-1.5");
+    expect(actions).not.toHaveClass("shrink-0");
+    const trigger = screen.getByRole("combobox", { name: "Saved scope" });
+    expect(actions).toContainElement(trigger);
+    expect(trigger).toHaveClass("w-[9.5rem]", "max-w-full", "min-w-0");
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("size-8");
+    expect(screen.getByRole("heading", { name: "Saved rules" }).closest("section")).toHaveClass("min-w-0");
+  });
 });
