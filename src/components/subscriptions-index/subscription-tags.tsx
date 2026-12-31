@@ -783,18 +783,61 @@ export function useSubscriptionTagOverviewVisible() {
   return useTagOverviewControls() !== null;
 }
 
+// Matches the tag rail's `scroll-px-9` so the edge scroll buttons never cover the selected chip.
+const TAG_RAIL_EDGE_CLEARANCE_PX = 36;
+
+function revealTagChipInRail(rail: HTMLElement, chip: HTMLElement) {
+  if (rail.scrollWidth <= rail.clientWidth) return;
+  const railRect = rail.getBoundingClientRect();
+  const chipRect = chip.getBoundingClientRect();
+  const leftEdge = railRect.left + TAG_RAIL_EDGE_CLEARANCE_PX;
+  const rightEdge = railRect.right - TAG_RAIL_EDGE_CLEARANCE_PX;
+  const safeWidth = rightEdge - leftEdge;
+  let delta = 0;
+  if (chipRect.width > safeWidth || chipRect.left < leftEdge) {
+    delta = chipRect.left - leftEdge;
+  } else if (chipRect.right > rightEdge) {
+    delta = chipRect.right - rightEdge;
+  }
+  if (delta === 0) return;
+  const maxScrollLeft = Math.max(0, rail.scrollWidth - rail.clientWidth);
+  rail.scrollLeft = Math.min(maxScrollLeft, Math.max(0, rail.scrollLeft + delta));
+}
+
 export function SubscriptionTagOverview() {
   const controls = useTagOverviewControls();
   const { t } = useTranslation("subscriptions");
+  const navRef = useRef<HTMLElement>(null);
+  const filters = controls?.filters;
+  const selectedKey = !filters
+    ? null
+    : filters.untagged
+      ? "untagged"
+      : filters.tagIds.length === 1 && !filters.folder && !filters.host
+        ? filters.tagIds[0]
+        : filters.tagIds.length === 0 && !filters.folder && !filters.host
+          ? "all"
+          : null;
+  useEffect(() => {
+    if (selectedKey === null) return;
+    const nav = navRef.current;
+    const rail = nav?.parentElement;
+    if (!nav || !rail) return;
+    const reveal = () => {
+      const focused = document.activeElement;
+      const target =
+        focused instanceof HTMLElement && nav.contains(focused)
+          ? focused
+          : nav.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (target) revealTagChipInRail(rail, target);
+    };
+    reveal();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reveal);
+    observer?.observe(rail);
+    return () => observer?.disconnect();
+  }, [selectedKey]);
   if (!controls) return null;
-  const { overview, selectOverview, filters } = controls;
-  const selectedKey = filters.untagged
-    ? "untagged"
-    : filters.tagIds.length === 1 && !filters.folder && !filters.host
-      ? filters.tagIds[0]
-      : filters.tagIds.length === 0 && !filters.folder && !filters.host
-        ? "all"
-        : null;
+  const { overview, selectOverview } = controls;
   // All count is the distinct current feed ids, not the sum of tag counts
   // (a feed with several tags is counted once).
   const total = new Set([...overview.untagged.feedIds, ...overview.tags.flatMap((entry) => entry.feedIds)]).size;
@@ -808,7 +851,7 @@ export function SubscriptionTagOverview() {
     { key: "untagged", name: t("feed_tags.untagged"), count: overview.untagged.feedIds.length },
   ];
   return (
-    <nav aria-label={t("feed_tags.overview")} className="flex shrink-0 flex-nowrap items-center gap-2">
+    <nav ref={navRef} aria-label={t("feed_tags.overview")} className="flex shrink-0 flex-nowrap items-center gap-2">
       {items.map((item) => (
         <ControlChipButton
           key={item.key}

@@ -617,7 +617,7 @@ describe("SubscriptionsListPane", () => {
     expect(screen.getByRole("searchbox", { name: "購読を検索" })).toBeInTheDocument();
   });
 
-  it("keeps summary options in the rail without a tag divider when the tag context is absent", () => {
+  it("keeps summary options wrapping in the rail without a tag rail when the tag context is absent", () => {
     renderListPane([], {
       groups: [],
       filterBar: {
@@ -637,8 +637,9 @@ describe("SubscriptionsListPane", () => {
     const group = within(rail).getByRole("group", { name: "購読の絞り込み" });
     expect(rail.children).toHaveLength(1);
     expect(rail.children[0]).toBe(group);
-    expect(group).toHaveClass("flex-nowrap", "shrink-0");
-    expect(within(group).getByRole("button", { name: /^総購読数/ })).toHaveClass("whitespace-nowrap");
+    expect(group).toHaveClass("flex-wrap", "min-w-0", "max-w-full");
+    expect(screen.queryByTestId("subscriptions-tag-overview-rail")).not.toBeInTheDocument();
+    expect(within(group).getByRole("button", { name: /^総購読数/ })).toHaveClass("min-w-0", "max-w-full");
   });
 
   it("does not add a duplicate clear button to the search input", () => {

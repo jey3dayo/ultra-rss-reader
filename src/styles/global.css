@@ -315,6 +315,7 @@
   --settings-shell-control-shadow: none;
   --subscriptions-shell-bg: var(--background);
   --subscriptions-list-surface: rgba(242, 241, 237, 0.42);
+  --subscriptions-filter-rail-fade: var(--subscriptions-list-surface);
   --subscriptions-detail-surface: rgba(235, 234, 229, 0.5);
   --subscriptions-list-divider: rgba(38, 37, 30, 0.12);
   --subscriptions-list-favicon-surface: rgba(247, 247, 244, 0.88);
@@ -679,6 +680,7 @@
   --settings-shell-control-shadow: none;
   --subscriptions-shell-bg: var(--background);
   --subscriptions-list-surface: rgba(28, 25, 21, 0.34);
+  --subscriptions-filter-rail-fade: var(--subscriptions-list-surface);
   --subscriptions-detail-surface: rgba(35, 31, 26, 0.44);
   --subscriptions-list-divider: rgba(243, 239, 230, 0.12);
   --subscriptions-list-favicon-surface: rgba(34, 30, 25, 0.9);
@@ -1011,6 +1013,7 @@
     --dialog-overlay-readable: Canvas;
     --dialog-scrim: Canvas;
     --dialog-scrim-readable: Canvas;
+    --subscriptions-filter-rail-fade: transparent;
     --shadow-elevation-1: none;
     --shadow-elevation-2: none;
     --shadow-elevation-3: none;

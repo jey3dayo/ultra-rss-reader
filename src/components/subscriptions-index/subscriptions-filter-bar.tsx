@@ -1,4 +1,3 @@
-import { cn } from "cn";
 import { type ReactNode, useId } from "react";
 import { AppTooltip, ControlChipButton, LabelChip, TooltipProvider } from "@/design-system";
 import type { SubscriptionFilterOption } from "@/lib/subscriptions/subscriptions-index.types";
@@ -19,11 +18,9 @@ export type SubscriptionsFilterBarProps = {
 
 function SubscriptionsFilterButton({
   option,
-  nowrap,
   onSelect,
 }: {
   option: SubscriptionFilterOption;
-  nowrap: boolean;
   onSelect: SubscriptionsFilterBarProps["onSelect"];
 }) {
   const criteriaId = useId();
@@ -32,10 +29,10 @@ function SubscriptionsFilterButton({
       size="filter"
       pressed={option.isActive}
       aria-describedby={option.tooltip ? criteriaId : undefined}
-      className={nowrap ? "shrink-0 whitespace-nowrap" : "min-w-0 max-w-full"}
+      className="min-w-0 max-w-full"
       onClick={() => onSelect(option.filterKey)}
     >
-      <span className={nowrap ? "whitespace-nowrap" : "min-w-0 [overflow-wrap:anywhere]"}>{option.label}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{option.label}</span>
       {option.count === null ? null : (
         <LabelChip tone="muted" size="compact" className="rounded-sm px-1.5">
           {option.count}
@@ -61,11 +58,9 @@ function SubscriptionsFilterButton({
 export function SubscriptionsSummaryOptions({
   model,
   onSelect,
-  nowrap = false,
 }: {
   model: SubscriptionsFilterBarModel;
   onSelect: SubscriptionsFilterBarProps["onSelect"];
-  nowrap?: boolean;
 }) {
   return (
     <TooltipProvider>
@@ -73,10 +68,10 @@ export function SubscriptionsSummaryOptions({
         role="group"
         aria-label={model.ariaLabel}
         data-testid="subscriptions-summary-filter-bar"
-        className={cn("flex gap-2", nowrap ? "shrink-0 flex-nowrap items-center" : "min-w-0 max-w-full flex-wrap")}
+        className="flex min-w-0 max-w-full flex-wrap items-center gap-2"
       >
         {model.options.map((option) => (
-          <SubscriptionsFilterButton key={option.filterKey} option={option} nowrap={nowrap} onSelect={onSelect} />
+          <SubscriptionsFilterButton key={option.filterKey} option={option} onSelect={onSelect} />
         ))}
       </div>
     </TooltipProvider>

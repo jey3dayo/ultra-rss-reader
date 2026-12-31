@@ -204,6 +204,8 @@ type HeaderStoryProps = {
   initialFilters?: Parameters<typeof useSubscriptionTags>[2];
   loadFailure?: SubscriptionsFilterBarProps["loadFailure"];
   narrow?: boolean;
+  twoPane?: boolean;
+  activeFilter?: SubscriptionSummaryFilterKey;
 };
 
 function prepareFilterStory(tags: FeedTagDto[]) {
@@ -234,10 +236,17 @@ function prepareFilterFailureStory() {
   };
 }
 
-function FilterHeaderStory({ rows = baseRows, initialFilters, loadFailure = null, narrow = false }: HeaderStoryProps) {
+function FilterHeaderStory({
+  rows = baseRows,
+  initialFilters,
+  loadFailure = null,
+  narrow = false,
+  twoPane = false,
+  activeFilter: initialActiveFilter = "all",
+}: HeaderStoryProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeFilter, setActiveFilter] = useState<SubscriptionSummaryFilterKey>("all");
+  const [activeFilter, setActiveFilter] = useState<SubscriptionSummaryFilterKey>(initialActiveFilter);
   const state = useSubscriptionTags(STORY_ACCOUNT_ID, rows, initialFilters);
   const filterBar: SubscriptionsFilterBarModel = {
     ariaLabel: "Subscription filters",
@@ -253,7 +262,7 @@ function FilterHeaderStory({ rows = baseRows, initialFilters, loadFailure = null
       className={cn(
         // The tag overview's visible counts are outside its aria-label; hide them here so this layout story stays axe-clean.
         "min-w-0 bg-background p-4 [&_nav_[aria-hidden='true']]:hidden",
-        narrow ? "w-[20rem] max-w-full" : "w-full max-w-[36rem]",
+        narrow ? "w-[20rem] max-w-full" : twoPane ? "w-[47.5rem] max-w-full" : "w-full max-w-[36rem]",
       )}
     >
       <SubscriptionTags
@@ -396,6 +405,15 @@ export const SearchHeaderLongCandidatesManyTags: Story = {
           untagged: false,
         }}
       />
+    </StoryQueryClientProvider>
+  ),
+  beforeEach: prepareFilterStory(manyLongTags),
+};
+
+export const SearchHeaderManyTagsTwoPaneWidth: Story = {
+  render: () => (
+    <StoryQueryClientProvider>
+      <FilterHeaderStory twoPane rows={longRows} activeFilter="stale" />
     </StoryQueryClientProvider>
   ),
   beforeEach: prepareFilterStory(manyLongTags),

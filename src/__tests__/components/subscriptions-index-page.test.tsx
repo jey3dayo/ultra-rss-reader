@@ -844,16 +844,19 @@ describe("SubscriptionsIndexPage", () => {
     const group = await screen.findByRole("group", { name: "購読の絞り込み" });
     const overview = await screen.findByRole("navigation", { name: "フィードタグ別" });
     const rail = getRequiredHTMLElement(screen.getByTestId("subscriptions-filter-rail"), "filter rail");
+    const tagRail = getRequiredHTMLElement(screen.getByTestId("subscriptions-tag-overview-rail"), "tag overview rail");
     const listPane = getRequiredHTMLElement(
       screen.getByRole("heading", { name: "全購読" }).closest("section"),
       "list pane",
     );
     expect(listPane).toContainElement(rail);
-    expect(rail).toHaveClass("overflow-x-auto");
-    expect(rail).toContainElement(overview);
+    expect(rail).toHaveClass("flex-col", "min-w-0", "max-w-full");
     expect(rail).toContainElement(group);
+    expect(rail).toContainElement(tagRail);
+    expect(tagRail).toHaveClass("overflow-x-auto");
+    expect(tagRail).toContainElement(overview);
     expect(overview).toHaveClass("flex-nowrap", "shrink-0");
-    expect(group).toHaveClass("flex-nowrap", "shrink-0");
+    expect(group).toHaveClass("flex-wrap", "min-w-0", "max-w-full");
     expect(screen.queryByText("Workspace")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /見直し候補/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /参照エラー/ })).not.toBeInTheDocument();
@@ -2914,13 +2917,13 @@ describe("SubscriptionsIndexPage", () => {
     await user.tab();
     expect(screen.getByRole("button", { name: "絞り込み" })).toHaveFocus();
     expect(screen.queryByRole("group", { name: "適用中の条件" })).not.toBeInTheDocument();
-    const overview = await screen.findByRole("navigation", { name: "フィードタグ別" });
-    for (const button of within(overview).getAllByRole("button")) {
+    const filterGroup = screen.getByRole("group", { name: "購読の絞り込み" });
+    for (const button of within(filterGroup).getAllByRole("button")) {
       await user.tab();
       expect(button).toHaveFocus();
     }
-    const filterGroup = screen.getByRole("group", { name: "購読の絞り込み" });
-    for (const button of within(filterGroup).getAllByRole("button")) {
+    const overview = await screen.findByRole("navigation", { name: "フィードタグ別" });
+    for (const button of within(overview).getAllByRole("button")) {
       await user.tab();
       expect(button).toHaveFocus();
     }
