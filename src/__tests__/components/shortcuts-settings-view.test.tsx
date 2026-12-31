@@ -13,6 +13,48 @@ describe("ShortcutsSettingsView", () => {
     expect(buttonRef.current).toBe(screen.getByRole("button", { name: "J" }));
   });
 
+  it("uses the shared container-driven grid and omits an empty second column", () => {
+    const category = (id: string, heading: string) => ({
+      id,
+      heading,
+      items: [{ id: `${id}_item`, label: `${heading} item`, displayKey: "K", isRecording: false }],
+    });
+    const renderView = (categories: ReturnType<typeof category>[]) => (
+      <ShortcutsSettingsView
+        title="Shortcuts"
+        conflictMessage={null}
+        pressAKeyLabel="Press a key"
+        resetAllLabel="Reset all to defaults"
+        resetDisabled={false}
+        onResetAll={vi.fn()}
+        categories={categories}
+      />
+    );
+
+    const { rerender } = render(renderView([category("navigation", "Navigation"), category("global", "Global")]));
+    const grid = screen.getByTestId("shortcuts-settings-grid");
+    expect(grid).toHaveClass("grid", "items-start", "gap-4", "@min-[45rem]:grid-cols-2");
+    expect(grid.parentElement).toHaveClass("@container");
+    const columns = screen.getAllByTestId("shortcuts-settings-column");
+    expect(columns).toHaveLength(2);
+    expect(columns[0]).toContainElement(screen.getByRole("heading", { name: "Navigation" }));
+    expect(columns[1]).toContainElement(screen.getByRole("heading", { name: "Global" }));
+
+    rerender(
+      renderView([category("navigation", "Navigation"), category("global", "Global"), category("reading", "Reading")]),
+    );
+    const threeColumnGroups = screen.getAllByTestId("shortcuts-settings-column");
+    expect(threeColumnGroups).toHaveLength(2);
+    expect(threeColumnGroups[0]).toContainElement(screen.getByRole("heading", { name: "Navigation" }));
+    expect(threeColumnGroups[0]).toContainElement(screen.getByRole("heading", { name: "Reading" }));
+    expect(threeColumnGroups[1]).toContainElement(screen.getByRole("heading", { name: "Global" }));
+
+    rerender(renderView([category("navigation", "Navigation")]));
+    expect(screen.getAllByTestId("shortcuts-settings-column")).toHaveLength(1);
+    expect(screen.getByTestId("shortcuts-settings-grid")).not.toHaveClass("@min-[45rem]:grid-cols-2");
+    expect(screen.getByRole("heading", { name: "Navigation" })).toBeInTheDocument();
+  });
+
   it("renders shortcut categories, conflicts, and static bindings", async () => {
     const user = userEvent.setup();
     const onStartRecording = vi.fn();

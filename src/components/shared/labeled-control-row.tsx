@@ -7,6 +7,8 @@ type LabeledControlRowA11y = {
   descriptionId: string | undefined;
 };
 
+type LabeledControlRowLayout = "default" | "container";
+
 type LabeledControlRowProps = {
   label: string;
   description?: ReactNode;
@@ -16,6 +18,7 @@ type LabeledControlRowProps = {
   labelId?: string;
   descriptionId?: string;
   className?: string;
+  layout?: LabeledControlRowLayout;
   leading?: ReactNode;
   labelAccessory?: ReactNode;
   labelClassName?: string;
@@ -92,6 +95,7 @@ export function LabeledControlRow({
   labelId,
   descriptionId,
   className,
+  layout = "default",
   leading,
   labelAccessory,
   labelClassName,
@@ -112,6 +116,10 @@ export function LabeledControlRow({
     </span>
   ) : null;
   const descriptionBelow = descriptionPlacement === "below" ? descriptionContent : null;
+  const resolvedLabelClassName =
+    layout === "container"
+      ? cn(labelClassName, "@max-[28rem]:whitespace-normal @max-[28rem]:wrap-anywhere")
+      : labelClassName;
   const labelContent = (
     <LabeledControlRowLabelColumn
       label={label}
@@ -120,7 +128,7 @@ export function LabeledControlRow({
       labelId={labelId}
       leading={leading}
       labelAccessory={labelAccessory}
-      labelClassName={labelClassName}
+      labelClassName={resolvedLabelClassName}
     />
   );
   const rowLabel = labelAccessory ? (
@@ -132,6 +140,30 @@ export function LabeledControlRow({
   ) : (
     <span className="min-w-0">{labelContent}</span>
   );
+
+  if (layout === "container") {
+    return (
+      <div
+        className={cn(
+          MOTION_CONTEXTUAL_SURFACE_CLASS_NAME,
+          "@container min-h-[48px] border-b border-border/60 py-3 last:border-b-0",
+        )}
+      >
+        <div
+          className={cn(
+            "grid grid-cols-1 items-start gap-y-2.5 @min-[28rem]:grid-cols-[minmax(0,1fr)_auto] @min-[28rem]:items-center @min-[28rem]:gap-x-4 @min-[28rem]:gap-y-3",
+            className,
+          )}
+        >
+          {rowLabel}
+          <div className="min-w-0 overflow-visible @min-[28rem]:flex @min-[28rem]:items-center @min-[28rem]:justify-end">
+            {resolvedChildren}
+          </div>
+          {descriptionBelow ? <div className="col-span-full">{descriptionBelow}</div> : null}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

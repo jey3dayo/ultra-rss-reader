@@ -4,6 +4,7 @@ import { RotateCcw } from "lucide-react";
 import { type ComponentPropsWithoutRef, type ReactNode, type Ref, useEffect, useId, useRef } from "react";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
+import { SettingsEditorGrid } from "@/components/settings/shared/settings-editor-grid";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import {
   SETTINGS_CONTROL_SURFACE_CLASS,
@@ -257,10 +258,23 @@ export function ShortcutsSettingsView({
     </SettingsSection>
   );
 
+  const primaryCategories = [firstCategory, ...remainingCategories].filter(
+    (category): category is ShortcutsSettingsCategory => category !== undefined,
+  );
+  const gridColumns = [
+    {
+      key: "primary",
+      content: primaryCategories.length > 0 ? primaryCategories.map(renderCategory) : null,
+    },
+    {
+      key: "secondary",
+      content: secondCategory ? renderCategory(secondCategory) : null,
+    },
+  ];
+
   return (
     <SettingsContentLayout
       title={title}
-      titleLayout="stacked-left"
       outerTestId="shortcuts-settings-root"
       headerSummary={
         <div className="flex justify-end">
@@ -275,13 +289,12 @@ export function ShortcutsSettingsView({
         </div>
       }
     >
-      <div className="-mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] items-start gap-4">
-        <div className="grid min-w-0 gap-4">
-          {firstCategory ? renderCategory(firstCategory) : null}
-          {remainingCategories.map(renderCategory)}
-        </div>
-        <div className="grid min-w-0 gap-4">{secondCategory ? renderCategory(secondCategory) : null}</div>
-      </div>
+      <SettingsEditorGrid
+        columns={gridColumns}
+        containerTestId="shortcuts-settings-grid-container"
+        gridTestId="shortcuts-settings-grid"
+        columnTestId="shortcuts-settings-column"
+      />
     </SettingsContentLayout>
   );
 }

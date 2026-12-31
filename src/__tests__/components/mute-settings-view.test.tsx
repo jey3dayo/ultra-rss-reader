@@ -79,8 +79,8 @@ describe("MuteSettingsView", () => {
     );
 
     const headerContent = screen.getByTestId("settings-content-header").firstElementChild;
-    expect(headerContent).toHaveClass("max-w-[960px]");
     expect(headerContent).toHaveClass("px-5", "sm:px-6");
+    expect(headerContent).not.toHaveClass("max-w-[960px]");
     expect(screen.getByText("Muted matches stay out of lists and search.")).toHaveClass("text-foreground-soft");
     expect(
       screen.getByText("Existing matches become read; turning this off does not restore unread state."),
@@ -222,6 +222,14 @@ describe("MuteSettingsView", () => {
       />,
     );
 
+    const grid = screen.getByTestId("mute-settings-grid");
+    expect(grid).toHaveClass("grid", "items-start", "gap-4", "@min-[45rem]:grid-cols-2");
+    expect(grid).not.toHaveClass("md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]");
+    expect(grid.parentElement).toHaveClass("@container");
+    const columns = screen.getAllByTestId("mute-settings-column");
+    expect(columns).toHaveLength(2);
+    expect(columns[0]).toContainElement(screen.getByTestId("mute-settings-add-row"));
+    expect(columns[1]).toContainElement(screen.getByRole("heading", { name: "Saved rules" }));
     expect(screen.getByTestId("mute-settings-add-row")).toHaveClass("space-y-2.5");
     expect(screen.getByTestId("mute-settings-add-row")).not.toHaveClass("sm:max-w-[30rem]");
     expect(screen.getByRole("textbox", { name: "Keyword" })).toHaveClass("min-w-0", "h-8", "touch:h-11");
