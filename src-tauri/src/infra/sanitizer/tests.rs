@@ -550,6 +550,28 @@ fn prefilter_treats_svg_title_children_as_markup() {
 }
 
 #[test]
+fn prefilter_treats_foreign_content_as_markup_except_cdata() {
+    let svg_script = "<svg><script><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></script></svg>";
+    let output = prefilter_srcset_attributes(svg_script);
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "img inside an SVG script should be filtered: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+
+    let math_style = "<math><style><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></style></math>";
+    let output = prefilter_srcset_attributes(math_style);
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "img inside a MathML style should be filtered: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+
+    let cdata = "<svg><desc><![CDATA[<img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">]]></desc></svg>";
+    assert_eq!(prefilter_srcset_attributes(cdata), cdata);
+}
+
+#[test]
 fn prefilter_opens_quoted_values_after_long_whitespace_runs() {
     let input = "<img srcset  \t\n  =  \"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">";
 

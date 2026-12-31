@@ -124,8 +124,8 @@ struct PrefilterState {
     quote: Option<u8>,
     last_significant: Option<u8>,
     open_tag: Option<&'static str>,
-    open_svg: Option<bool>,
-    svg_depth: u32,
+    open_foreign: Option<bool>,
+    foreign_depth: u32,
     raw_text: Option<&'static str>,
     in_comment: bool,
 }
@@ -172,6 +172,15 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
             continue;
         }
 
+        if !state.in_tag && state.foreign_depth > 0 && bytes[index..].starts_with(b"<![CDATA[") {
+            let end = find_subsequence(bytes, index + 9, b"]]>")
+                .map(|start| start + 3)
+                .unwrap_or(bytes.len());
+            out.extend_from_slice(&bytes[index..end]);
+            index = end;
+            continue;
+        }
+
         if let Some(tag_name) = state.raw_text {
             match find_raw_text_end(bytes, index, tag_name) {
                 Some(end_tag_start) => {
@@ -198,14 +207,18 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
         let was_in_tag = state.in_tag;
         if state.consume_plain(byte) {
             if !was_in_tag && state.in_tag {
-                state.open_tag = raw_text_tag_at(bytes, index, state.svg_depth > 0);
-                state.open_svg = svg_tag_at(bytes, index);
+                state.open_tag = if state.foreign_depth > 0 {
+                    None
+                } else {
+                    raw_text_tag_at(bytes, index)
+                };
+                state.open_foreign = foreign_tag_at(bytes, index);
                 state.last_significant = None;
             } else if was_in_tag && !state.in_tag {
                 state.raw_text = state.open_tag.take();
-                match state.open_svg.take() {
-                    Some(true) if bytes[index - 1] != b'/' => state.svg_depth += 1,
-                    Some(false) => state.svg_depth = state.svg_depth.saturating_sub(1),
+                match state.open_foreign.take() {
+                    Some(true) if bytes[index - 1] != b'/' => state.foreign_depth += 1,
+                    Some(false) => state.foreign_depth = state.foreign_depth.saturating_sub(1),
                     _ => {}
                 }
                 state.last_significant = None;
@@ -260,14 +273,11 @@ fn is_tag_name_boundary(byte: Option<u8>) -> bool {
 }
 
 /// Returns the raw-text tag name when a start tag for one opens at
-/// `index`, which must point at its `<`. Inside SVG content, `title`
-/// is a regular element whose children are markup, not raw text.
-fn raw_text_tag_at(bytes: &[u8], index: usize, in_svg: bool) -> Option<&'static str> {
+/// `index`, which must point at its `<`. Only called outside foreign
+/// content: inside SVG or MathML these elements hold markup instead.
+fn raw_text_tag_at(bytes: &[u8], index: usize) -> Option<&'static str> {
     let rest = &bytes[index + 1..];
     RAW_TEXT_TAG_NAMES.iter().copied().find(|name| {
-        if in_svg && *name == "title" {
-            return false;
-        }
         let name_bytes = name.as_bytes();
         rest.len() > name_bytes.len()
             && rest[..name_bytes.len()].eq_ignore_ascii_case(name_bytes)
@@ -275,22 +285,24 @@ fn raw_text_tag_at(bytes: &[u8], index: usize, in_svg: bool) -> Option<&'static 
     })
 }
 
-/// Returns `Some(true)` for an `<svg>` start tag and `Some(false)` for
-/// an `</svg>` end tag at `index`, which must point at the `<`.
-fn svg_tag_at(bytes: &[u8], index: usize) -> Option<bool> {
+/// Returns `Some(true)` for an `<svg>` or `<math>` start tag and
+/// `Some(false)` for its end tag at `index`, which must point at the
+/// `<`.
+fn foreign_tag_at(bytes: &[u8], index: usize) -> Option<bool> {
     let rest = &bytes[index + 1..];
     let (is_end, rest) = match rest.first() {
         Some(b'/') => (true, &rest[1..]),
         _ => (false, rest),
     };
-    if rest.len() > 3
-        && rest[..3].eq_ignore_ascii_case(b"svg")
-        && is_tag_name_boundary(rest.get(3).copied())
-    {
-        Some(!is_end)
-    } else {
-        None
-    }
+    ["svg", "math"]
+        .iter()
+        .any(|name| {
+            let name_bytes = name.as_bytes();
+            rest.len() > name_bytes.len()
+                && rest[..name_bytes.len()].eq_ignore_ascii_case(name_bytes)
+                && is_tag_name_boundary(rest.get(name_bytes.len()).copied())
+        })
+        .then_some(!is_end)
 }
 
 /// Returns the offset just past a comment's terminator. `from` is the
