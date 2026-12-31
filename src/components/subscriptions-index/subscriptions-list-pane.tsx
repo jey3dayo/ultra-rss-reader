@@ -1,14 +1,26 @@
 import { cn } from "cn";
 import {
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
   useId,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
+import {
+  MOTION_CONTENT_SWAP_CLASS_NAME,
+  MOTION_CONTENT_SWAP_SLOW_DURATION_MS,
+  MOTION_DATA_PHASE_ATTRIBUTE,
+  MOTION_PHASE_ENTERING,
+  MOTION_PHASE_STEADY,
+  type MotionPhase,
+} from "@/constants";
 import { isImeCommitKeyEvent } from "@/lib/keyboard/ime-key-event";
+import { readMatchMedia } from "@/lib/runtime/match-media-listener";
 import { resolveAdjacentSubscriptionFeedId } from "@/lib/subscriptions/subscription-list-navigation";
 import { countSubscriptionGroupRows } from "@/lib/subscriptions/subscriptions-index";
 import type { SubscriptionListGroup, SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
@@ -35,6 +47,14 @@ import { type SubscriptionsSearchCondition, SubscriptionsSearchConditionView } f
 
 const LIST_SCROLL_TOP_COMMIT_DELAY_MS = 120;
 const READY_LOAD_STATE: SubscriptionsListLoadState = { status: "ready" };
+type RowGroupsMotionStyle = CSSProperties &
+  Record<"--motion-content-swap-offset" | "--motion-duration-content-swap", string>;
+// Zero offset keeps the entrance fade-only: a translateY inside the scroll region
+// shifts scrollIntoView and focus scrolling while the animation runs.
+const ROW_GROUPS_MOTION_STYLE: RowGroupsMotionStyle = {
+  "--motion-content-swap-offset": "0px",
+  "--motion-duration-content-swap": MOTION_CONTENT_SWAP_SLOW_DURATION_MS,
+};
 
 type SubscriptionsListPaneProps = {
   heading: string;
@@ -347,8 +367,9 @@ export function SubscriptionsListPane({
             onSearchQueryChange={onSearchQueryChange}
           />
         ) : null}
-        {showRows
-          ? groups.map((group) => (
+        {showRows ? (
+          <SubscriptionRowGroupsMotion>
+            {groups.map((group) => (
               <SubscriptionGroupSection
                 key={group.key}
                 group={group}
@@ -365,10 +386,55 @@ export function SubscriptionsListPane({
                 onSelectFeed={handleRowSelect}
                 onToggleGroup={onToggleGroup}
               />
-            ))
-          : null}
+            ))}
+          </SubscriptionRowGroupsMotion>
+        ) : null}
       </div>
       {bulkSelection ? <SubscriptionsBulkActionBar bulkSelection={bulkSelection} /> : null}
     </section>
+  );
+}
+
+function SubscriptionRowGroupsMotion({ children }: { children: ReactNode }) {
+  const [motionPhase, setMotionPhase] = useState<MotionPhase>(MOTION_PHASE_ENTERING);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  // Entering only on mount; settling to steady stops the CSS animation from
+  // replaying when a hidden list pane is shown again. Reduced motion disables the
+  // animation so no animationend fires; a pane hidden mid-animation cancels it.
+  useEffect(() => {
+    if (motionPhase !== MOTION_PHASE_ENTERING) {
+      return;
+    }
+    if (readMatchMedia("(prefers-reduced-motion: reduce)")?.matches) {
+      setMotionPhase(MOTION_PHASE_STEADY);
+      return;
+    }
+    const node = wrapperRef.current;
+    if (!node) {
+      return;
+    }
+    const settle = (event: Event) => {
+      if (event.target === node) {
+        setMotionPhase(MOTION_PHASE_STEADY);
+      }
+    };
+    node.addEventListener("animationend", settle);
+    node.addEventListener("animationcancel", settle);
+    return () => {
+      node.removeEventListener("animationend", settle);
+      node.removeEventListener("animationcancel", settle);
+    };
+  }, [motionPhase]);
+
+  return (
+    <div
+      ref={wrapperRef}
+      className={`${MOTION_CONTENT_SWAP_CLASS_NAME} space-y-3`}
+      {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: motionPhase }}
+      style={ROW_GROUPS_MOTION_STYLE}
+    >
+      {children}
+    </div>
   );
 }
