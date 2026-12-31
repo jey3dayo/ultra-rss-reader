@@ -20,8 +20,9 @@ function buildEntries(count: number): HistoryAndLogsEntryViewModel[] {
   }));
 }
 
-const actions: Pick<ComponentProps<typeof HistoryAndLogsSettingsView>, "onReload"> = {
+const actions: Pick<ComponentProps<typeof HistoryAndLogsSettingsView>, "onReload" | "onClear"> = {
   onReload: fn(),
+  onClear: fn(),
 };
 
 const meta = {
@@ -40,6 +41,9 @@ const meta = {
     errorLabel: "",
     reloadLabel: "",
     reloading: false,
+    clearLabel: "",
+    clearingLabel: "",
+    clearing: false,
     warningLabel: "",
     errorSeverityLabel: "",
     accountLabel: "",
@@ -59,6 +63,8 @@ const meta = {
         emptyLabel={t("history_and_logs.empty")}
         errorLabel={t("history_and_logs.error")}
         reloadLabel={t("history_and_logs.reload")}
+        clearLabel={t("history_and_logs.clear")}
+        clearingLabel={t("history_and_logs.clearing")}
         warningLabel={t("history_and_logs.severity_warning")}
         errorSeverityLabel={t("history_and_logs.severity_error")}
         accountLabel={t("history_and_logs.account")}

@@ -484,6 +484,16 @@ fn read_notification_history_entries(
     Ok(entries)
 }
 
+fn clear_notification_history_file(log_dir: &std::path::Path) -> Result<(), AppError> {
+    match std::fs::remove_file(notification_history_file_path(log_dir)) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(AppError::UserVisible {
+            message: log_dir_error_message("clear", e),
+        }),
+    }
+}
+
 /// Records one warning/error toast in the local notification history. The
 /// frontend calls this fire-and-forget from the toast funnel; recording never
 /// surfaces to the user and never changes the toast itself.
@@ -530,6 +540,17 @@ pub fn list_notification_history(
             message: log_dir_error_message("resolve", e),
         })?;
     read_notification_history_entries(&log_dir)
+}
+
+#[tauri::command]
+pub fn clear_notification_history(app: tauri::AppHandle) -> Result<(), AppError> {
+    let log_dir = app
+        .path()
+        .app_log_dir()
+        .map_err(|e| AppError::UserVisible {
+            message: log_dir_error_message("resolve", e),
+        })?;
+    clear_notification_history_file(&log_dir)
 }
 
 #[cfg(test)]

@@ -92,6 +92,7 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "get_release_notes"
         | "open_log_dir"
         | "list_notification_history"
+        | "clear_notification_history"
         | "record_notification_history_entry"
         | "reveal_exported_opml"
         | "get_sync_state"

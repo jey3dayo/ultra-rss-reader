@@ -1,12 +1,12 @@
 use std::path::Path;
 
 use super::{
-    append_notification_history_entry, build_notification_history_entry, diagnostics_size_policy,
-    ensure_log_dir, log_dir_error_message, log_dir_opener_app_arg, log_dir_opener_arg,
-    log_dir_privacy_checklist, normalize_notification_history_context,
-    read_diagnostics_batch_is_valid, read_notification_history_entries,
-    record_read_diagnostics_batch, reserve_diagnostics_budget, rotate_notification_history_lines,
-    ReadDiagnosticsBatchSizeCalc,
+    append_notification_history_entry, build_notification_history_entry,
+    clear_notification_history_file, diagnostics_size_policy, ensure_log_dir,
+    log_dir_error_message, log_dir_opener_app_arg, log_dir_opener_arg, log_dir_privacy_checklist,
+    normalize_notification_history_context, read_diagnostics_batch_is_valid,
+    read_notification_history_entries, record_read_diagnostics_batch, reserve_diagnostics_budget,
+    rotate_notification_history_lines, ReadDiagnosticsBatchSizeCalc,
 };
 use crate::commands::dto::{
     NotificationHistorySeverity, ReadDiagnosticEventArg, ReadDiagnosticOutcomeArg,
@@ -604,4 +604,39 @@ fn notification_history_append_preserves_existing_bytes_when_rotation_read_fails
         original,
         "failed rotation must leave the existing history file untouched"
     );
+}
+
+#[test]
+fn notification_history_clear_removes_entries() {
+    let dir = tempfile::tempdir().expect("tempdir should be created");
+    append_notification_history_entry(
+        dir.path(),
+        &test_history_entry(NotificationHistorySeverity::Error, "recorded"),
+    )
+    .expect("append should succeed");
+
+    clear_notification_history_file(dir.path()).expect("clear should succeed");
+
+    assert!(
+        read_notification_history_entries(dir.path())
+            .expect("read should succeed")
+            .is_empty(),
+        "cleared history should read back as empty"
+    );
+}
+
+#[test]
+fn notification_history_clear_succeeds_when_file_is_missing() {
+    let dir = tempfile::tempdir().expect("tempdir should be created");
+
+    clear_notification_history_file(dir.path()).expect("missing file should clear as a no-op");
+}
+
+#[test]
+fn notification_history_clear_reports_user_visible_error_on_delete_failure() {
+    let dir = tempfile::tempdir().expect("tempdir should be created");
+    std::fs::create_dir(dir.path().join("notification-history.jsonl"))
+        .expect("fixture directory should be created");
+
+    assert_user_visible_recovery_message(clear_notification_history_file(dir.path()));
 }

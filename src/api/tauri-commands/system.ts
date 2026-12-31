@@ -71,6 +71,9 @@ export const recordNotificationHistoryEntry = (entry: RecordNotificationHistoryE
 export const listNotificationHistory = () =>
   safeInvoke("list_notification_history", { response: NotificationHistoryListSchema });
 
+export const clearNotificationHistory = () =>
+  safeInvoke("clear_notification_history", { response: NullResponseSchema });
+
 // Read-state diagnostics (see src/components/reader/hooks/article/read-state-diagnostics.ts)
 export const recordReadDiagnosticsBatch = (events: readonly ReadDiagnosticEventArgs[], droppedCount: number) =>
   safeInvoke(

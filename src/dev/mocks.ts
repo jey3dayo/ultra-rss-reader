@@ -53,6 +53,23 @@ const mockCloudflareAccessClientIds = new Map<string, string>();
 
 const mockLocalSyncSettings = new Map<string, DevLocalSyncSettings>();
 
+let mockNotificationHistory = [
+  {
+    recorded_at: "2026-12-24T09:12:00+09:00",
+    severity: "error" as const,
+    message: "Sync failed: Network error",
+    account_name: "Demo Account",
+    feed_title: null,
+  },
+  {
+    recorded_at: "2026-12-24T08:03:00+09:00",
+    severity: "warning" as const,
+    message: "Sync completed with warnings",
+    account_name: "Demo Account",
+    feed_title: "Example Feed",
+  },
+];
+
 export type { RestoreDevMocks } from "@/dev/mock-runtime";
 
 function parseBrowserMockArgs<TCommand extends MockCommandWithArgs>(
@@ -546,22 +563,10 @@ export function setupDevMocks(
         parseBrowserMockArgs("record_notification_history_entry", rawIpcPayload);
         return null;
       case "list_notification_history":
-        return [
-          {
-            recorded_at: "2026-12-24T09:12:00+09:00",
-            severity: "error",
-            message: "Sync failed: Network error",
-            account_name: "Demo Account",
-            feed_title: null,
-          },
-          {
-            recorded_at: "2026-12-24T08:03:00+09:00",
-            severity: "warning",
-            message: "Sync completed with warnings",
-            account_name: "Demo Account",
-            feed_title: "Example Feed",
-          },
-        ];
+        return mockNotificationHistory;
+      case "clear_notification_history":
+        mockNotificationHistory = [];
+        return null;
       case "record_read_diagnostics_batch":
         parseBrowserMockArgs("record_read_diagnostics_batch", rawIpcPayload);
         return null;
