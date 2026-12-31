@@ -22,6 +22,7 @@ import { StoryQueryClientProvider } from "@/components/storybook/story-query-cli
 import { installStoryRuntimeTauriInternals } from "@/components/storybook/story-tauri-runtime";
 import { denseNarrowViewportParameters } from "@/components/storybook/viewport-fixtures";
 import { FeedTagIcon, LabeledSelectRow, TAG_COLOR_PRESETS } from "@/design-system";
+import i18n from "@/lib/i18n";
 import { parseWithSchema } from "@/schemas/parse";
 import { AccountsNavView } from "./accounts-nav-view";
 import { FeedLabelSubscriptionsView } from "./feed-label-subscriptions";
@@ -526,6 +527,72 @@ const categoryAlignmentShortcutCategories: ComponentProps<typeof ShortcutsSettin
         onStartRecording: fn(),
         onKeyDown: fn(),
       },
+      {
+        id: "next_feed",
+        label: "次のフィード",
+        displayKey: "N",
+        isRecording: false,
+        resetDisabled: false,
+        resetAriaLabel: "次のフィードを初期設定に戻す",
+        onReset: fn(),
+        onStartRecording: fn(),
+        onKeyDown: fn(),
+      },
+      {
+        id: "prev_feed",
+        label: "前のフィード",
+        displayKey: "P",
+        isRecording: false,
+        resetDisabled: false,
+        resetAriaLabel: "前のフィードを初期設定に戻す",
+        onReset: fn(),
+        onStartRecording: fn(),
+        onKeyDown: fn(),
+      },
+      {
+        id: "toggle_unread",
+        label: "未読と既読を切り替え",
+        displayKey: "U",
+        isRecording: false,
+        resetDisabled: false,
+        resetAriaLabel: "未読と既読の切り替えを初期設定に戻す",
+        onReset: fn(),
+        onStartRecording: fn(),
+        onKeyDown: fn(),
+      },
+      {
+        id: "toggle_star",
+        label: "スターを切り替え",
+        displayKey: "S",
+        isRecording: false,
+        resetDisabled: false,
+        resetAriaLabel: "スターの切り替えを初期設定に戻す",
+        onReset: fn(),
+        onStartRecording: fn(),
+        onKeyDown: fn(),
+      },
+      {
+        id: "open_browser",
+        label: "Webプレビューを開く",
+        displayKey: "V",
+        isRecording: false,
+        resetDisabled: false,
+        resetAriaLabel: "Webプレビューを開くを初期設定に戻す",
+        onReset: fn(),
+        onStartRecording: fn(),
+        onKeyDown: fn(),
+      },
+      {
+        id: "mark_all_read",
+        label: "すべて既読にする",
+        displayKey: "Shift A",
+        isRecording: false,
+        resetDisabled: false,
+        resetAriaLabel: "すべて既読にするを初期設定に戻す",
+        onReset: fn(),
+        onStartRecording: fn(),
+        onKeyDown: fn(),
+      },
     ],
   },
   {
@@ -771,6 +838,14 @@ export const CategoryAlignment: Story = {
       },
     },
   },
-  beforeEach: () => setupCategoryAlignmentIpc(),
+  beforeEach: async () => {
+    const previousLanguage = i18n.resolvedLanguage ?? i18n.language;
+    await i18n.changeLanguage("ja");
+    const restoreIpc = setupCategoryAlignmentIpc();
+    return () => {
+      restoreIpc();
+      void i18n.changeLanguage(previousLanguage);
+    };
+  },
   render: () => <CategoryAlignmentPreview />,
 };

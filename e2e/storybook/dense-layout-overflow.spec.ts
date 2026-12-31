@@ -120,15 +120,43 @@ test.describe("Storybook settings category alignment", () => {
     await expect(page.locator('[data-testid="settings-content-title"]')).toBeVisible();
 
     const viewport = page.locator(settingsContentViewportSelector);
-    const scrollState = await viewport.evaluate((element) => {
+    const reachability = await viewport.evaluate((element) => {
       element.scrollTop = element.scrollHeight;
+      const viewportRect = element.getBoundingClientRect();
+      const buttons = Array.from(element.querySelectorAll<HTMLButtonElement>("button")).filter((button) => {
+        const rect = button.getBoundingClientRect();
+        const style = window.getComputedStyle(button);
+        return (
+          !button.disabled &&
+          button.getAttribute("aria-hidden") !== "true" &&
+          rect.width > 0 &&
+          rect.height > 0 &&
+          style.visibility !== "hidden"
+        );
+      });
+      const lastButton = buttons.at(-1) ?? null;
+      const buttonRect = lastButton?.getBoundingClientRect() ?? null;
+      const hit = buttonRect
+        ? document.elementFromPoint(buttonRect.left + buttonRect.width / 2, buttonRect.top + buttonRect.height / 2)
+        : null;
       return {
         scrollTop: element.scrollTop,
         maxScrollTop: element.scrollHeight - element.clientHeight,
+        hasButton: lastButton !== null && buttonRect !== null,
+        insideViewport:
+          lastButton !== null &&
+          buttonRect !== null &&
+          buttonRect.top >= viewportRect.top - 1 &&
+          buttonRect.bottom <= viewportRect.bottom + 1 &&
+          buttonRect.left >= viewportRect.left - 1 &&
+          buttonRect.right <= viewportRect.right + 1,
+        hitByPointer: lastButton !== null && hit !== null && (hit === lastButton || lastButton.contains(hit)),
       };
     });
-    expect(scrollState.scrollTop).toBeGreaterThanOrEqual(scrollState.maxScrollTop - 1);
-    await expect(page.locator(`${settingsContentViewportSelector} button`).last()).toBeVisible();
+    expect(reachability.scrollTop).toBeGreaterThanOrEqual(reachability.maxScrollTop - 1);
+    expect(reachability.hasButton, "final shortcut control").toBe(true);
+    expect(reachability.insideViewport, "final shortcut control is clipped by the scroll viewport").toBe(true);
+    expect(reachability.hitByPointer, "final shortcut control is covered at its center").toBe(true);
   });
 });
 
