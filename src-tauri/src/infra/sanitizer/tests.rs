@@ -14,7 +14,7 @@ struct SrcsetContractCase {
     expected: Option<&'static str>,
 }
 
-const SANITIZER_FIXTURE_POLICY_VERSION: u32 = 7;
+const SANITIZER_FIXTURE_POLICY_VERSION: u32 = 8;
 
 const SANITIZER_CORPUS: &[SanitizerCorpusCase] = &[
     SanitizerCorpusCase {
@@ -185,7 +185,7 @@ fn fixes_reader_media_and_link_privacy_attributes() {
 
 #[test]
 fn records_current_sanitizer_contract_version() {
-    assert_eq!(SANITIZER_VERSION, 7);
+    assert_eq!(SANITIZER_VERSION, 8);
 }
 
 #[test]
@@ -406,6 +406,205 @@ fn keeps_entity_encoded_safe_srcset_candidates() {
         output.contains(r#"srcset="https://example.com/a.jpg 1x, https://example.com/b.jpg 2x""#),
         "entity-encoded safe candidates should survive: {output}"
     );
+}
+
+#[test]
+fn keeps_srcset_candidates_with_semicolon_less_and_uppercase_hex_references() {
+    let input =
+        r#"<img srcset="https&#58//example.com/a.jpg 1x, https&#X3A;//example.com/b.jpg 2x">"#;
+
+    let output = sanitize_html(input);
+
+    assert!(
+        output.contains(r#"srcset="https://example.com/a.jpg 1x, https://example.com/b.jpg 2x""#),
+        "references browsers decode should survive: {output}"
+    );
+}
+
+#[test]
+fn keeps_srcset_candidates_with_named_ascii_references() {
+    let input = r#"<img srcset="https://example.com/a&sol;b.jpg 1x">"#;
+
+    let output = sanitize_html(input);
+
+    assert!(
+        output.contains(r#"srcset="https://example.com/a/b.jpg 1x""#),
+        "named references should decode before filtering: {output}"
+    );
+    assert!(!output.contains("&sol;"));
+}
+
+#[test]
+fn decodes_character_references_the_way_browsers_do() {
+    assert_eq!(
+        decode_html_entities("https&#58//example.com"),
+        "https://example.com"
+    );
+    assert_eq!(
+        decode_html_entities("https&#x3a;//example.com"),
+        "https://example.com"
+    );
+    assert_eq!(
+        decode_html_entities("https&#X3A;//example.com"),
+        "https://example.com"
+    );
+    assert_eq!(decode_html_entities("a&AMP;b"), "a&b");
+    assert_eq!(decode_html_entities("a&AMPb"), "a&AMPb");
+    assert_eq!(decode_html_entities("a&amp=b"), "a&amp=b");
+    assert_eq!(decode_html_entities("a&amp b"), "a& b");
+    assert_eq!(decode_html_entities("a&sol;b"), "a/b");
+    assert_eq!(decode_html_entities("a&Tab;b"), "a\tb");
+    assert_eq!(decode_html_entities("a&nosuch;b"), "a&nosuch;b");
+    assert_eq!(decode_html_entities("a&#x;b"), "a&#x;b");
+    assert_eq!(decode_html_entities("a&#;b"), "a&#;b");
+    assert_eq!(decode_html_entities("a&Hat;b"), "a^b");
+    assert_eq!(decode_html_entities("a&hyphen;b"), "a&hyphen;b");
+    assert_eq!(decode_html_entities("a&tilde;b"), "a&tilde;b");
+    assert_eq!(decode_html_entities("a&#0;b"), "a\u{FFFD}b");
+    assert_eq!(decode_html_entities("a&#x80;b"), "a\u{20AC}b");
+    assert_eq!(decode_html_entities("a&#129;b"), "a\u{81}b");
+    assert_eq!(decode_html_entities("a&#xD800;b"), "a\u{FFFD}b");
+    assert_eq!(decode_html_entities("a&#x110000;b"), "a\u{FFFD}b");
+    assert_eq!(
+        decode_html_entities("a&#999999999999999999999;b"),
+        "a\u{FFFD}b"
+    );
+}
+
+#[test]
+fn prefilter_recognizes_srcset_after_a_form_feed() {
+    let input = "<img\x0Csrcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">";
+
+    let output = prefilter_srcset_attributes(input);
+
+    assert_eq!(output, "<img\x0Csrcset=\"https://example.com/a.jpg 1x\">");
+}
+
+#[test]
+fn prefilter_leaves_comments_and_raw_text_untouched() {
+    let comment = "<!-- <img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"> -->";
+    assert_eq!(prefilter_srcset_attributes(comment), comment);
+
+    let script = "<script>var s = \"<img srcset='https://example.com/a.jpg 1x, javascript:alert(1) 2x'>\";</script>";
+    assert_eq!(prefilter_srcset_attributes(script), script);
+
+    let textarea = "<textarea><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></textarea>";
+    assert_eq!(prefilter_srcset_attributes(textarea), textarea);
+
+    let iframe =
+        "<iframe><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></iframe>";
+    assert_eq!(prefilter_srcset_attributes(iframe), iframe);
+
+    let title =
+        "<title><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></title>";
+    assert_eq!(prefilter_srcset_attributes(title), title);
+
+    let mixed = format!("{comment}<img srcset=\"https://example.com/b.jpg 1x, vbscript:evil 2x\">");
+    let output = prefilter_srcset_attributes(&mixed);
+    assert!(
+        output.starts_with(comment),
+        "comment should stay verbatim: {output}"
+    );
+    assert!(output.contains("srcset=\"https://example.com/b.jpg 1x\""));
+    assert!(!output.contains("vbscript:"));
+}
+
+#[test]
+fn prefilter_ends_comments_at_abrupt_and_bang_terminators() {
+    let abrupt = "<!--><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">";
+    let output = prefilter_srcset_attributes(abrupt);
+    assert!(
+        output.starts_with("<!-->"),
+        "abrupt comment should stay verbatim: {output}"
+    );
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "markup after an abrupt comment is real: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+
+    let bang = "<!-- x --!><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">";
+    let output = prefilter_srcset_attributes(bang);
+    assert!(
+        output.starts_with("<!-- x --!>"),
+        "bang-closed comment should stay verbatim: {output}"
+    );
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "markup after a bang-closed comment is real: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+}
+
+#[test]
+fn prefilter_treats_svg_title_children_as_markup() {
+    let input = "<svg><title><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></title></svg>";
+
+    let output = prefilter_srcset_attributes(input);
+
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "img inside an SVG title should be filtered: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+}
+
+#[test]
+fn prefilter_treats_foreign_content_as_markup_except_cdata() {
+    let svg_script = "<svg><script><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></script></svg>";
+    let output = prefilter_srcset_attributes(svg_script);
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "img inside an SVG script should be filtered: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+
+    let math_style = "<math><style><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></style></math>";
+    let output = prefilter_srcset_attributes(math_style);
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "img inside a MathML style should be filtered: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+
+    let cdata = "<svg><desc><![CDATA[<img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">]]></desc></svg>";
+    assert_eq!(prefilter_srcset_attributes(cdata), cdata);
+
+    let mismatched = "<svg></math><title><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></title></svg>";
+    let output = prefilter_srcset_attributes(mismatched);
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "an unmatched foreign end tag should not close the svg element: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+
+    let ancestor_closed = "<svg><math></svg><title><img srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\"></title>";
+    assert_eq!(
+        prefilter_srcset_attributes(ancestor_closed),
+        ancestor_closed
+    );
+}
+
+#[test]
+fn prefilter_opens_quoted_values_after_long_whitespace_runs() {
+    let input = "<img srcset  \t\n  =  \"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">";
+
+    let output = prefilter_srcset_attributes(input);
+
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "quoted value should be filtered: {output}"
+    );
+    assert!(!output.contains("javascript:"));
+
+    let spaced_equals =
+        "<img alt  \t\n  =  \"quoted\" srcset=\"https://example.com/a.jpg 1x, javascript:alert(1) 2x\">";
+    let output = prefilter_srcset_attributes(spaced_equals);
+    assert!(
+        output.contains("srcset=\"https://example.com/a.jpg 1x\""),
+        "srcset after a spaced quoted value should be filtered: {output}"
+    );
+    assert!(!output.contains("javascript:"));
 }
 
 #[test]
