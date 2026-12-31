@@ -13,6 +13,17 @@ describe("PreferenceSaveFailureBanner", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save");
   });
 
+  it("uses the content pane horizontal inset", () => {
+    render(<PreferenceSaveFailureBanner message="Couldn't save" retryLabel="Retry" onRetry={vi.fn()} />, {
+      wrapper: createWrapper(),
+    });
+
+    const alert = screen.getByRole("alert");
+
+    expect(alert).toHaveClass("mx-5", "sm:mx-6");
+    expect(alert).not.toHaveClass("sm:mx-8");
+  });
+
   it("reports the retry through onRetry", async () => {
     const user = userEvent.setup();
     const onRetry = vi.fn();

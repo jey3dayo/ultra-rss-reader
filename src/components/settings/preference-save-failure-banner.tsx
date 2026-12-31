@@ -14,7 +14,7 @@ export function PreferenceSaveFailureBanner({ message, retryLabel, onRetry }: Pr
       tone="danger"
       padding="compact"
       role="alert"
-      className="mx-5 mt-4 flex shrink-0 flex-wrap items-center justify-between gap-3 sm:mx-8"
+      className="mx-5 mt-4 flex shrink-0 flex-wrap items-center justify-between gap-3 sm:mx-6"
     >
       <p className="min-w-0 flex-1 text-sm leading-[1.5]">{message}</p>
       <SettingsActionButton type="button" size="standalone" tone="content" onClick={onRetry}>

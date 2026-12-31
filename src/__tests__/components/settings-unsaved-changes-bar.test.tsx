@@ -60,6 +60,25 @@ describe("SettingsUnsavedChangesBar", () => {
     expect(screen.getByRole("region", { name: "You have unsaved changes" })).toBeInTheDocument();
   });
 
+  it("aligns the pane-level bar with the content pane edges and scrollbar gutter", () => {
+    render(
+      <SettingsUnsavedChangesBar
+        message="You have unsaved changes"
+        discardLabel="Discard"
+        saveLabel="Save & Test Connection"
+        savingLabel="Saving…"
+        saving={false}
+        onDiscard={vi.fn()}
+        onSave={vi.fn()}
+      />,
+    );
+
+    const bar = screen.getByTestId("settings-unsaved-changes-bar");
+
+    expect(bar).toHaveClass("px-5", "sm:px-6", "overflow-hidden", "[scrollbar-gutter:stable_both-edges]");
+    expect(bar).not.toHaveClass("sm:px-8");
+  });
+
   it("calls onDiscard when the discard button is clicked", async () => {
     const user = userEvent.setup();
     const onDiscard = vi.fn();

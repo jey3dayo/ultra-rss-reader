@@ -18,6 +18,12 @@ export const SETTINGS_SHELL_SHADOW_CLASS = "shadow-[var(--settings-shell-shadow)
 
 export const SETTINGS_DETAIL_MAX_WIDTH_CLASS = "max-w-[640px]";
 
+// Shared horizontal inset for the settings content pane: page header, scrolling body, and pane-level action bar.
+export const SETTINGS_PANE_INSET_CLASS = "px-5 sm:px-6";
+
+// Reserves the same symmetric scrollbar lane as the content viewport for non-scrolling fixed parts.
+export const SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS = "overflow-hidden [scrollbar-gutter:stable_both-edges]";
+
 // Offset from the detail column edge to the content inside its cards: body padding (p-5 sm:p-6),
 // card border (1px) and flat SettingsSection padding (px-4 sm:px-5).
 export const SETTINGS_CARD_CONTENT_INSET_CLASS = "px-[calc(1.25rem+1px+1rem)] sm:px-[calc(1.5rem+1px+1.25rem)]";

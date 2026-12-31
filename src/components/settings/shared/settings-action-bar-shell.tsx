@@ -5,16 +5,18 @@ import {
   SETTINGS_CARD_CONTENT_INSET_CLASS,
   SETTINGS_DETAIL_MAX_WIDTH_CLASS,
   SETTINGS_DIVIDER_CLASS,
+  SETTINGS_PANE_INSET_CLASS,
+  SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS,
 } from "./settings-surface";
 
-const settingsActionBarVariants = cva("flex shrink-0 flex-col gap-3 py-3 sm:flex-row sm:items-center", {
+const settingsActionBarVariants = cva("flex shrink-0 flex-col gap-3 py-3 sm:flex-row sm:flex-wrap sm:items-center", {
   variants: {
     hasMessage: {
       true: "sm:justify-between",
       false: "sm:justify-end",
     },
     alignment: {
-      pane: "border-t px-5 sm:px-8",
+      pane: `border-t ${SETTINGS_PANE_INSET_CLASS}`,
       "card-controls": `mx-auto w-full ${SETTINGS_DETAIL_MAX_WIDTH_CLASS} ${SETTINGS_CARD_CONTENT_INSET_CLASS}`,
     },
   },
@@ -68,7 +70,7 @@ export function SettingsActionBarShell({
     <section
       data-testid={testId}
       aria-label={label}
-      className={cn(rowClassName, SETTINGS_DIVIDER_CLASS)}
+      className={cn(rowClassName, SETTINGS_PANE_SCROLLBAR_GUTTER_CLASS, SETTINGS_DIVIDER_CLASS)}
       style={{ backgroundColor: "var(--settings-shell-content)" }}
     >
       {content}
