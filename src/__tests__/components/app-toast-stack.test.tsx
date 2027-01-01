@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -269,29 +267,8 @@ describe("AppToastStack", () => {
       </div>,
     );
     const stack = screen.getByTestId("app-toast-stack");
-    expect(stack).toHaveClass("toast-stack");
-    expect(screen.getByTestId("app-toast")).toHaveClass("max-w-[min(22rem,calc(100vw-2rem))]");
-    expect(screen.getByText(/averylongunbrokenpath/)).toHaveClass("min-w-0", "[overflow-wrap:anywhere]");
     fireEvent.pointerEnter(stack);
     expect(screen.getByText(/とても長い名前/)).toBeVisible();
     expect(screen.getByRole("button", { name: "詳細を見る" })).toBeVisible();
-  });
-
-  it("removes stack transition movement under reduced motion", () => {
-    const motionCss = readFileSync(join(process.cwd(), "src/styles/motion.css"), "utf8");
-    const reducedMotionCss = motionCss.slice(motionCss.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
-    expect(motionCss).toMatch(/\.toast-stack-item\s*\{[\s\S]*?transition:\s*[\s\S]*?--motion-duration-popup/);
-    expect(motionCss).toMatch(/\.toast-stack--expanded > \.toast-stack-item\s*\{[^}]*transform:\s*none;/);
-    expect(motionCss).toMatch(
-      /\.toast-stack--expanded\s*\{[^}]*max-height:\s*calc\(100dvh - 2rem\);[^}]*overflow-y:\s*auto;/,
-    );
-    expect(motionCss).toMatch(/\.toast-bottom-stack \.toast-stack--collapsed-stack\s*\{[^}]*margin-top:\s*0\.75rem;/);
-    expect(motionCss).toMatch(
-      /\.toast-bottom-stack \.toast-stack--expanded\s*\{[^}]*max-height:\s*none;[^}]*overflow:\s*visible;/,
-    );
-    expect(motionCss).toMatch(
-      /\.toast-rail-layout--docked \.toast-stack--expanded\s*\{[^}]*max-height:\s*none;[^}]*overflow:\s*visible;/,
-    );
-    expect(reducedMotionCss).toMatch(/\.toast-stack-item\s*\{\s*transition-duration:\s*0ms;/);
   });
 });

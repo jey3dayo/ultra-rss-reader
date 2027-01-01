@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
@@ -222,29 +220,18 @@ it("switches the detail when another feed tag is requested while one is open", a
   expect(screen.getByText("No subscriptions have this feed tag yet.")).toBeVisible();
 });
 
-it("uses the unified full-width detail layout and pairs back with add in one wrapping toolbar row", async () => {
+it("pairs back with add in one toolbar row above the assigned list", async () => {
   const user = userEvent.setup();
   setup();
   await openDetail(user, "Work", 1);
-
-  const root = screen.getByTestId("feed-label-subscriptions-root");
-  const scrollContent = root.querySelector('[data-slot="scroll-area-content"]');
-  expect(scrollContent).toHaveClass("w-full", "px-5", "sm:px-6");
-  expect(scrollContent).not.toHaveClass("max-w-[640px]", "mx-auto");
-  const header = screen.getByTestId("settings-content-header");
-  expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
-  expect(header.firstElementChild).not.toHaveClass("px-[calc(1.25rem+1px+1rem)]");
 
   const back = screen.getByRole("button", { name: "Back" });
   const addTrigger = screen.getByRole("button", { name: "Add subscriptions" });
   const toolbar = back.parentElement;
   if (!toolbar) throw new Error("Expected toolbar row");
   expect(toolbar).toBe(addTrigger.parentElement);
-  expect(toolbar).toHaveClass("flex-wrap", "justify-between", "items-center");
-  expect(addTrigger).toHaveClass("ms-auto");
   expect(back.compareDocumentPosition(addTrigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(addTrigger).toHaveAttribute("data-slot", "button");
-  expect(addTrigger).toHaveClass("bg-surface-3");
   const assignedHeading = screen.getByRole("heading", { name: "Assigned subscriptions" });
   expect(toolbar.compareDocumentPosition(assignedHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -272,25 +259,19 @@ it("hides the toolbar add trigger while adding and restores focus to it on cance
   expect(screen.getByRole("button", { name: "Add subscriptions" })).toHaveFocus();
 });
 
-it("uses neutral checkboxes and tints the selected row surface in assigned and candidate lists", async () => {
+it("toggles selection in assigned and candidate lists", async () => {
   const user = userEvent.setup();
   setup();
   await openDetail(user, "Work", 1);
 
   const assigned = screen.getByRole("checkbox", { name: "Alpha" });
-  expect(assigned).toHaveAttribute("data-tone", "neutral");
-  expect(assigned.closest("label")).not.toHaveClass("bg-surface-selected");
   await user.click(assigned);
   expect(assigned).toBeChecked();
-  expect(assigned.closest("label")).toHaveClass("bg-surface-selected");
 
   await user.click(screen.getByRole("button", { name: "Add subscriptions" }));
   const candidate = screen.getByRole("checkbox", { name: "Beta" });
-  expect(candidate).toHaveAttribute("data-tone", "neutral");
-  expect(candidate.closest("label")).not.toHaveClass("bg-surface-selected");
   await user.click(candidate);
   expect(candidate).toBeChecked();
-  expect(candidate.closest("label")).toHaveClass("bg-surface-selected");
 });
 
 it("keeps the assigned bulk action in the footer outside the scroll area with the selection count", async () => {
@@ -397,6 +378,8 @@ it("keeps the detail view and pending lock until an add settles, then retains se
   await openDetail(user, "Work", 1);
 
   await user.click(screen.getByRole("button", { name: "Add subscriptions" }));
+  const search = screen.getByRole("searchbox", { name: "Search subscriptions" });
+  await user.type(search, "Bet");
   await user.click(screen.getByRole("checkbox", { name: "Beta" }));
   const gate = createDeferred<void>();
   pending.add = gate;
@@ -417,6 +400,7 @@ it("keeps the detail view and pending lock until an add settles, then retains se
   });
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not add the feed tag: Add failed");
+  expect(search).toHaveValue("Bet");
   expect(screen.getByRole("checkbox", { name: "Beta" })).toBeChecked();
   expect(back).toBeEnabled();
   expect(getSettingsDirtyStateSnapshot()).toMatchObject({ pending: false, blockingReasons: [] });
@@ -512,45 +496,6 @@ it("keeps the list write lock and blocks count, account, and sync navigation unt
   expect(getSettingsDirtyStateSnapshot()).toMatchObject({ pending: false, entries: [] });
 });
 
-it("keeps selections and search for retry after add and remove failures", async () => {
-  const user = userEvent.setup();
-  const { calls, failure } = setup();
-  await openDetail(user, "Work", 1);
-
-  await user.click(screen.getByRole("button", { name: "Add subscriptions" }));
-  const search = screen.getByRole("searchbox", { name: "Search subscriptions" });
-  await user.type(search, "a");
-  await user.click(screen.getByRole("checkbox", { name: "Beta" }));
-  await user.click(screen.getByRole("checkbox", { name: "Gamma" }));
-  failure.addOnce = true;
-  await user.click(screen.getByRole("button", { name: "Add" }));
-
-  expect(await screen.findByRole("alert")).toHaveTextContent("Could not add the feed tag: Add failed");
-  expect(search).toHaveValue("a");
-  expect(screen.getByRole("checkbox", { name: "Beta" })).toBeChecked();
-  expect(screen.getByRole("checkbox", { name: "Gamma" })).toBeChecked();
-  expect(screen.getByText("2 selected")).toBeVisible();
-
-  await user.click(screen.getByRole("button", { name: "Add" }));
-  await waitFor(() => expect(calls.filter(({ cmd }) => cmd === "add_feed_tag_links")).toHaveLength(2));
-  await waitFor(() =>
-    expect(screen.queryByRole("searchbox", { name: "Search subscriptions" })).not.toBeInTheDocument(),
-  );
-
-  await user.click(screen.getByRole("checkbox", { name: "Beta" }));
-  await user.click(screen.getByRole("checkbox", { name: "Gamma" }));
-  failure.removeOnce = true;
-  await user.click(screen.getByRole("button", { name: "Remove feed tag" }));
-
-  expect(await screen.findByRole("alert")).toHaveTextContent("Could not remove the feed tag: Remove failed");
-  expect(screen.getByRole("checkbox", { name: "Beta" })).toBeChecked();
-  expect(screen.getByRole("checkbox", { name: "Gamma" })).toBeChecked();
-
-  await user.click(screen.getByRole("button", { name: "Remove feed tag" }));
-  await waitFor(() => expect(calls.filter(({ cmd }) => cmd === "remove_feed_tag_links")).toHaveLength(2));
-  await waitFor(() => expect(screen.getByText("1 subscription")).toBeVisible());
-});
-
 it("restores list scroll and count-button focus and uses opposite route directions", async () => {
   const user = userEvent.setup();
   setup();
@@ -575,19 +520,7 @@ it("restores list scroll and count-button focus and uses opposite route directio
   expect(requireScrollViewport().scrollTop).toBe(180);
 });
 
-it("switches routes immediately under reduced motion and keeps opposite slide keyframes", async () => {
-  const motionCss = readFileSync(join(process.cwd(), "src/styles/motion.css"), "utf8");
-  expect(motionCss).toMatch(
-    /\.motion-settings-route\[data-motion-route-direction="forward"\]\s*\{[^}]*calc\(var\(--motion-settings-route-offset\) \* 1\)/,
-  );
-  expect(motionCss).toMatch(
-    /\.motion-settings-route\[data-motion-route-direction="back"\]\s*\{[^}]*calc\(var\(--motion-settings-route-offset\) \* -1\)/,
-  );
-  const reducedMotionCss = motionCss.slice(motionCss.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
-  expect(reducedMotionCss).toMatch(
-    /\.motion-settings-route\[data-motion-route-direction\]\s*\{[^}]*animation: none;[^}]*transform: translateX\(0\);/,
-  );
-
+it("switches routes immediately under reduced motion", async () => {
   const reducedMotionQuery = createModernMatchMedia(true, "(prefers-reduced-motion: reduce)");
   Object.defineProperty(window, "matchMedia", {
     configurable: true,

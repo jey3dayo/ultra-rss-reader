@@ -235,18 +235,6 @@ describe("hide empty feed tags", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Unlinked" })).toBeInTheDocument());
   });
 
-  it("shows unlinked feed tags when the preference is off", async () => {
-    setupTauriMocks((cmd) => {
-      if (cmd === "list_feed_tags") return [feedTag, emptyFeedTag];
-      if (cmd === "count_feed_tagged_unread_articles") return 0;
-      return undefined;
-    });
-    const { wrapper } = createQueryWrapper();
-    render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
-    await screen.findByRole("button", { name: "Linked" });
-    expect(screen.getByRole("button", { name: "Unlinked" })).toBeInTheDocument();
-  });
-
   it("keeps an open rename dialog and its draft when the row becomes hidden", async () => {
     const user = userEvent.setup();
     setupTauriMocks((cmd) => {

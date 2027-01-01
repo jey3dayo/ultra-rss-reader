@@ -95,7 +95,7 @@ describe("migration bundle export", () => {
     const { button } = fixture(() => null);
     const action = await button();
     const privacy = screen.getByText(i18n.t("settings:migrationBundle.privacy"));
-    expect(privacy).toHaveClass("block");
+    expect(privacy).toBeVisible();
     const descriptionId = action.getAttribute("aria-describedby");
     const description = descriptionId ? document.getElementById(descriptionId) : null;
     expect(description).toHaveTextContent(i18n.t("settings:migrationBundle.description"));

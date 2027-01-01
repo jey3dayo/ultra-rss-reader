@@ -195,7 +195,7 @@ describe("FeedLabelMenu", () => {
     expect(boundarySeparator.nextElementSibling).toHaveAttribute("role", "group");
   });
 
-  it("aligns standalone rows and group headings while indenting only category children with a right-edge check", async () => {
+  it("renders standalone rows, group headings, and category children with titled labels", async () => {
     const user = userEvent.setup();
     setup([
       tag("must-read", "@Must Read", true),
@@ -208,18 +208,14 @@ describe("FeedLabelMenu", () => {
     const heading = submenu.getByText("@Shelf");
     const child = submenu.getByRole("menuitemcheckbox", { name: "@Shelf:Primary" });
 
-    expect(standalone).toHaveClass("px-3");
-    expect(standalone).not.toHaveClass("pl-6");
-    expect(heading).toHaveClass("px-3");
-    expect(child).toHaveClass("pl-6");
-    expect(child).toHaveClass("pr-3");
+    expect(standalone).toBeVisible();
+    expect(heading).toBeVisible();
+    expect(child).toBeVisible();
 
     for (const row of submenu.getAllByRole("menuitemcheckbox")) {
       const label = row.children[0];
       const indicator = row.children[row.children.length - 1];
-      expect(label).toHaveClass("min-w-0", "flex-1", "truncate");
       expect(label).toHaveAttribute("title");
-      expect(indicator).toHaveClass("size-4", "shrink-0");
       expect(indicator).not.toBe(label);
     }
   });

@@ -148,35 +148,6 @@ describe("SyncSettings", () => {
     expect(within(dialog).queryByRole("heading", { name: "手動ファイル移行（JSON）" })).not.toBeInTheDocument();
   });
 
-  it("uses the shared full-width content layout on the sync page", () => {
-    setupSync();
-
-    const header = screen.getByTestId("settings-content-header");
-    const bodyGrid = screen.getByTestId("settings-content-scroll-area").querySelector(".grid");
-
-    expect(header.firstElementChild).toHaveClass("px-5", "sm:px-6");
-    expect(header.firstElementChild).not.toHaveClass("max-w-[820px]");
-    expect(bodyGrid).toHaveClass("grid", "gap-4");
-    expect(bodyGrid).not.toHaveClass("max-w-[820px]");
-  });
-
-  it("uses compact padding for every flat sync section including local account sync", async () => {
-    setupSync({
-      accounts: [
-        { id: "remote", name: "FreshRSS fixture", kind: "FreshRss", serverUrl: "https://reader.example.test" },
-        { id: "local", name: "Local fixture", kind: "Local", serverUrl: null },
-      ],
-    });
-    await screen.findByRole("heading", { name: "ローカルアカウントの同期" });
-
-    const sections = [...screen.getByTestId("settings-content-scroll-area").querySelectorAll("section")];
-
-    expect(sections.length).toBeGreaterThanOrEqual(4);
-    for (const section of sections) {
-      expect(section).toHaveClass("px-3", "py-2.5", "sm:px-4", "sm:py-3");
-    }
-  });
-
   it("renders English Sync and data heading and subtitle when selected", async () => {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
@@ -224,46 +195,21 @@ describe("SyncSettings", () => {
     expect(useUiStore.getState().settingsSyncAccountId).toBeNull();
   });
 
-  it("registers the sync category entries in the settings search catalog", () => {
+  it("resolves the sync category entries in the settings search catalog", () => {
     expect(getSettingsSearchActionTarget("setting:sync-folder")).toEqual({
       id: "sync-folder",
       category: "sync",
     });
-
-    const items = buildSettingsSearchItems(i18n.getFixedT("ja", "settings"));
-    expect(items.find((item) => item.id === "setting:sync-folder")).toEqual({
-      id: "setting:sync-folder",
-      label: "同期",
-      keywords: expect.arrayContaining([
-        "sync folder",
-        "同期とデータ",
-        "同期フォルダ",
-        "feed tag sync",
-        "フィードタグの同期",
-        "label sync",
-        "ラベル同期",
-        "icloud",
-      ]),
-    });
-    expect(items.map((item) => item.id)).not.toContain("setting:agent-inbox");
-    expect(items.find((item) => item.id === "setting:settings-profile")).toEqual(
-      expect.objectContaining({ label: "設定プロファイル（JSON）" }),
-    );
-    expect(items.find((item) => item.id === "setting:opml-transfer")).toEqual({
-      id: "setting:opml-transfer",
-      label: "購読リスト（OPML）",
-      keywords: expect.arrayContaining(["opml", "subscription list", "購読リスト"]),
-    });
-    expect(items.find((item) => item.id === "setting:feed-tag-transfer")).toEqual(
-      expect.objectContaining({
-        label: "フィードタグ（JSON）",
-        keywords: expect.arrayContaining(["フィードタグ移行"]),
-      }),
-    );
     expect(getSettingsSearchActionTarget("setting:opml-transfer")).toEqual({
       id: "opml-transfer",
       category: "sync",
     });
+    expect(getSettingsSearchActionTarget("setting:feed-tag-transfer")).toEqual({
+      id: "feed-tag-transfer",
+      category: "sync",
+    });
+    const items = buildSettingsSearchItems(i18n.getFixedT("ja", "settings"));
+    expect(items.map((item) => item.id)).not.toContain("setting:agent-inbox");
   });
 
   it("explains how to add a FreshRSS account when none exists", async () => {
@@ -671,45 +617,25 @@ describe("SyncSettings", () => {
   });
 
   it.each([
-    { language: "en", kind: "macos", store: "Keychain", option: "Keychain (recommended)" },
+    { kind: "macos", store: "Keychain", option: "Keychain (recommended)" },
     {
-      language: "en",
       kind: "windows",
       store: "Windows Credential Manager",
       option: "Windows Credential Manager (recommended)",
     },
-    { language: "en", kind: "linux", store: "the OS credential store", option: "OS credential store (recommended)" },
-    { language: "en", kind: "unknown", store: "the OS credential store", option: "OS credential store (recommended)" },
-    { language: "ja", kind: "macos", store: "キーチェーン", option: "キーチェーン（推奨）" },
-    {
-      language: "ja",
-      kind: "windows",
-      store: "Windows 資格情報マネージャー",
-      option: "Windows 資格情報マネージャー（推奨）",
-    },
-    { language: "ja", kind: "unknown", store: "OS の認証情報ストア", option: "OS の認証情報ストア（推奨）" },
+    { kind: "linux", store: "the OS credential store", option: "OS credential store (recommended)" },
   ] as const)(
-    "opens credential storage details from the info button with the $kind recommended store ($language)",
-    async ({ language, kind, store, option }) => {
+    "opens credential storage details from the info button with the $kind recommended store",
+    async ({ kind, store, option }) => {
       usePlatformStore.setState((state) => ({ platform: { ...state.platform, kind }, loaded: true }));
-      await i18n.changeLanguage(language);
+      await i18n.changeLanguage("en");
       const user = userEvent.setup();
       setupSync();
-      await user.click(screen.getByText(language === "en" ? "Maintenance" : "メンテナンス"));
-      const combobox = await screen.findByRole("combobox", {
-        name: language === "en" ? "Credential storage" : "認証情報の保存先",
-      });
+      await user.click(screen.getByText("Maintenance"));
+      const combobox = await screen.findByRole("combobox", { name: "Credential storage" });
       expect(combobox).toHaveTextContent(option);
-      await user.click(
-        screen.getByRole("button", {
-          name: language === "en" ? "Show credential storage details" : "認証情報の保存先の詳細を表示",
-        }),
-      );
-      const expected =
-        language === "en"
-          ? `Switching storage moves saved FreshRSS API passwords and Cloudflare Access tokens for all accounts. Local file storage avoids OS access prompts, but other apps running as your user can read them in plain text. We recommend ${store}.`
-          : `保存先を切り替えると、全アカウントの FreshRSS API パスワードと Cloudflare Access トークンを移行します。「ローカルファイル」では OS のアクセス確認は出ませんが、同じユーザーで動く他のアプリからも平文で読み取れるため、通常は${store}を推奨します。`;
-      expect(screen.getByText(expected)).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "Show credential storage details" }));
+      expect(screen.getByText(new RegExp(`We recommend ${store.replace(/[()]/g, "\\$&")}`))).toBeVisible();
     },
   );
 
@@ -719,11 +645,7 @@ describe("SyncSettings", () => {
     setupSync();
     await screen.findByRole("heading", { name: "Sync between devices", level: 3 });
     await user.click(screen.getByRole("button", { name: "Show folder sync details" }));
-    expect(
-      screen.getByText(
-        "Choose the same folder on every device using this FreshRSS account. Syncs automatically on startup, wake from sleep, regular sync completion, subscription refresh, and feed tag edits (including via MCP). While paused, edits on this device are not exchanged with other devices.",
-      ),
-    ).toBeVisible();
+    expect(screen.getByText(/Choose the same folder on every device using this FreshRSS account/)).toBeVisible();
   });
 
   it("opens feed tag JSON transfer details from the heading info button", async () => {

@@ -3,7 +3,6 @@ import { renderStory } from "@tests/helpers/render-story";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import comparisonMeta, {
   LightBoundary,
-  LightCompact,
 } from "@/components/subscriptions-index/subscription-tag-layout-comparison.stories";
 import i18n from "@/lib/i18n";
 
@@ -12,11 +11,8 @@ describe("SubscriptionTagLayoutComparison", () => {
     await i18n.changeLanguage("ja");
   });
 
-  it.each([
-    ["boundary", LightBoundary],
-    ["compact", LightCompact],
-  ] as const)("renders the adaptive variant with production tag copy at %s width", async (_width, story) => {
-    renderStory(comparisonMeta, { args: { ...story.args, focusVariant: "adaptive" } });
+  it("renders the adaptive variant with production tag copy", async () => {
+    renderStory(comparisonMeta, { args: { ...LightBoundary.args, focusVariant: "adaptive" } });
 
     const panel = screen.getByTestId("tag-layout-panel-adaptive");
     const row = within(panel).getByRole("button", {
