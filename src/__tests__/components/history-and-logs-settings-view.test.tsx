@@ -275,6 +275,33 @@ describe("HistoryAndLogsSettingsView", () => {
     expect(screen.getByText("No failed notifications have been recorded.")).toHaveFocus();
   });
 
+  it("moves focus to the empty state when the clear succeeds while the confirm dialog is still closing", () => {
+    const renderWithConfirmDialog = (props: Partial<ViewProps>, confirmDialogMounted: boolean) => (
+      <div role="dialog" tabIndex={-1} data-testid="settings-dialog">
+        <HistoryAndLogsSettingsView {...baseProps} entries={entries} {...props} />
+        {confirmDialogMounted ? (
+          <div role="dialog" tabIndex={-1} data-testid="confirm-dialog">
+            <button type="button" data-testid="confirm-ok">
+              OK
+            </button>
+          </div>
+        ) : null}
+      </div>
+    );
+    const { rerender } = render(renderWithConfirmDialog({ clearing: true }, true));
+    const confirmOk = screen.getByTestId("confirm-ok");
+    confirmOk.focus();
+    expect(confirmOk).toHaveFocus();
+
+    rerender(renderWithConfirmDialog({ clearing: false, entries: [], clearSuccessCount: 1 }, true));
+
+    const emptyState = screen.getByText("No failed notifications have been recorded.");
+    expect(emptyState).toHaveFocus();
+
+    rerender(renderWithConfirmDialog({ clearing: false, entries: [], clearSuccessCount: 1 }, false));
+    expect(emptyState).toHaveFocus();
+  });
+
   it("keeps focus on another control the user moved to inside the same dialog", () => {
     const renderView = (props: Partial<ViewProps>) => (
       <div role="dialog" tabIndex={-1}>
