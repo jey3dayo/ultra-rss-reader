@@ -54,6 +54,11 @@ function isDialogFocusFallback(activeElement: Element | null, anchor: HTMLElemen
   if (role === "dialog" || role === "alertdialog" || activeElement.hasAttribute("data-base-ui-focus-guard")) {
     return true;
   }
+  // A control in another dialog (e.g. the closing confirm dialog) is removed with it, so focus must not stay there.
+  const owningDialog = activeElement.closest('[role="dialog"], [role="alertdialog"]');
+  if (owningDialog !== null && !owningDialog.contains(anchor)) {
+    return true;
+  }
   return anchor !== null && activeElement.tabIndex < 0 && activeElement.contains(anchor);
 }
 
