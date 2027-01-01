@@ -99,6 +99,9 @@ function extractFrontendTauriCommands(): string[] {
   return extractCommandNames(readTauriCommandsSource(), /safeInvoke\(\s*"([^"]+)"/g);
 }
 
+const initialTauriInternalsDescriptor = Object.getOwnPropertyDescriptor(globalThis, "__TAURI_INTERNALS__");
+const initialDevBrowserMocksDescriptor = Object.getOwnPropertyDescriptor(globalThis, "__DEV_BROWSER_MOCKS__");
+
 describe("setupTauriMocks fixture isolation", () => {
   beforeEach(() => {
     setupTauriMocks();
@@ -106,6 +109,36 @@ describe("setupTauriMocks fixture isolation", () => {
 
   afterEach(() => {
     teardownTauriMocks();
+  });
+
+  it("restores the previous Tauri runtime snapshot on teardown", () => {
+    expect(Object.getOwnPropertyDescriptor(globalThis, "__TAURI_INTERNALS__")).not.toEqual(
+      initialTauriInternalsDescriptor,
+    );
+
+    teardownTauriMocks();
+
+    expect(Object.getOwnPropertyDescriptor(globalThis, "__TAURI_INTERNALS__")).toEqual(initialTauriInternalsDescriptor);
+    expect(Object.getOwnPropertyDescriptor(globalThis, "__DEV_BROWSER_MOCKS__")).toEqual(
+      initialDevBrowserMocksDescriptor,
+    );
+  });
+
+  it("restores the runtime snapshot after repeated setup and teardown cycles", () => {
+    teardownTauriMocks();
+    expect(Object.getOwnPropertyDescriptor(globalThis, "__TAURI_INTERNALS__")).toEqual(initialTauriInternalsDescriptor);
+
+    setupTauriMocks();
+    setupTauriMocks();
+    expect(Object.getOwnPropertyDescriptor(globalThis, "__TAURI_INTERNALS__")).not.toEqual(
+      initialTauriInternalsDescriptor,
+    );
+
+    teardownTauriMocks();
+    expect(Object.getOwnPropertyDescriptor(globalThis, "__TAURI_INTERNALS__")).toEqual(initialTauriInternalsDescriptor);
+    expect(Object.getOwnPropertyDescriptor(globalThis, "__DEV_BROWSER_MOCKS__")).toEqual(
+      initialDevBrowserMocksDescriptor,
+    );
   });
 
   it("returns fresh account clones from default mocks", async () => {

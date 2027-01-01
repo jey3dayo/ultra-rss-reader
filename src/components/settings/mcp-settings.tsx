@@ -12,7 +12,7 @@ import { LocalMcpAccessSetting } from "./account-detail/local-mcp-access-setting
 export function McpSettings() {
   const { t } = useTranslation("settings");
   return (
-    <SettingsContentLayout title={t("nav.mcp")} titleControlId="mcp-account">
+    <SettingsContentLayout title={t("nav.mcp")} titleControlId="mcp-account" contentTestId="mcp-settings-content">
       <McpAccountSettings />
     </SettingsContentLayout>
   );

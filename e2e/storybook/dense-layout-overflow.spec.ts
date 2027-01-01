@@ -26,6 +26,10 @@ const denseLayoutOverflowCases = [
     viewport: { width: 640, height: 720 },
   },
   {
+    storyId: "settings-account-addaccountformview--fresh-rss-account-narrow",
+    viewport: { width: 390, height: 720 },
+  },
+  {
     storyId: "subscriptions-list-subscriptionslistpane--reader-aligned",
     viewport: { width: 900, height: 720 },
   },
@@ -64,7 +68,11 @@ const categoryAlignmentStoryId = "settings-shell-settingsmodalview--category-ali
 const settingsContentViewportSelector =
   '[data-testid="settings-content-scroll-area"] [data-slot="scroll-area-viewport"]';
 const settingsContentTitleSelector = '[data-testid="settings-content-title"]';
-const settingsFirstGroupSelector = 'section, form, [data-testid="service-picker-surface"]';
+const settingsFirstGroupSelector =
+  'section, form, [data-testid="service-picker-surface"], [data-testid="mcp-settings-content"] > div';
+const settingsSectionGridContainerSelector = '[data-testid="settings-section-grid-container"]';
+const settingsSectionGridSelector = '[data-testid="settings-section-grid"]';
+const settingsSectionColumnSelector = '[data-testid="settings-section-column"]';
 
 const categoryAlignmentViewports: readonly ViewportSize[] = [
   { width: 1440, height: 900 },
@@ -89,6 +97,12 @@ type SettingsAlignmentMetrics = {
   viewportGutter: number;
   headingLeft: number;
   firstGroupLeft: number | null;
+  pageClientWidth: number;
+  pageScrollWidth: number;
+  bodyClientWidth: number;
+  bodyScrollWidth: number;
+  viewportClientWidth: number;
+  viewportScrollWidth: number;
 };
 
 async function waitForContentSwap(page: Page) {
@@ -118,6 +132,12 @@ async function readSettingsAlignmentMetrics(page: Page): Promise<SettingsAlignme
       viewportGutter: (viewport.offsetWidth - viewport.clientWidth) / 2,
       headingLeft: heading.getBoundingClientRect().left,
       firstGroupLeft: firstGroup ? firstGroup.getBoundingClientRect().left : null,
+      pageClientWidth: document.documentElement.clientWidth,
+      pageScrollWidth: document.documentElement.scrollWidth,
+      bodyClientWidth: document.body.clientWidth,
+      bodyScrollWidth: document.body.scrollWidth,
+      viewportClientWidth: viewport.clientWidth,
+      viewportScrollWidth: viewport.scrollWidth,
     };
   }, settingsFirstGroupSelector);
 }
@@ -134,6 +154,9 @@ async function selectNavCategory(page: Page, label: string) {
 
 const categoryAlignmentStates: readonly CategoryAlignmentState[] = [
   { label: "一般", title: "一般", open: (page) => selectNavCategory(page, "一般") },
+  { label: "閲覧", title: "閲覧", open: (page) => selectNavCategory(page, "閲覧") },
+  { label: "外観", title: "外観", open: (page) => selectNavCategory(page, "外観") },
+  { label: "ミュート", title: "ミュート", open: (page) => selectNavCategory(page, "ミュート") },
   { label: "フィードタグ", title: "フィードタグ", open: (page) => selectNavCategory(page, "フィードタグ") },
   {
     label: "フィードタグの購読管理",
@@ -146,6 +169,21 @@ const categoryAlignmentStates: readonly CategoryAlignmentState[] = [
   },
   { label: "記事タグ", title: "記事タグ", open: (page) => selectNavCategory(page, "記事タグ") },
   { label: "ショートカット", title: "ショートカット", open: (page) => selectNavCategory(page, "ショートカット") },
+  { label: "アクションと共有", title: "アクションと共有", open: (page) => selectNavCategory(page, "アクションと共有") },
+  { label: "同期とデータ", title: "同期とデータ", open: (page) => selectNavCategory(page, "同期とデータ") },
+  { label: "診断とログ", title: "診断とログ", open: (page) => selectNavCategory(page, "診断とログ") },
+  {
+    label: "MCP",
+    title: "MCP",
+    open: async (page) => {
+      await selectNavCategory(page, "MCP");
+      await expect(
+        page.locator(settingsContentViewportSelector).locator('[data-testid="mcp-settings-content"] > div'),
+      ).toBeVisible();
+    },
+  },
+  { label: "開発", title: "開発", open: (page) => selectNavCategory(page, "開発") },
+  { label: "情報", title: "情報", open: (page) => selectNavCategory(page, "情報") },
   {
     label: "アカウント詳細",
     title: "個人用FreshRSS長い表示名の検証アカウント",
@@ -177,6 +215,29 @@ const categoryAlignmentStates: readonly CategoryAlignmentState[] = [
   },
 ];
 
+async function expectAccountDetailFooterAligned(page: Page, label: string) {
+  const alignment = await page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>('[data-testid="account-action-bar"] button');
+    const card = document.querySelector<HTMLElement>('[data-testid="account-detail-layout"] section');
+    if (!button || !card) {
+      throw new Error("Account detail footer action or content card was not rendered");
+    }
+    const cardStyle = window.getComputedStyle(card);
+    const cardContentRight =
+      card.getBoundingClientRect().right -
+      Number.parseFloat(cardStyle.borderRightWidth) -
+      Number.parseFloat(cardStyle.paddingRight);
+    return {
+      buttonRight: button.getBoundingClientRect().right,
+      cardContentRight,
+    };
+  });
+  expect(
+    Math.abs(alignment.buttonRight - alignment.cardContentRight),
+    `${label} footer button right edge was ${alignment.buttonRight}px, card content right edge was ${alignment.cardContentRight}px`,
+  ).toBeLessThanOrEqual(1);
+}
+
 async function collectCategoryAlignmentMeasurements(page: Page, viewportWidth: number) {
   const measurements: Array<{ label: string } & SettingsAlignmentMetrics> = [];
   const firstGroupLocator = page.locator(settingsContentViewportSelector).locator(settingsFirstGroupSelector).first();
@@ -185,11 +246,26 @@ async function collectCategoryAlignmentMeasurements(page: Page, viewportWidth: n
     await expect(page.locator(settingsContentTitleSelector)).toHaveText(state.title);
     await expect(firstGroupLocator, `${state.label} first group`).toBeVisible();
     await waitForContentSwap(page);
+    if (state.label === "アカウント詳細") {
+      await expectAccountDetailFooterAligned(page, state.label);
+    }
     measurements.push({ label: state.label, ...(await readSettingsAlignmentMetrics(page)) });
   }
 
   const expectedInset = viewportWidth >= 640 ? 24 : 20;
   for (const measurement of measurements) {
+    expect(
+      measurement.pageScrollWidth,
+      `${measurement.label} page horizontal overflow: ${measurement.pageScrollWidth}px > ${measurement.pageClientWidth}px`,
+    ).toBe(measurement.pageClientWidth);
+    expect(
+      measurement.bodyScrollWidth,
+      `${measurement.label} body horizontal overflow: ${measurement.bodyScrollWidth}px > ${measurement.bodyClientWidth}px`,
+    ).toBeLessThanOrEqual(measurement.bodyClientWidth);
+    expect(
+      measurement.viewportScrollWidth,
+      `${measurement.label} content horizontal overflow: ${measurement.viewportScrollWidth}px > ${measurement.viewportClientWidth}px`,
+    ).toBeLessThanOrEqual(measurement.viewportClientWidth + 1);
     const headingInset = measurement.headingLeft - measurement.contentShellLeft - measurement.headerGutter;
     expect(
       Math.abs(headingInset - expectedInset),
@@ -278,6 +354,129 @@ test.describe("Storybook settings category alignment", () => {
       expect(reachability.hitByPointer, "final shortcut control is covered at its center").toBe(true);
     });
   }
+});
+
+type SectionGridMetrics = {
+  containerWidth: number;
+  twoColumns: boolean;
+};
+
+async function readSectionGridMetrics(page: Page): Promise<SectionGridMetrics> {
+  return page.evaluate(
+    ({ containerSelector, gridSelector, columnSelector }) => {
+      const container = document.querySelector<HTMLElement>(containerSelector);
+      const grid = document.querySelector<HTMLElement>(gridSelector);
+      if (!container || !grid) {
+        throw new Error("Settings section grid was not rendered");
+      }
+      const columns = Array.from(grid.querySelectorAll<HTMLElement>(columnSelector)).map((column) =>
+        column.getBoundingClientRect(),
+      );
+      return {
+        containerWidth: container.getBoundingClientRect().width,
+        twoColumns: columns.length === 2 && Math.abs(columns[0].top - columns[1].top) <= 1,
+      };
+    },
+    {
+      containerSelector: settingsSectionGridContainerSelector,
+      gridSelector: settingsSectionGridSelector,
+      columnSelector: settingsSectionColumnSelector,
+    },
+  );
+}
+
+test.describe("Storybook settings section grid threshold", () => {
+  test("switches the section grid from one to two columns when the container reaches 45rem", async ({ page }) => {
+    const setWidthAndMeasure = async (width: number) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      );
+      return readSectionGridMetrics(page);
+    };
+
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await openStory(page, categoryAlignmentStoryId);
+    await selectNavCategory(page, "一般");
+    await expect(page.locator(settingsContentTitleSelector)).toHaveText("一般");
+    await waitForContentSwap(page);
+
+    let oneColumnViewportWidth = 1024;
+    let twoColumnViewportWidth = 1280;
+    expect((await setWidthAndMeasure(oneColumnViewportWidth)).twoColumns).toBe(false);
+    expect((await setWidthAndMeasure(twoColumnViewportWidth)).twoColumns).toBe(true);
+
+    while (oneColumnViewportWidth + 1 < twoColumnViewportWidth) {
+      const mid = Math.floor((oneColumnViewportWidth + twoColumnViewportWidth) / 2);
+      const metrics = await setWidthAndMeasure(mid);
+      if (metrics.twoColumns) {
+        twoColumnViewportWidth = mid;
+      } else {
+        oneColumnViewportWidth = mid;
+      }
+    }
+
+    const oneColumn = await setWidthAndMeasure(oneColumnViewportWidth);
+    const twoColumn = await setWidthAndMeasure(twoColumnViewportWidth);
+    expect(
+      oneColumn.twoColumns,
+      `container width ${oneColumn.containerWidth}px at viewport ${oneColumnViewportWidth}px`,
+    ).toBe(false);
+    expect(
+      twoColumn.twoColumns,
+      `container width ${twoColumn.containerWidth}px at viewport ${twoColumnViewportWidth}px`,
+    ).toBe(true);
+    expect(oneColumn.containerWidth).toBeLessThan(720);
+    expect(oneColumn.containerWidth).toBeGreaterThanOrEqual(717);
+    expect(twoColumn.containerWidth).toBeGreaterThanOrEqual(720);
+    expect(twoColumn.containerWidth).toBeLessThanOrEqual(723);
+  });
+
+  test("keeps heading alignment and avoids horizontal overflow when developer mode reveals sections", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 480 });
+    await openStory(page, categoryAlignmentStoryId);
+    await selectNavCategory(page, "開発");
+    await expect(page.locator(settingsContentTitleSelector)).toHaveText("開発");
+    await waitForContentSwap(page);
+
+    const readState = async () => {
+      const metrics = await readSettingsAlignmentMetrics(page);
+      const sectionCount = await page.locator(settingsContentViewportSelector).locator("section").count();
+      return { metrics, sectionCount };
+    };
+
+    const before = await readState();
+    expect(before.sectionCount).toBe(1);
+    await page.getByRole("switch", { name: "開発者モード" }).click();
+    await expect
+      .poll(async () => page.locator(settingsContentViewportSelector).locator("section").count())
+      .toBeGreaterThan(1);
+    await waitForContentSwap(page);
+    const after = await readState();
+
+    for (const [label, state] of [
+      ["off", before],
+      ["on", after],
+    ] as const) {
+      const { metrics } = state;
+      const headingInset = metrics.headingLeft - metrics.contentShellLeft - metrics.headerGutter;
+      expect(Math.abs(headingInset - 20), `${label} heading inset was ${headingInset}px`).toBeLessThanOrEqual(1);
+      expect(metrics.firstGroupLeft, `${label} first group edge`).not.toBeNull();
+      if (metrics.firstGroupLeft !== null) {
+        const firstGroupInset = metrics.firstGroupLeft - metrics.contentShellLeft - metrics.viewportGutter;
+        expect(
+          Math.abs(firstGroupInset - 20),
+          `${label} first group inset was ${firstGroupInset}px`,
+        ).toBeLessThanOrEqual(1);
+        expect(Math.abs(metrics.headingLeft - metrics.firstGroupLeft)).toBeLessThanOrEqual(1);
+      }
+      expect(metrics.pageScrollWidth).toBe(metrics.pageClientWidth);
+      expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(metrics.bodyClientWidth);
+      expect(metrics.viewportScrollWidth).toBeLessThanOrEqual(metrics.viewportClientWidth + 1);
+    }
+  });
 });
 
 const longTitleWithActionFooterStoryId = "settings-shell-settingsmodalview--long-title-with-action-footer";
