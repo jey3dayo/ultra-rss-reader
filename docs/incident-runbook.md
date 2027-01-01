@@ -83,8 +83,7 @@ These diagnostics observe the existing auto-mark and `mark_article_read` behavio
 Attachment contract:
 
 - Prefer the smallest artifact that proves the failure: a redacted log excerpt, a screenshot of the prompt, or a copied support code.
-- Do not attach raw app data directories (in local-file credential mode they contain plaintext `credentials.json`), full database backups, keychain exports, or unreviewed support dumps to public issues.
-- If a database backup set or support dump is needed, share it only through a private support channel after confirming consent and redaction preview requirements from [feed-content-privacy.md](./feed-content-privacy.md).
+- Do not attach raw app data directories, full database backups, keychain exports, or unreviewed support dumps to public issues. The full prohibition list and the consent and redaction preview requirements live in [feed-content-privacy.md](./feed-content-privacy.md#support-dump-consent-and-redaction-preview); if such material is needed, share it only through a private support channel after those requirements are met.
 - Screenshots of OS prompts, SmartScreen, Gatekeeper, or permission dialogs must hide local usernames, local paths, account names, feed URLs, and server URLs.
 
 User-facing error correlation contract:
@@ -347,10 +346,7 @@ Use this path when a Rust integration test cannot remove its temporary database,
    - partial success
    - all failed
    - offline detected
-6. Separate automatic sync backoff from user-action-required refusal:
-   - HTTP 429 or `Retry-After` is backoff input.
-   - HTTP 401/403, robots disallow, and explicit provider block require credential/account/server review or a visible blocked state.
-   - Manual sync can bypass automatic-scheduler suppression, but it must not bypass provider HTTP timeout, body caps, private-host validation, redirect validation, same-instance local sync concurrency, or `Retry-After` classification.
+6. Separate automatic sync backoff from user-action-required refusal. The backoff and manual-sync contract itself (HTTP 429 / `Retry-After` as backoff input, HTTP 401/403 and provider blocks as user-action-required, and what manual sync may and may not bypass) is canonical in [feed-content-privacy.md](./feed-content-privacy.md#feed-fetch-network-boundary); apply it when classifying the incident.
    - Feed discovery is a user-initiated single URL probe, not a crawler; do not diagnose discovery failures as automatic sync freshness unless the chosen feed was later added and synced.
 7. Treat frontend offline/online state as a trigger hint, not as the native network failure category:
    - `online === false` may suppress automatic background attempts or label stale content as offline, but manual retry should still record the native command result.
