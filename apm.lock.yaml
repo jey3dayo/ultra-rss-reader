@@ -108,38 +108,6 @@ dependencies:
   - path: LICENSE
     source: LICENSE
     hash: sha256:37fe5c19dc6b3904a11dc50b4ac4a2463625ace4d2aa3b8c417c58bd58cfb361
-- repo_url: benjitaylor/agentation
-  name: agentation
-  host: github.com
-  resolved_commit: 0e3236eb1a0f5577852ab7bb5121f5dd46d42f1d
-  version: unknown
-  package_type: skill_bundle
-  deployed_files:
-  - .agents/skills/agentation-self-driving
-  - .agents/skills/agentation-self-driving/LICENSE
-  - .agents/skills/agentation-self-driving/SKILL.md
-  - .agents/skills/agentation-self-driving/references/two-session-workflow.md
-  - .claude/skills/agentation-self-driving
-  - .claude/skills/agentation-self-driving/LICENSE
-  - .claude/skills/agentation-self-driving/SKILL.md
-  - .claude/skills/agentation-self-driving/references/two-session-workflow.md
-  deployed_file_hashes:
-    .agents/skills/agentation-self-driving/LICENSE: sha256:29eb64b5c188e2d6f739a8beadf09bcbb3a386bf78ae44e07343975331fd9775
-    .agents/skills/agentation-self-driving/SKILL.md: sha256:3c556d51b44dfe5d898b7f955322a85a0bafda9f2e383c44d1b29be00052462a
-    .agents/skills/agentation-self-driving/references/two-session-workflow.md: sha256:1b1f7c337c40c4f009e52eebd396d86b6adeb57221ad770b3b7cb254566c6e00
-    .claude/skills/agentation-self-driving/LICENSE: sha256:29eb64b5c188e2d6f739a8beadf09bcbb3a386bf78ae44e07343975331fd9775
-    .claude/skills/agentation-self-driving/SKILL.md: sha256:3c556d51b44dfe5d898b7f955322a85a0bafda9f2e383c44d1b29be00052462a
-    .claude/skills/agentation-self-driving/references/two-session-workflow.md: sha256:1b1f7c337c40c4f009e52eebd396d86b6adeb57221ad770b3b7cb254566c6e00
-  content_hash: sha256:10abdc53338af38ceffc0394a07a1697ccae3702f4791fab5f35b310a1c47025
-  skill_subset:
-  - agentation-self-driving
-  carried_licenses:
-  - path: skills/agentation-self-driving/LICENSE
-    source: LICENSE
-    hash: sha256:29eb64b5c188e2d6f739a8beadf09bcbb3a386bf78ae44e07343975331fd9775
-  - path: skills/agentation/LICENSE
-    source: LICENSE
-    hash: sha256:29eb64b5c188e2d6f739a8beadf09bcbb3a386bf78ae44e07343975331fd9775
 - repo_url: epicenterhq/epicenter
   materialization_repo_url: EpicenterHQ/epicenter
   name: tauri
@@ -167,42 +135,6 @@ dependencies:
     source: LICENSE
     hash: sha256:633268a45bf33f6c91dbddce00ec5c9ec32696122c1c2bf7a614919b46dc7881
 deployments:
-- kind: project-relative
-  target: claude
-  value: .claude/skills/agentation-self-driving
-  runtime: null
-  scope: project
-  owners:
-  - benjitaylor/agentation
-  active_owner: benjitaylor/agentation
-  content_hash: null
-- kind: project-relative
-  target: claude
-  value: .claude/skills/agentation-self-driving/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - benjitaylor/agentation
-  active_owner: benjitaylor/agentation
-  content_hash: sha256:29eb64b5c188e2d6f739a8beadf09bcbb3a386bf78ae44e07343975331fd9775
-- kind: project-relative
-  target: claude
-  value: .claude/skills/agentation-self-driving/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - benjitaylor/agentation
-  active_owner: benjitaylor/agentation
-  content_hash: sha256:3c556d51b44dfe5d898b7f955322a85a0bafda9f2e383c44d1b29be00052462a
-- kind: project-relative
-  target: claude
-  value: .claude/skills/agentation-self-driving/references/two-session-workflow.md
-  runtime: null
-  scope: project
-  owners:
-  - benjitaylor/agentation
-  active_owner: benjitaylor/agentation
-  content_hash: sha256:1b1f7c337c40c4f009e52eebd396d86b6adeb57221ad770b3b7cb254566c6e00
 - kind: project-relative
   target: claude
   value: .claude/skills/rust-best-practices
@@ -418,42 +350,6 @@ deployments:
   - epicenterhq/epicenter/.agents/skills/tauri
   active_owner: epicenterhq/epicenter/.agents/skills/tauri
   content_hash: sha256:782d49f67cf34c31c75eefdcfc49a2508a7cd6eb9402b5d6850e08d5061cf79f
-- kind: project-relative
-  target: codex
-  value: .agents/skills/agentation-self-driving
-  runtime: null
-  scope: project
-  owners:
-  - benjitaylor/agentation
-  active_owner: benjitaylor/agentation
-  content_hash: null
-- kind: project-relative
-  target: codex
-  value: .agents/skills/agentation-self-driving/LICENSE
-  runtime: null
-  scope: project
-  owners:
-  - benjitaylor/agentation
-  active_owner: benjitaylor/agentation
-  content_hash: sha256:29eb64b5c188e2d6f739a8beadf09bcbb3a386bf78ae44e07343975331fd9775
-- kind: project-relative
-  target: codex
-  value: .agents/skills/agentation-self-driving/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - benjitaylor/agentation
-  active_owner: benjitaylor/agentation
-  content_hash: sha256:3c556d51b44dfe5d898b7f955322a85a0bafda9f2e383c44d1b29be00052462a
-- kind: project-relative
-  target: codex
-  value: .agents/skills/agentation-self-driving/references/two-session-workflow.md
-  runtime: null
-  scope: project
-  owners:
-  - benjitaylor/agentation
-  active_owner: benjitaylor/agentation
-  content_hash: sha256:1b1f7c337c40c4f009e52eebd396d86b6adeb57221ad770b3b7cb254566c6e00
 - kind: project-relative
   target: codex
   value: .agents/skills/rust-best-practices
