@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/)
 
 ## [Unreleased]
 
+## [0.73.1] - 2027-01-01
+
+### Maintenance
+
+- npm 依存（lucide-react 1.98.0、knip 6.59.0）と Rust 依存（wry 0.58.3、ammonia 4.2.9、reqwest 0.13.6、feed-rs 3.1.1、rmcp 3.17.1 ほか）を更新しました。 (#1566, #1567)
+- GitHub Actions の依存（mise-action、pr-insights-labeler、tauri-action、install-action）を更新しました。 (#1562, #1563, #1564, #1565)
+- 未使用スキルの登録整理と、設定画面の Cloudflare Access 関連の日本語文言を修正しました。 (#1568)
+
 ## [0.73.0] - 2027-01-01
 
 ### Features
