@@ -9,7 +9,6 @@ import type {
   TagDto,
 } from "@/api/tauri-commands";
 import { isInvokableCommandName } from "@/api/tauri-commands/command-names";
-import { installStoryRuntimeTauriInternals } from "@/components/storybook/story-tauri-runtime";
 import { parseWithSchema } from "@/schemas/parse";
 import {
   createSampleAccounts,
@@ -20,6 +19,7 @@ import {
   createSampleTags,
 } from "./api-fixtures";
 import { mockSiteDomain } from "./site-domain-mock";
+import { installMockRuntime, restoreMockRuntime } from "./tauri-runtime";
 import { mockTauriRuntimeCommand } from "./tauri-runtime-mocks";
 import type {
   RawMockTauriCommandArgs,
@@ -545,7 +545,7 @@ function createDefaultHandler(): MockHandler {
 export function setupTauriMocks(handler?: MockHandler): void {
   const defaultHandler = createDefaultHandler();
   ensureTauriMockWindow();
-  installStoryRuntimeTauriInternals();
+  installMockRuntime();
   mockWindows("main");
   mockIPC((cmd, payload) => {
     const args = validateArgs(cmd, payload);
@@ -565,5 +565,6 @@ export function setupTauriMocks(handler?: MockHandler): void {
 export function teardownTauriMocks(): void {
   ensureTauriMockWindow();
   clearMocks();
+  restoreMockRuntime();
   restoreTauriMockWindow();
 }
