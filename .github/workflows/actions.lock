@@ -38,7 +38,7 @@ workflows:
         - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/pr-insights-labeler.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jey3dayo/pr-insights-labeler@v2.0.0'
+        - 'jey3dayo/pr-insights-labeler@v2.1.2'
     '.github/workflows/release-start.yml':
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.8.0'
@@ -93,9 +93,9 @@ dependencies:
         commit: 'sha1-52c224d3fd1306f28093070a2459b5ad26d3fcf7'
         owner_id: 216188
         repo_id: 738284564
-    'jey3dayo/pr-insights-labeler@v2.0.0':
-        ref: 'v2.0.0'
-        commit: 'sha1-4f17e98ded4f9fbfa04cffb2c871cc2ad4c6504d'
+    'jey3dayo/pr-insights-labeler@v2.1.2':
+        ref: 'v2.1.2'
+        commit: 'sha1-45b893b672a25294d73a88084456c08c2c685f9e'
         owner_id: 16203828
         repo_id: 1076550331
     'microsoft/setup-winappcli@v0.3':
