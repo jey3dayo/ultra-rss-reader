@@ -31,7 +31,7 @@ Preference は UI state であると同時に local persisted data でもある�
 ### 正しい
 
 ```typescript
-// 個別セレクタで必要な値だけ購読
+// 個別セレクターで必要な値だけ購読
 const dimArchived = usePreferencesStore((s) =>
   resolvePreferenceValue(s.prefs, "dim_archived"),
 );

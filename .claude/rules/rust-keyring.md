@@ -32,7 +32,7 @@ Raindrop.io personal token は例外で、[PRIVACY.md](../../PRIVACY.md) の契�
 ## 根拠
 
 認証情報を SQLite に平文保存すると、DB ファイルのコピーで漏洩する。OS keyring は macOS Keychain / Windows Credential Manager / Linux Secret Service を使い、OS レベルの暗号化で保護される。
-dev モードでは `cargo tauri dev` が毎回バイナリを再ビルドするため、macOS が未署名の新しいアプリとして扱い Keychain アクセスのたびに許可ダイアログが表示される。ファイルベースストアでこれを回避する。
+dev モードでは、開発用コード署名の問題（[macos-dev-codesign.md](./macos-dev-codesign.md) が正本）で Keychain 許可ダイアログが繰り返し表示されるため、ファイルベースストアでこれを回避する。
 
 ## 例
 

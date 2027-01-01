@@ -19,9 +19,7 @@ paths:
 ## Placement
 
 - Keep Tauri IPC Result wrappers at the command boundary.
-- Keep React-free, UI-copy-free, store-free, and Tauri-command-free pure helpers in `src/lib/**` when they are shared or likely to be reused.
-- Keep hook, toast, store, listener, optimistic update, component prop, and view-label behavior in the owning feature unless another feature needs the same behavior.
-- Use compatibility re-exports when moving an existing feature helper would otherwise churn nearby tests, mocks, or imports.
+- General placement (pure helpers in `src/lib/**`, feature ownership of hook/toast/store behavior, compatibility re-exports) follows [repository-structure.md](./repository-structure.md) and [boundary-ownership.md](./boundary-ownership.md).
 
 ## Examples
 

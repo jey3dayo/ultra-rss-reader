@@ -434,7 +434,7 @@ Confirm and record:
 - The app version the check was run against and the result (pass, fail, or
   partial), so drift across versions stays visible.
 
-Status: Windows has not been verified for this item as of this entry. Run it
+Status (recorded 2026-09-08): Windows has not been verified for this item as of this entry. Run it
 the next time a Windows test environment becomes available (VM, physical
 machine, or an interactive Windows CI session), and record the owner, date, OS
 build, keyboard layout, app version, and result directly in this section when

@@ -29,6 +29,8 @@ owner: project-maintainers
 | `filter` | `all`      | 現在の母集合の全件                   |
 | `filter` | `starred`  | 現在スター付きの記事                 |
 
+なお `ReaderQuery` には任意フィールド `feedTagScope` があり、`source: "articles"` のときだけ付きます。`account` / `folder` の両 scope で選択から解決され、フィードタグが付いたフィードの記事へ母集合を絞る追加条件です。
+
 `selectedAccountId === null` の場合は `{ source: "disabled", reason: "missing_account" }` を返し、hook 側は取得を無効化します。全アカウント横断ビューは現行仕様の対象外であり、将来必要になった場合だけ `{ type: "global" }` を追加します。
 
 ## UX Mapping

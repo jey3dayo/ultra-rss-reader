@@ -58,7 +58,7 @@ const data = Result.unwrap(await listFeeds(accountId));
 
 ## 例外
 
-- React Query の `queryFn` 内では `.then(Result.unwrap())` で例外を投げてよい（React Query がエラーステートを管理するため）
+- React Query の `queryFn` 内では `.then(Result.unwrap)` で例外を投げてよい（React Query がエラーステートを管理するため）
 
 ## 強制
 
