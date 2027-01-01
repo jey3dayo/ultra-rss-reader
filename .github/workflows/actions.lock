@@ -28,7 +28,7 @@ workflows:
         - 'jdx/mise-action@v5.5.0'
         - 'pnpm/setup@v1.0.0'
         - 'swatinem/rust-cache@v2.9.3'
-        - 'tauri-apps/tauri-action@v1.0.0'
+        - 'tauri-apps/tauri-action@v1.0.1'
     '.github/workflows/native-smoke-macos.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
@@ -48,7 +48,7 @@ workflows:
         - 'jdx/mise-action@v5.5.0'
         - 'pnpm/setup@v1.0.0'
         - 'swatinem/rust-cache@v2.9.3'
-        - 'tauri-apps/tauri-action@v1.0.0'
+        - 'tauri-apps/tauri-action@v1.0.1'
     '.github/workflows/store-msix.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
@@ -118,8 +118,8 @@ dependencies:
         commit: 'sha1-ba5e746c23a7afe3397118297613968c6e2d46e6'
         owner_id: 43724913
         repo_id: 442947557
-    'tauri-apps/tauri-action@v1.0.0':
-        ref: 'v1.0.0'
-        commit: 'sha1-1deb371b0cd8bd54025b384f1cd735e725c4060f'
+    'tauri-apps/tauri-action@v1.0.1':
+        ref: 'v1.0.1'
+        commit: 'sha1-2bdb93444bec41549fade7826d20ae1631b599eb'
         owner_id: 54536011
         repo_id: 277927923

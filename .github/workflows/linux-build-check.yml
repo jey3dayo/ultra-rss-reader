@@ -63,7 +63,7 @@ jobs:
             librsvg2-dev \
             patchelf
 
-      - uses: tauri-apps/tauri-action@v1.0.0
+      - uses: tauri-apps/tauri-action@v1.0.1
         with:
           args: >-
             --config src-tauri/tauri.release.conf.json
