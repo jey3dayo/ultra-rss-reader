@@ -446,7 +446,7 @@
     "cloudflare_access_secret_hide": "入力した Secret を隠す",
     "cloudflare_access_loading": "Cloudflare Access の設定を確認しています…",
     "cloudflare_access_authorization_required": "Cloudflare Access の設定は、接続確認を実行すると表示されます。使っていない場合は操作不要です。",
-    "cloudflare_access_unavailable": "Cloudflare Access の設定はデスクトップアプリで管理できます。",
+    "cloudflare_access_unavailable": "Cloudflare Access の設定はデスクトップアプリでのみ管理できます。",
     "cloudflare_access_metadata_required_for_origin_change": "Cloudflare Access の設定を読み込めません。サーバーの接続先を変更する前に、このアカウントを開き直してください。",
     "cloudflare_access_save_failed": "Cloudflare Access の認証情報を保存できませんでした。接続とアクセス許可を確認して、もう一度お試しください。",
     "cloudflare_access_recovery_required": "保存失敗後に認証情報を復元できませんでした。再接続する前に FreshRSS の API パスワードと Cloudflare Access の認証情報を入力し直すか、Access を削除してください。",

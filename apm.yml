@@ -11,9 +11,6 @@ dependencies:
     - apollographql/skills/skills/rust-best-practices
     - ./.apm/skills/tauri-icon-gen
     - ./.apm/skills/tauri-webview-geometry
-    - git: benjitaylor/agentation
-      skills:
-        - agentation-self-driving
   mcp:
     - name: tauri-mcp-server
       registry: false
