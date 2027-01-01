@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node
           cache_save: false
@@ -68,7 +68,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node gh-actions-lock shellcheck
 
@@ -97,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node rust taplo
 
@@ -127,7 +127,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node github:jdx/arbitre pipx:yamllint shellcheck uv
 
@@ -162,7 +162,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node
 
@@ -201,7 +201,7 @@ jobs:
         uses: $/.github/actions/setup-tauri-linux-deps
         timeout-minutes: 15
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: rust
 
@@ -247,7 +247,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node
 
@@ -288,7 +288,7 @@ jobs:
         uses: $/.github/actions/setup-tauri-linux-deps
         timeout-minutes: 15
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node rust aqua:nextest-rs/nextest/cargo-nextest
 
@@ -340,7 +340,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node
 
@@ -377,7 +377,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node
 
@@ -409,7 +409,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node
 
@@ -467,7 +467,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node rust
 
@@ -523,7 +523,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node
 
@@ -558,7 +558,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
         with:
           install_args: node
           cache_save: false

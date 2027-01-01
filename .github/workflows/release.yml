@@ -82,7 +82,7 @@ jobs:
         with:
           ref: ${{ github.ref }}
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
 
       - name: Validate release source
         shell: bash
@@ -194,7 +194,7 @@ jobs:
           ref: ${{ github.ref }}
           persist-credentials: false
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
 
       - uses: $/.github/actions/setup-pnpm
 
@@ -241,7 +241,7 @@ jobs:
         with:
           ref: ${{ github.ref }}
 
-      - uses: jdx/mise-action@v5.5.0
+      - uses: jdx/mise-action@v5.8.0
 
       - name: Validate release source
         shell: bash
