@@ -325,4 +325,4 @@ CI にも lefthook にも入っていないので、reintroduction を止める�
 
 ## Update (2026-12-08)
 
-- The "React Doctor is not in CI" statement in this record (2026-11-01) is superseded: the PR diff gate (`react-doctor-diff` job, `mise run quality:react-doctor:diff`) is in CI (`.github/workflows/ci.yml:152-183`).
+- The "React Doctor is not in CI" statement in this record (2026-11-01) is superseded: the PR diff gate (`react-doctor-diff` job, `mise run quality:react-doctor:diff`) is in CI (the `react-doctor-diff` job in `.github/workflows/ci.yml`).

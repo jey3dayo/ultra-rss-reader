@@ -37,6 +37,7 @@ The pinned baseline in `scripts/quality/knip.ts` is a ratchet: counts above it f
 
 - `mise` — launched via `spawnSync` by `scripts/similarity-report.ts` to run the Rust scan; `mise` is a toolchain runner rather than a package.json dependency and therefore cannot be declared as an npm dependency; reviewed 2026-08-29.
 - `shellcheck` — spawned by `scripts/ci/check-shell.ts` (the `mise` `lint` shell check); it is a system tool provisioned outside npm, so it cannot be declared as a dependency; reviewed 2026-10-16.
+- `rustc` — invoked as `rustc -vV` by `scripts/rust-test-stamp.ts` to fingerprint the toolchain for the pre-push Rust test stamp; it is a system toolchain binary provisioned outside npm, so it cannot be declared as a dependency; reviewed 2026-12-29.
 
 ### Unused Export And Type Findings
 

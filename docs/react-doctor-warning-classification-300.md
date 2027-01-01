@@ -634,4 +634,4 @@ inline disable を持つ 8 family は count 0 で entry を残す。disable を�
 
 ## Update (2026-12-08)
 
-- References in this record to `quality-policy.md` "Behavioural Single Findings" now live at `.claude/rules/react-doctor-triage.md:453` (moved there).
+- References in this record to `quality-policy.md` "Behavioural Single Findings" now live in `.claude/rules/react-doctor-triage.md` under "Behavioural Single Findings" (moved there).

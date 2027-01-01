@@ -11,7 +11,7 @@ owner: project-maintainers
 
 # URR 暗黙のステートマシン 全数調査（2026-11-17）
 
-初回調査対象: `jey3dayo/ultra-rss-reader` @ `4bd8964`（v0.67.29）。2026-12-31 時点で Phase 0 の完了内容、現行スキーマ版数（`LATEST_VERSION = 36`）、および #1504 の 1・2・4（`SyncProgressUiState` の判別共用体化、`accountSetupSession` の attemptId ガード、sidebar sync の ui-store 集約）を反映済み。
+初回調査対象: `jey3dayo/ultra-rss-reader` @ `4bd8964`（v0.67.29）。2026-12-31 時点で Phase 0 の完了内容、現行スキーマ版数（`LATEST_VERSION`、定義は `src-tauri/src/infra/db/migration/mod.rs` が正）、および #1504 の 1・2・4（`SyncProgressUiState` の判別共用体化、`accountSetupSession` の attemptId ガード、sidebar sync の ui-store 集約）を反映済み。
 方法: 読み取り専用調査として、UI 層／データ・同期層／Rust 側／フロー横断の 4 方面で grep と実コード確認を実施し、主要な死に状態・未使用機構を洗い出した。
 前提: FSM ライブラリ（xstate 等）は未導入。状態管理は zustand 7 ストア＋React Query＋ローカル `useState`／`useReducer`＋Rust 側の Atomic／DB カラムで構成される。
 
@@ -41,7 +41,7 @@ owner: project-maintainers
 ### やらないこと（判断）
 
 - xstate 等の FSM ライブラリを全画面に導入しない。既存の判別共用体パターンで十分で、導入コストと学習コストの方が大きい。
-- `sync_state` のスキーマ変更や `pending_mutations` へのカラム追加をこのフェーズでは行わない。マイグレーション（現行 `LATEST_VERSION = 36`）と既存 DB の移行検証なしには触れない。
+- `sync_state` のスキーマ変更や `pending_mutations` へのカラム追加をこのフェーズでは行わない。マイグレーション（現行 `LATEST_VERSION`）と既存 DB の移行検証なしには触れない。
 - 「壊れていないもの」を一斉に書き換えない。1 クラスタずつ、導出層→テスト固定→実状態統合、の順に進める。
 
 ---
@@ -132,7 +132,7 @@ owner: project-maintainers
 - `commands/updater_commands/state.rs:10-12,87-125`: `DOWNLOADING: AtomicBool`＋`DOWNLOAD_SESSION_ID: AtomicU64`＋`ACTIVE_DOWNLOAD_SESSION_ID: AtomicU64`（0=なしのセンチネル）の3変数。`DownloadGuard::acquire` が CAS 成功時に active ID を store、Drop は `DOWNLOADING.store(false)` を無条件実行。途中キャンセル手段なし。
 - `PendingUpdateSlot`（同:14-93）: `generation: u64`＋`value: Option<PendingUpdateHandle>`、`restore_if_unchanged` の世代ガードは明示的で良い例。一方 `downloaded_bytes: Option<Vec<u8>>` の None が「チェック済み・未ダウンロード」と「macOSで即時インストール済み」の2状態を兼ねる。`check_for_update` は開始時にまず `clear()` し成功時のみ replace＝チェックがエラーになると旧pending（ダウンロード済み・インストール待ち）が失われる。
 - 進捗は `Option<Option<u8>>`（`mod.rs:184-285`）で未送信／送信済み（不明）／送信済み（確定値）の3状態を二重Optionで表現。percent は `max` で単調化、content_length 不明時は進捗が永遠に None のまま完了する。
-- macOS再起動ヘルパーはシェルスクリプト文字列内で `remaining`／`attempt`／`mode=normal|fallback` のカウンタ状態機械（`restart_macos.rs:14-140`）。
+- macOS再起動ヘルパーはシェルスクリプト文字列内で `remaining`／`attempt`／`mode=normal|fallback` のカウンター状態機械（`restart_macos.rs:14-140`）。
 
 ---
 
@@ -182,8 +182,8 @@ owner: project-maintainers
 ### 3.7 Toast
 
 - 場所: store側 `src/stores/ui-store.ts:55-84`（モジュール変数 `toastTimer`／`toastAnnouncementId`）＋表示側 `src/components/app-shell/notification-layer.tsx:28-140`（`useExitingToast` が退場アニメーション用に `lastToast` を保持するローカル複製）
-- 符号化: 単一 `toastMessage: ToastData|null`（`{message, persistent?, progress?, variant?:"update", severity?}` の optional フィールド群）＋別系統 `toastAnnouncements`（aria-live用、1秒で一括消去）。表示側は exit アニメーションのため toast をもう1コピー保持。
-- 弱点: `persistent:true` の toast が表示されている間に通常 toast が来ると単一スロットなので上書きされ、persistent の意味が「タイマーで消えない」だけになる。
+- 符号化: 用途別スロット（`toastMessage` / `operationToast` / `companionToast`、いずれも `ToastData|null`）＋積み重ね表示用の `toastStack: ToastData[]`（`toastStackExpanded` で展開管理）＋別系統 `toastAnnouncements`（aria-live用、1秒で一括消去）。`ToastData` は `{message, persistent?, progress?, variant?:"update", severity?}` の optional フィールド群。表示側は exit アニメーションのため toast をもう1コピー保持。
+- 弱点: 初回調査時の単一スロット前提の上書き問題は、用途別スロットと `toastStack` への分離で解消済み。残る論点は、どの系統に流すかの振り分けが呼び出し側の判断に分散していること。
 
 ### 3.8 Confirm ダイアログ
 
@@ -281,19 +281,19 @@ owner: project-maintainers
 
 ### 5.2 OPML インポート
 
-- 場所: `hooks/account-detail/use-account-detail-danger-zone.ts:143-146,228-262`、`account-detail/danger-zone-view.tsx:98-99,210-240`
-- 符号化: 「ファイル選択→確認→実行→結果」のうち確認・結果段階が存在しない。`importingOpml:boolean + importInFlightRef:boolean`（同義フラグ二重）＋エラー文字列のみ。**ファイルを選んだ瞬間に即実行。**
-- UX: プレビュー／確認なしで誤ファイル・誤アカウントでも即取り込み。成功時は汎用トーストのみで、バックエンドが返す作成フィード一覧（件数・スキップ数）は捨てられる。部分インポートの担保は Rust 側（単一トランザクション、既存／重複 URL は黙ってスキップ）だが「何件入ったか」は伝わらない。アンマウントで `mountedRef` により成否通知自体が抑制される。dirty/pending レジストリ未登録のため再起動ブロッカーからも見えない。なお `src/hooks/use-feeds.ts:13-18` の `useImportOpml` は呼び出し元なしの別経路として残存。
+- 場所: `components/settings/hooks/account-detail/use-account-opml-transfer.ts`（旧 `use-account-detail-danger-zone.ts` から分離済み）、`account-detail/danger-zone-view.tsx`
+- 符号化: 「ファイル選択→確認→実行→結果」のうち確認段階は存在しないが、結果段階は実装済み。実行後に `importSummary`（件数サマリー文字列）を保持し、作成・スキップ件数をサマリーのトーストでも伝える。**ファイルを選んだ瞬間に即実行**という開始形は変わっていない。
+- UX: プレビュー／確認なしで誤ファイル・誤アカウントでも即取り込み、という開始側の弱点は残る。部分インポートの担保は Rust 側（単一トランザクション、既存／重複 URL は黙ってスキップ）。結果の伝達は `importSummary` 表示＋トーストで解消済み。
 
 ### 5.3 OPML エクスポート
 
-- 場所: `use-account-detail-danger-zone.ts:264-306`
-- 符号化: `exportingOpml + exportInFlightRef` のみ。「保存先選択中」と「書き出し中」が同じ true に潰れている（フラグを立ててから `showSaveDialog` を await）。キャンセル（path=null）は無言で終了、成功時もトーストなし。**成功したのかキャンセルしたのか画面で判別できない。**
+- 場所: `components/settings/hooks/account-detail/use-account-opml-transfer.ts`、成功通知は `account-detail/opml-export-feedback.ts` の `announceOpmlExport`
+- 符号化: 初回調査時は「保存先選択中」と「書き出し中」が同じ boolean に潰れ、成功時もトーストが無かった。現在は成功時に `announceOpmlExport` で結果が通知され、**成功したのかキャンセルしたのか判別できない**問題は解消済み。
 
 ### 5.4 同期とデータ設定の各アクション
 
 - 場所: `components/settings/sync-settings.tsx`、`hooks/use-data-settings-controller.ts`、状態 `hooks/reducer.ts:16,24-35,57-74`
-- 符号化: reducer だが段階 enum なし。5つの独立 boolean（`backingUp/exportingSettingsProfile/importingSettingsProfile/vacuuming/openingLogDir`）＋ `actionFailures: Record<操作,string|null>`。相互排他は各ハンドラ冒頭 guard と view 側の合成条件で、ハンドラごとに条件が微妙に違う。DB サイズだけ明示 union `"loading"|"ready"|"error"`。
+- 符号化: reducer だが段階 enum なし。独立 boolean は `vacuuming` / `backingUp` の2つだけ（設定プロファイルの export/import 等は別フックへ分離済み）＋ `actionFailures: Record<操作,string|null>`。相互排他は各ハンドラ冒頭 guard と view 側の合成条件で、ハンドラごとに条件が微妙に違う。DB サイズだけ明示 union `"loading"|"ready"|"error"`。
 - 弱点: 共有 lifecycle に載るのは vacuum/logdir の2つだけ。backup/export/import はローカル reducer のみで、パネルを開き直すと初期値に戻り、実行中だった処理の成否トーストも `mountedRef` で消える。二重実行防止は「同一マウント中＋view の disabled 合成」が前提でインスタンスを跨ぐと防げない。プロファイル取り込みはプレビュー（件数）→ 確認ダイアログ → 実行。
 - DB復元: アプリ内に復元の実行フロー自体がない（復元は「アプリを終了して手作業」が前提の案内のみ）。
 
@@ -472,7 +472,7 @@ owner: project-maintainers
 
 ### 8.6 GReaderSession とリース generation
 
-- 場所: `commands/sync_providers/session.rs:13-27,118-135`、`session/lease.rs:14-51`
+- 場所: `service/sync/freshrss/session.rs`、`service/sync/freshrss/session/lease.rs`
 - セッションオブジェクトの存在自体が「認証済み」（有効期限フィールドなし）。`lease_generation: Option<u64>`。`try_leased_session` の `Ok(Some)/Ok(None)/Err` 三値が「リース利用／ストアへフォールバック／失敗」を符号化。リース破棄条件は `mode==Interactive` かエラー種別の**文字列比較** `diagnostic_kind()=="auth"`。generation一致時のみ無効化する競合対策自体はテスト付きで明示的。
 
 ### 8.7 GReaderパイプライン／ローカルフィード健全性
@@ -563,7 +563,7 @@ owner: project-maintainers
 
 ### 11.4 schema_version（単一整数＋暗黙不変条件）
 
-- `infra/db/migration/mod.rs:25-256`、`LATEST_VERSION = 36` — 状態は整数1つだが実体は「行がちょうど1行・整数・非負・重複なし」という暗黙不変条件で、違反（空、複数同値行、非整数、負値、テーブル欠落＋他テーブル存在）を全て Migration エラーとして起動拒否。**V10ファイルは存在しない** — `from_version < 10 || feed_mode_columns_need_repair` の場合に修復処理が `set_schema_version(10)` する番だけのバージョン。tx外で部分的に書かれたDBは「版数と実スキーマの不一致」になり版数だけでは復旧可否が分からない。
+- `infra/db/migration/mod.rs`、`LATEST_VERSION`（現行値は定義箇所が正） — 状態は整数1つだが実体は「行がちょうど1行・整数・非負・重複なし」という暗黙不変条件で、違反（空、複数同値行、非整数、負値、テーブル欠落＋他テーブル存在）を全て Migration エラーとして起動拒否。**V10ファイルは存在しない** — `from_version < 10 || feed_mode_columns_need_repair` の場合に修復処理が `set_schema_version(10)` する番だけのバージョン。tx外で部分的に書かれたDBは「版数と実スキーマの不一致」になり版数だけでは復旧可否が分からない。
 - `repaired_schema`（版数を上げない修復）: 同じ版数でも「修復済み／未修復」が bool 1つで別管理。版数は最新だが列が欠けたDBがあり得ることが前提で、版数だけ見る外部ツールは構造差を見逃す。
 
 ### 11.5 バックアップ／復旧のファイル状態機械
@@ -644,7 +644,7 @@ OPML・データ設定・同期ボタン等、in-flight フラグがコンポー
 
 良い例の集積:
 
-- ID の符号化: 全 29 件（初回調査時 24 件＋#678 で 5 件追加）が `src/dev/scenario-ids.ts` の kebab-case 定数＋型 `DevScenarioId`＋許可リスト＋ Set 照合で閉じている。URL パラメータ経路は存在せず、入力は env のみ。
+- ID の符号化: 全 30 件（初回調査時は 24 件）が `src/dev/scenario-ids.ts` の kebab-case 定数＋型 `DevScenarioId`＋許可リスト＋ Set 照合で閉じている。URL パラメータ経路は存在せず、入力は env のみ。
 - 起動→適用の段階分離: (1) 起動前 mock 注入は Tauri 不在 or dev のみ動的 import、(2) intent 解決完了 `ready` まで起動時同期を抑止するゲート、(3) 実行は `setTimeout(0)` で1回だけ、失敗は toast 化、(4) scenario 本体は import-registry 経由の動的 import＋モジュール形状の runtime 検証、(5) 実行器は世代カウンター＋ `isCurrentRun` で古い非同期 run の書き込みを抑止、(6) 状態適用は2系統のみ — React Query キャッシュへの seed は draft に貯めて一括 commit（途中失敗・stale 時は commit しない）か、ui-store の通常アクション呼び出し。
 - registry の完全性: `DEV_SCENARIO_DETAILS: Record<DevScenarioId, …>` で全 ID 分の定義が型で強制、重複 ID/title/keyword の診断付き。context 型が「scenario が触ってよい面」を ui 選択系＋ queryClient の set/getQueryData ＋ actions 読み取り系のみに限定。
 - prod stub 化: `command=build && mode=production` のときだけ3モジュールを `src/dev/prod-stubs/` へ alias。alias 対象外のモジュール自身も `import.meta.env.DEV` ガードで null/unavailable を返す二重化。
@@ -680,7 +680,7 @@ OPML・データ設定・同期ボタン等、in-flight フラグがコンポー
 
 1. 認証情報エディター: 21フィールドの平坦 object を、Cloudflare Access 側と資格情報側で判別共用体に分ける。`hasSavedPassword` のエラー文言マッチをやめ、バックエンドからの明示フラグに寄せる。
 2. Add Feed: `phase` フィールドを導入し、発見→選択→送信の段階を型で表す。登録の3コマンドを1つのトランザクション的単位に寄せる（失敗時の空フォルダ残留を解消）。
-3. OPML: 確認段階と結果段階（件数・スキップ数）を追加する。ファイル選択即実行をやめる。
+3. OPML: 結果段階（件数・スキップ数の表示、`importSummary`）は実装済み。残課題はインポート前の確認段階の追加のみ（ファイル選択即実行をやめる）。
 4. アカウント追加: stale 成功時に「作成済みアカウントへ遷移＋同期」する経路を作り、重複作成を防ぐ。戻る／キャンセルで入力を失わないようフォーム状態をモーダル外に持つか、離脱ガードの対象に含める。
 
 ### Phase 3 — Rust側の実状態（高リスク、マイグレーション＋検証とセット）

@@ -10,8 +10,7 @@ Schemas are runtime contracts, not just type generators. When adding or changing
 
 ## Rules
 
-- Keep Tauri IPC request and response schemas in `src/api/schemas/`.
-- Keep frontend-owned schemas for preferences, localStorage, app config, and other non-IPC runtime data in `src/schemas/`.
+- Schema placement (IPC schemas in `src/api/schemas/`, frontend-owned runtime schemas in `src/schemas/`) follows [repository-structure.md](./repository-structure.md).
 - Derive boundary types from schemas with Valibot's `InferOutput` / `InferInput` or the command wrapper source of truth.
 - Do not duplicate DTO shapes as hand-written view/store types unless the UI model intentionally differs.
 - For each schema, decide whether it is a trusted backend DTO, a frontend guard, a local persisted format, or a view-model normalization boundary.

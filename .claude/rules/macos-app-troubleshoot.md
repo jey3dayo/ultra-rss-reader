@@ -14,7 +14,7 @@ paths:
 
 ### 「壊れているため開けません」と表示される場合
 
-署名が破損している、または未署名の場合はアドホック再署名を行う:
+署名が破損している、または未署名の場合は ad-hoc 再署名を行う:
 
 ```bash
 codesign --force --deep --sign - "/Applications/Ultra RSS Reader.app"

@@ -17,7 +17,7 @@ paths:
 
 `rust-async-mutex.md` に従い DB ロックを `.await` またぎで保持しないため、「保護リスト取得」と「apply」は別々のロックスコープになる。この間にネットワーク待ち（数秒）が挟まると、その間にユーザーが記事を既読化した場合に保護されず、古いリモート状態（未読）で巻き戻される TOCTOU 競合になる。
 
-実例: 本番アプリで「記事を読んでも既読にならない」不具合。sync の `pull_state` 中に読んだ記事が `apply_remote_state` で未読へ戻されていた（2026-07 修正、`commands/sync_providers/` の `pending_remote_ids_by_axis()` 参照）。
+実例: 本番アプリで「記事を読んでも既読にならない」不具合。sync の `pull_state` 中に読んだ記事が `apply_remote_state` で未読へ戻されていた（2026-07 修正。`pending_remote_ids_by_axis()` の現行の定義は `service/sync/freshrss/account/remote_state.rs`）。
 
 ## 例
 
@@ -51,12 +51,12 @@ apply(db, &remote_state, &pending_read, &pending_starred)?;
 
 ## unread reconcile 経路
 
-`commands/sync_providers/unread/mod.rs` の `reconcile_greader_unread_state_for_feed` は、
+`service/sync/freshrss/unread/mod.rs` の `reconcile_greader_unread_state_for_feed` は、
 単一 `lock_db` スコープ内で `pending_remote_ids_by_axis` を再利用して保護リストを読み直し、
 `is_read` の UPDATE と commit までを同じスコープで行う。pending の読み取りと `is_read` の更新を別ロックに
 分けると、`.await` を跨がなくても同型の TOCTOU 競合区間が生じる。
 
-`reconcile_greader_unread_counts`（`commands/sync_providers/unread/mod.rs`）のループ前カウント
+`reconcile_greader_unread_counts`（`service/sync/freshrss/unread/mod.rs`）のループ前カウント
 snapshot は「どの feed を reconcile するか」の選定に使われる。カウント不一致の feed は
 無条件に reconcile し、カウント一致の feed も 24 時間クールダウンのローテーションで
 定期的に reconcile する（1 sync 最大 3 feed）。同一 sync 内でループ前 snapshot が古くなった
@@ -79,7 +79,7 @@ per-feed の pending 保護と最終 recalculate が担う。drift check は同�
     が両方含まれることを検証
   - unread reconcile 本体で `lock_db` の取得が 1 回だけであることを検証
   - `pending_remote_ids_by_axis` の呼び出し元を helper と unread reconcile の 2 箇所に限定
-  - `commands/sync_providers/**` の非テストコードにおける `lock_db(` 取得点を、名前付き単一ロック
+  - `service/sync/**` の非テストコードにおける `lock_db(` 取得点を、名前付き単一ロック
     関数の allowlist で固定。async オーケストレーター本体（`sync_greader_feeds` 等）に
     無名 inline ロックスコープを書き足すと fail する。新しいロックスコープを足すときはこの
     allowlist を更新し、保護リストの読み直しと apply を同一ロック内で行う契約を確認すること

@@ -26,9 +26,11 @@ Each row records **both paths and symbols** so later scans can diff pair sets wi
 
 Re-pin rule: compare **pair sets** (path + symbol on each side), not totals alone. Rows are not deleted when a pair disappears; mark the row `removed-at-<sha>` in a follow-up edit instead.
 
+Note: the "Display baseline" column above records the values in effect at scanSha. The current display baselines live in `scripts/similarity-report.ts` and have since moved (as of 2027-01-02: function pairs 46, named type pairs 21, type literal pairs 1, CSS 101 / 0 / 9 / 9). This table is the scan-time record, not the current baseline.
+
 ### Allowlist entries absent from this scan
 
-Three function allowlist ids did not match any pair at scanSha (scan still lists them as `absent` in the report summary): `article-auto-mark-vs-browser-webview-sync`, `article-auto-mark-vs-browser-overlay-focus-return`, `article-auto-mark-vs-browser-overlay-close`. Keep the ids until a scan omits them long enough to justify removal.
+Three function allowlist ids did not match any pair at scanSha (scan still lists them as `absent` in the report summary): `article-auto-mark-vs-browser-webview-sync`, `article-auto-mark-vs-browser-overlay-focus-return`, `article-auto-mark-vs-browser-overlay-close`. Keep the ids until a scan omits them long enough to justify removal. The removal decision for these ids and the extraction decisions for the `pending` rows below are tracked in Issue #1572.
 
 ## Function pairs (38)
 
