@@ -47,7 +47,7 @@ Blanket blocking of remote images or Web Preview navigation would currently risk
 
 ## Feed Fetch Network Boundary
 
-Local RSS feed fetches use a fixed `UltraRSSReader/0.1` User-Agent, no proxy environment inheritance, no persistent response cookies, no `Referer`, `Cache-Control: no-store`, `Pragma: no-cache`, a 5 MiB decoded feed body cap, and the provider redirect policy. Local feed sync allows up to 60 seconds for response headers, with 15-second limits for connection establishment and body reading. Subscription creation uses the shared provider 15-second request timeout.
+Local RSS feed fetches use a fixed User-Agent (the `PROVIDER_USER_AGENT` constant in `src-tauri/src/infra/http_defaults.rs`), no proxy environment inheritance, no persistent response cookies, no `Referer`, `Cache-Control: no-store`, `Pragma: no-cache`, a 5 MiB decoded feed body cap, and the provider redirect policy. Local feed sync allows up to 60 seconds for response headers, with 15-second limits for connection establishment and body reading. Subscription creation uses the shared provider 15-second request timeout.
 
 Politeness and concurrency contract:
 
@@ -70,7 +70,7 @@ DNS and private-host time-of-check/time-of-use contract:
 - URL validation rejects private IP literals and private host forms before fetch.
 - Hostname discovery validation resolves the hostname at request validation time and rejects any private IP answer.
 - Redirect targets are revalidated at every redirect hop. Public hostname lookups go through the current HTTP client's validated DNS resolver, whose per-host result is reused for that client; a result for one target is never reused for another target.
-- When hostname validation returns public addresses, those socket addresses are pinned with `resolve_to_addrs`, so the initial request connects to the addresses checked before fetch. Explicit private FreshRSS endpoints keep their user-selected exception only for the initial host.
+- When hostname validation returns public addresses, those socket addresses are pinned with `resolve_to_addrs`, so the initial request connects to the addresses checked before fetch. Explicit private endpoints that the user provided keep their user-selected exception only for the initial host; this applies to FreshRSS server endpoints and to user-provided feed URLs in the Local provider and feed discovery alike, which all run the same `validate_user_provided_feed_url` check.
 - The resolver cache is scoped to one `reqwest::Client` and lives only for that client's lifetime. GReader API clients retain it for the provider lifetime; URL-specific Local feed and discovery clients are created for one request. It is not shared across clients or persisted.
 - DNS lookup failures are network failures, not permission to skip the private-host guard.
 - Local provider sync and subscription creation both run the same external feed URL validation before request construction.
@@ -171,7 +171,7 @@ What the shipped v1 profile does not do:
 
 - account entries carry whatever `server_url` and `username` they hold, copied as-is. FreshRSS accounts always have both. Local accounts usually leave them unset, but `add_account` and `update_account_credentials` accept both for `ProviderKind::Local`, so a Local account keeps them once a user supplies them. These are not secrets, but they are private identifiers: the artifact reveals which servers a user syncs with and under which account name. Treat an exported profile as private user data and store it in a private location.
 - the export is plaintext JSON. It is not app-encrypted, and no reviewed key-management design exists for it.
-- an import shows a conflict preview (accounts/tags/preferences counts) and requires confirmation before overwriting local settings (`preview_settings_profile_import` + confirm dialog).
+- an import shows a conflict preview (accounts/tags/preferences/mute keywords counts) and requires confirmation before overwriting local settings (`preview_settings_profile_import` + confirm dialog).
 - export and import each run as a single command. There is no progress surface, no cancel point, and no partial-artifact cleanup step to confirm.
 - it is not a backup and cannot restore an article library. Library recovery is still a database backup plus re-entering credentials in the OS keyring.
 

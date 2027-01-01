@@ -39,7 +39,9 @@ whose findings the scan no longer reports are marked in place rather than delete
 is the record of the decision.
 
 So the table below holds 27 rows, of which the scan reports 24. Its last two are dated later than
-the rest.
+the rest. These counts describe the scan this record classifies and are a point-in-time record, not
+current totals; the current classified count lives in `scripts/quality/react-doctor-triage.ts`
+(`classifiedFindingCount`, 2 in the 2027-01-01 full scan).
 
 ## Result
 
@@ -56,7 +58,7 @@ rather than must-fix (light presentational subcomponents there are allowed by ow
 
 ## How The Rule Fires
 
-`oxlint-plugin-react-doctor@0.9.13` reports when `cyclomatic <= 15 && cognitive <= 15` is false —
+The pinned `oxlint-plugin-react-doctor` (version in `scripts/quality/react-doctor-pin.json`) reports when `cyclomatic <= 15 && cognitive <= 15` is false —
 both thresholds are 15 and the condition is a disjunction, so a function is reported when *either*
 metric exceeds 15. `SidebarNavButton` (cyclomatic 15, cognitive 16) was reported on the cognitive
 side alone, which is what made it the clearest example; #306 has since taken it under both
@@ -171,10 +173,10 @@ structure does not fit any family yet and the rationale says why.
 | --- | --- | --- | --- | --- | --- | --- |
 | `src/components/app-layout.tsx:297` | `WideLayout` | 18 | 16 | A | accepted-risk (no longer reported: absent from the 2027-01-01 full scan at da86c2bd7) | Resolves which of account/sidebar/list/content panes are mounted and how each animates. The pane-visibility booleans (`sidebarPaneAvailable`, `shouldShowSidebar`, `shouldShowAccountPane`) are derived once and reused across sibling shells; extracting a shell recomputes or re-receives all of them, and the layout invariant stops being readable in one place. |
 | `src/components/debug/focus-debug-hud-view.tsx:60` | `FocusDebugHudView` | 24 | 28 | G | accepted-risk | Debug HUD body. Reached only through `lazy()` in `app-shell.tsx` behind `debug_browser_hud === "true"`, so it is out of the default render path entirely. The branches are the diagnostic states it exists to render (expanded, geometry shown, position cycling, trace present); splitting them scatters the HUD's own contract without shrinking shipped work. |
-| `src/components/reader/article-list-item.tsx:25` | `ArticleListItem` | 30 | 28 | A | accepted-risk (no longer reported: absent from the 2027-01-01 full scan at da86c2bd7) | One article row. All data derivation is already extracted to `resolveArticleListItemPresentation`; the remaining count is `cn()` conditional classes for selection style, active pane, read/starred, and preview size. This is the app's highest-frequency render and the list is not virtualized, so following the recommendation would add component instances per row — the remedy makes the hot path worse. Owner decision 2026-10-16: light presentational subcomponents (prop-only, no hooks, store subscriptions, or heavy per-row work) are allowed here, as in the `ArticleListItemSecondaryRow` split; if profiling shows a regression, memoize them or fold them back in. See the observation below for the separate, real hot-path finding here. |
+| `src/components/reader/article-list-item.tsx:25` | `ArticleListItem` | 30 | 28 | A | accepted-risk (no longer reported: absent from the 2027-01-01 full scan at da86c2bd7) | One article row. All data derivation is already extracted to `resolveArticleListItemPresentation`; the remaining count is `cn()` conditional classes for selection style, active pane, read/starred, and preview size. This is the app's highest-frequency render. The list was not virtualized at classification time; it has since been windowed (`useArticleListWindow` in `article-groups-view.tsx`), which bounds the mounted rows, but following the recommendation would still add component instances per row — the remedy makes the hot path worse. Owner decision 2026-10-16: light presentational subcomponents (prop-only, no hooks, store subscriptions, or heavy per-row work) are allowed here, as in the `ArticleListItemSecondaryRow` split; if profiling shows a regression, memoize them or fold them back in. See the observation below for the separate, real hot-path finding here. |
 | `src/components/reader/article-list-screen-view.tsx:59` | `ArticleListScreenView` | 18 | 41 | A | accepted-risk (no longer reported: #379) | Loading / empty / list screen states as three early returns. Cognitive-dominant at nesting 4 because the empty branch nests `isHiddenEmptyState` / `isSetupEmptyState` / default ternaries inside a passive-card layout ternary. The three empty variants share the same message, description, and action props and must stay visually consistent, so the branch is the empty-state contract itself. This is the strongest extraction candidate in family A if a future change touches it. |
 | `src/components/reader/article-toolbar-view.tsx:165` | `ArticleToolbarActionStrip` | 29 | 36 | A | resolved (split in #460; 6/5 on 2026-10-16) (no longer reported: absent from the 2027-01-01 full scan at da86c2bd7) | Toolbar actions under a mobile/wide duality, where each action is gated by a `show*` × `can*` pair and some actions relocate into an overflow menu. The mobile and desktop arms must expose the same action set with the same enablement, which is exactly what reading them side by side checks. |
-| `src/components/reader/command-palette-resource-groups.tsx:44` | `CommandPaletteResourceGroups` | 16 | 14 | A | open (family A retired; still reported at da86c2bd7, 16/14) | Cyclomatic-only. Five sibling result groups, each `visible && length > 0`, over a recent/search display-state switch. The groups share `getCommandItemValue` and the recent/filtered selection; splitting each into a component repeats that plumbing five times for one call site each. Family A was retired on 2026-10-16, so this row is open under the retired-family rule until it is split or given a fresh per-finding reason; the analysis above predates the retirement and is not an accepted-risk grant. |
+| `src/components/reader/command-palette-resource-groups.tsx:44` | `CommandPaletteResourceGroups` | 16 | 14 | A | open (family A retired; still reported at da86c2bd7, 16/14; tracked in #1570) | Cyclomatic-only. Five sibling result groups, each `visible && length > 0`, over a recent/search display-state switch. The groups share `getCommandItemValue` and the recent/filtered selection; splitting each into a component repeats that plumbing five times for one call site each. Family A was retired on 2026-10-16, so this row is open under the retired-family rule until it is split or given a fresh per-finding reason; the analysis above predates the retirement and is not an accepted-risk grant. |
 | `src/components/reader/feed-tree-folder-section.tsx:38` | `FeedTreeFolderSection` | 17 | 15 | A | accepted-risk (no longer reported: absent from the 2027-01-01 full scan at da86c2bd7) | Cyclomatic-only. A folder row whose optional surfaces are drag-drop overlay, selection indicator, context menu, and trailing unread count, each guarded independently. The drop-target data attributes are spread conditionally onto three different elements from the same `canDragFeeds` flag; splitting risks the three drifting apart. |
 | `src/components/reader/feed-tree-row.tsx:69` | `FeedTreeRow` | 16 | 15 | A | accepted-risk (no longer reported: absent from the 2027-01-01 full scan at da86c2bd7) | Classified 2026-09-18 by the Issue #324 set comparison, which is what found it unclassified; measured at `742a6919b`. Cyclomatic-dominant at nesting 1. One sidebar feed row whose optional surfaces are drag handle, favicon, unread trailing, selection indicator and context menu — but the count is dominated by `feed.isLeaving`, threaded through nine sibling guards: `canDragThisFeed`, `isCurrentSelection`, `registerSidebarNavigationTarget`, the conditional `tabIndex={-1}` spread, the leaving-marker attribute spread, and four handler gates (`onContextMenu`, `onKeyDownCapture`, `onClick`, `onMouseDown`). Those nine must agree: [../.claude/rules/motion-exit-animation.md](../.claude/rules/motion-exit-animation.md) requires a leaving row to leave the tab order, the navigation registry and every pointer path together, and the two comments in the body record why `inert` and a plain `tabIndex={undefined}` do not work here. A split that lets one guard drift leaves a departing row keyboard-reachable or focusable mid-animation, which is the defect the contract exists to prevent. |
 | `src/components/reader/folder-select-view.tsx:58` | `FolderSelectView` | 17 | 19 | B | accepted-risk (no longer reported: absent from the 2027-01-01 full scan at da86c2bd7) | Same folder field in inline and stacked layouts, with five parallel `compact ? A : B` class picks in the inline arm. Both arms must offer the same select options and the same "new folder" input; the shared option encoding/decoding above the branch is what keeps that true. |
@@ -207,7 +209,7 @@ Measured with `cccc` 1.8.0 (moznion) on `main` at `5a201318`, cyclomatic / cogni
 | `FocusDebugHudView` | 24/28 | 24/28 | accepted-risk (G) |
 | `ArticleListScreenView` | 18/41 | 3/2 | resolved |
 | `ArticleToolbarActionStrip` | 29/36 | 6/5 | resolved (#460) |
-| `CommandPaletteResourceGroups` | 16/14 | 16/14 | open (A retired; still reports 16/14 at da86c2bd7) |
+| `CommandPaletteResourceGroups` | 16/14 | 16/14 | open (A retired; still reports 16/14 at da86c2bd7; tracked in #1570) |
 | `FeedTreeFolderSection` | 17/15 | 26/22 | open (A retired; grew) |
 | `FeedTreeRow` | 16/15 | 17/15 | open (A retired) |
 | `FolderSelectView` | 17/19 | 17/19 | open (B retired) |
@@ -230,13 +232,15 @@ Measured with `cccc` 1.8.0 (moznion) on `main` at `5a201318`, cyclomatic / cogni
 | `SubscriptionDetailPane` | 16/20 | 16/14 | open (A retired) |
 | `SummaryFilterCardButton` | 16/15 | 16/15 | open (A retired) |
 
-`ArticleListItem` is tracked separately in #473.
+`ArticleListItem` is tracked separately in #473 (the split proposed there was carried out and merged).
 
 ## Observation Outside This Rule
 
 `ArticleListItem` is wrapped in `memo()` and receives `isActivePane` as a prop (`ArticleGroupsView` passes
-`item.isSelected && isActivePane`), so the row no longer subscribes to a store. The list is still
-unvirtualized, so every row remains mounted; that is a render-cost concern on the app's hottest path,
-but it is not what `no-high-complexity-react-function` reports, and the extraction this rule
-recommends does not address it. It is recorded here so the finding is not lost, and belongs in its own
-issue rather than in this classification.
+`item.isSelected && isActivePane`), so the row no longer subscribes to a store. The list was
+unvirtualized when this was recorded, so every row remained mounted; it has since been windowed with
+`useArticleListWindow` (`src/components/reader/article-groups-view.tsx`), so only the visible window
+of rows stays mounted and that render-cost concern is resolved. It was never what
+`no-high-complexity-react-function` reports, and the extraction this rule recommends does not address
+it. It is recorded here so the finding is not lost, and belongs in its own issue rather than in this
+classification.

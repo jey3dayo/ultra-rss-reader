@@ -190,14 +190,6 @@ The redundant `playwright.storybook.config.ts` entry was dropped.
 Knip findings before: 72 (7 files, 50 exports, 15 types). After: 3 (3 exports, all listed above as
 kept). `scripts/quality-baseline.ts` re-pins the Knip baseline to 3 issues / 3 findings.
 
-## 2026-11-16 re-baseline (Knip 6.45.1)
-
-Knip 6.45.1 reports one additional unused export with unchanged repository surface area; baseline raised to 4 issues / 4 findings.
-
-| Location | Name | Kind | Classification | Rationale |
-| --- | --- | --- | --- | --- |
-| `src/api/schemas/commands/settings-profile.ts:7` | `SETTINGS_PROFILE_IMPORT_TOO_LARGE_MESSAGE` | exports | narrow | Used only in the same file as the Valibot `message` for `SettingsProfileImportFileSchema`; no external importer. Left exported until a follow-up drops the modifier or inlines the string. |
-
 | Location | Name | Kind | Classification | Rationale |
 | --- | --- | --- | --- | --- |
 | `src/design-system/index.ts:1` | `Popover` | exports | narrow | Barrel re-export of `@base-ui/react/popover` with no consumer; `settings-info-popover.tsx` imports `Popover` from `@base-ui/react/popover` directly. Popover is a single primitive, not a family pinned by `ui-wrapper-public-api.node.test.ts`, so the barrel completeness precedent does not apply. Dropped from the barrel. |
@@ -266,11 +258,19 @@ Knip 6.45.1 reports one additional unused export with unchanged repository surfa
 | `src/lib/runtime/diagnostics.ts:4` | `RuntimeDiagnosticPolicy` | types | narrow | Re-export added by the #483 split that nobody reaches; the only consumer imports it from `./runtime-diagnostic-policies`. Dropped from the re-export list. |
 | `src/hooks/article-mutation-requests.ts:50` | `ArticleMutationRequestRecord` | types | narrow | Used only inside its own file (`tsc --noUnusedLocals` passes after dropping the modifier); the `export` was added by a pure-move split helper and has no importer or `?raw` contract. |
 
+## 2026-11-16 re-baseline (Knip 6.45.1)
+
+Knip 6.45.1 reports one additional unused export with unchanged repository surface area; baseline raised to 4 issues / 4 findings.
+
+| Location | Name | Kind | Classification | Rationale |
+| --- | --- | --- | --- | --- |
+| `src/api/schemas/commands/settings-profile.ts:7` | `SETTINGS_PROFILE_IMPORT_TOO_LARGE_MESSAGE` | exports | narrow | Used only in the same file as the Valibot `message` for `SettingsProfileImportFileSchema`; no external importer. Left exported until a follow-up drops the modifier or inlines the string. |
+
 ## Update (2026-12-08)
 
 - The Residual Follow-Up open decision is resolved: `get_platform_permission_denied_recovery` was retired in #703 (2026-11-19).
-- `SETTINGS_PROFILE_IMPORT_TOO_LARGE_MESSAGE` is no longer exported (`src/api/schemas/commands/settings-profile.ts:7`), and `knipBaseline` is now 0/0 (`scripts/quality/knip.ts:10-13`).
-- The Knip baseline has narrowed since the 2026-11-16 re-baseline (4 issues / 4 findings, Knip 6.45.1) to 0/0 (Knip 6.51.1); the current values live in `scripts/quality/knip.ts`.
+- `SETTINGS_PROFILE_IMPORT_TOO_LARGE_MESSAGE` is no longer exported (`src/api/schemas/commands/settings-profile.ts:7`), and `knipBaseline` is now 1/1 (`scripts/quality/knip.ts:11-12`; the 2026-12-18 accepted-risk entry below raised it from 0/0).
+- The Knip baseline has narrowed since the 2026-11-16 re-baseline (4 issues / 4 findings, Knip 6.45.1) to 0/0 (Knip 6.51.1) as of this update; the current values live in `scripts/quality/knip.ts`.
 
 ## Update (2026-12-18)
 
