@@ -19,7 +19,7 @@ overrides:
   "ws@>=8.0.0 <8.23.4": ">=8.23.4 <9"
   # GHSA-w4g8-mp59-hhc3 / GHSA-ph72-6qx5-m2gq: @sentry/bundler-plugins requires glob ^14.0.6; fixed 15.x is only reachable via override.
   "glob@>=9.2.0 <15.0.14": ">=15.0.14 <16"
-  # vitest@5.0.2 resolves why-is-node-running@^3.2.1; 3.2.2 trips trustPolicy no-downgrade.
+  # vitest (catalog: 5.1.2) resolves why-is-node-running@^3.2.1; 3.2.2 trips trustPolicy no-downgrade.
   why-is-node-running: 3.2.1
   vite@*: "catalog:"
 catalog:
@@ -27,15 +27,15 @@ catalog:
   vitest: 5.1.2
   vite-plus: 1.12.0
 allowBuilds:
-  # Both postinstalls fetch the platform binary the tool is a wrapper for, so
-  # denying them leaves @sentry/vite-plugin and wrangler unable to run at all.
+  # Each allowed build fetches the platform binary the tool is a wrapper for, so
+  # denying them leaves tools such as @sentry/cli and wrangler unable to run at all.
   "@sentry/cli": true
   esbuild: true
   lefthook: true
   msgpackr-extract: true
   msw: true
   workerd: true
-# Supply chain gate。値は pnpm 11 の built-in default と同じ 1440 分だが、明示する
+# Supply chain gate。値は pnpm（package.json の packageManager が正）の built-in default と同じ 1440 分だが、明示する
 # ことに意味がある。built-in default は後方互換のため minimumReleaseAgeStrict が
 # false で、明示設定したときだけ strict が既定で有効になる。
 # 非 strict のとき、範囲から選ぶ解決は cooldown を通る版へ下がるが、cooldown 内の
@@ -47,7 +47,7 @@ allowBuilds:
 # だけ、版を限定した例外を理由と owner と日付付きで審査して追加する。通常の失敗を
 # 自動例外追加で回避する処理は新設しない。
 # minimumReleaseAgeExcludePrune は add / update / remove 時に、lockfile が解決しなく
-# なった除外 entry を掃除する (pnpm 11.22.0+)。過去の例外が正当だったかを判断する
+# なった除外 entry を掃除する (pnpm 11.22.0 以降)。過去の例外が正当だったかを判断する
 # 機能ではない。
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true

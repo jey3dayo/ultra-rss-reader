@@ -6,7 +6,7 @@
 
 [advisories]
 ignore = [
-  # RUSTSEC-2026-0724 (medium, 5.5): zbus 5.19.0 D-Bus advisory reached only via
+  # RUSTSEC-2026-0724 (medium, 5.5): zbus (Cargo.lock resolves 5.19.3) D-Bus advisory reached only via
   # tauri-plugin-opener/single-instance on Linux; macOS/Windows release targets do
   # not link zbus. Reviewed 2026-12-27; remove when upstream plugins support zbus 6.9.0.
   "RUSTSEC-2026-0724",

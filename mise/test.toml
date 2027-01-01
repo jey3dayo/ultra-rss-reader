@@ -54,7 +54,7 @@ description = "Run the Vitest jsdom project with quieter CI output; split from t
 run = "vp test run --project jsdom --reporter=dot --silent=passed-only"
 
 ["test:unit:ci:dom:shard1"]
-description = "Run shard 1/2 of the Vitest jsdom project. CI runs this in its own job (parallel to shard2 and to the node+Rust job) so the jsdom per-file fixed cost is spread across independent runners instead of sequential steps in one job. Use with test:unit:ci:dom:shard2, whose union covers every jsdom file exactly once (see tests/release-repo-contract.node.test.ts for the pinned assertion)."
+description = "Run shard 1/2 of the Vitest jsdom project. CI runs this in its own job (parallel to shard2 and to the node and Rust jobs) so the jsdom per-file fixed cost is spread across independent runners instead of sequential steps in one job. Use with test:unit:ci:dom:shard2, whose union covers every jsdom file exactly once (see tests/release-repo-contract.node.test.ts for the pinned assertion)."
 run = "vp test run --project jsdom --shard=1/2 --reporter=dot --silent=passed-only"
 
 ["test:unit:ci:dom:shard2"]
@@ -90,7 +90,7 @@ description = "Run all tests including E2E"
 depends = ["test:rust", "test:unit", "test:e2e", "test:storybook:e2e"]
 
 ["test:live"]
-description = "Run FreshRSS live integration tests (requires .env with credentials)"
+description = "Run FreshRSS live integration tests (requires .env with credentials and the dotenvx CLI, a project-implicit tool not declared in mise.toml; see CONTRIBUTING.md)"
 run = "dotenvx run -- cargo test --manifest-path src-tauri/Cargo.toml freshrss_live -- --ignored --nocapture"
 
 ["test:keychain-session"]
