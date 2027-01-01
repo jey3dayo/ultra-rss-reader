@@ -1,10 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { mockIPC } from "@tauri-apps/api/mocks";
+import { createSampleAccounts } from "@tests/helpers/api-fixtures";
+import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import {
   BellOff,
   BookOpen,
   Bug,
   Command,
+  Copy,
+  ExternalLink,
   FolderSync,
   History,
   Info,
@@ -14,12 +17,12 @@ import {
   Share2,
 } from "lucide-react";
 import { type ComponentProps, type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { fn } from "storybook/test";
 import { addFeedTagLinksArgs } from "@/api/schemas";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
 import { loadSettingsNamespace } from "@/components/storybook/settings-namespace-loader";
 import { StoryQueryClientProvider } from "@/components/storybook/story-query-client-provider";
-import { installStoryRuntimeTauriInternals } from "@/components/storybook/story-tauri-runtime";
 import { denseNarrowViewportParameters } from "@/components/storybook/viewport-fixtures";
 import { FeedTagIcon, LabeledSelectRow, TAG_COLOR_PRESETS } from "@/design-system";
 import i18n from "@/lib/i18n";
@@ -27,15 +30,25 @@ import { parseWithSchema } from "@/schemas/parse";
 import { AccountActionBar } from "./account-detail/account-action-bar";
 import { AccountDetailView } from "./account-detail/view";
 import { AccountsNavView } from "./accounts-nav-view";
+import { ActionsSettingsView } from "./actions-settings-view";
 import { AddAccountForm } from "./add-account/controller";
+import { AppearanceSettingsView } from "./appearance-settings-view";
+import { DebugSettings } from "./debug-settings";
 import { FeedLabelSubscriptionsView } from "./feed-label-subscriptions";
 import { GeneralSettingsView } from "./general-settings-view";
+import { HistoryAndLogsSettingsView } from "./history-and-logs-settings-view";
+import { InfoSettings } from "./info-settings";
 import { buildSettingsNavItemModels } from "./lib/settings-modal-view-model";
+import { McpSettings } from "./mcp-settings";
+import { MuteSettingsView } from "./mute-settings-view";
+import { ReadingSettingsView } from "./reading-settings-view";
 import { SettingsModalView } from "./settings-modal-view";
 import { type SettingsNavItemId, SettingsNavView } from "./settings-nav-view";
 import { SettingsUnsavedChangesBar } from "./settings-unsaved-changes-bar";
 import { SettingsUnsavedChangesDialog } from "./settings-unsaved-changes-dialog";
+import { LogDirectorySection } from "./shared/log-directory-section";
 import { ShortcutsSettingsView } from "./shortcuts-settings-view";
+import { SyncSettings } from "./sync-settings";
 import { TagNameCreateForm } from "./tag-name-create-form";
 import { TagsSettingsView } from "./tags-settings-view";
 
@@ -457,10 +470,37 @@ export const FullNavigationWithSettingRows: Story = {
   },
 };
 
-type CategoryAlignmentCategory = "general" | "labels" | "tags" | "shortcuts";
+type CategoryAlignmentCategory =
+  | "general"
+  | "reading"
+  | "appearance"
+  | "mute"
+  | "labels"
+  | "tags"
+  | "shortcuts"
+  | "actions"
+  | "sync"
+  | "history_and_logs"
+  | "mcp"
+  | "debug"
+  | "info";
 type CategoryAlignmentView = CategoryAlignmentCategory | "account-detail" | "add-account";
 
-const categoryAlignmentCategories: readonly CategoryAlignmentCategory[] = ["general", "labels", "tags", "shortcuts"];
+const categoryAlignmentCategories: readonly CategoryAlignmentCategory[] = [
+  "general",
+  "reading",
+  "appearance",
+  "mute",
+  "labels",
+  "tags",
+  "shortcuts",
+  "actions",
+  "sync",
+  "history_and_logs",
+  "mcp",
+  "debug",
+  "info",
+];
 const categoryAlignmentAccountId = "alignment-account";
 const categoryAlignmentAccountOptions = [
   { value: categoryAlignmentAccountId, label: "ローカル" },
@@ -553,6 +593,277 @@ const categoryAlignmentShortcutCategories: ComponentProps<typeof ShortcutsSettin
   },
 ];
 
+const categoryAlignmentReadingSections: ComponentProps<typeof ReadingSettingsView>["sections"] = [
+  {
+    id: "reading-display",
+    heading: "記事一覧",
+    controls: [
+      {
+        id: "display-preset",
+        type: "select",
+        name: "display_preset",
+        label: "開いた記事の表示",
+        value: "standard",
+        options: [
+          { value: "standard", label: "本文のみ" },
+          { value: "preview", label: "本文 + Webプレビュー" },
+        ],
+        onChange: fn(),
+      },
+      {
+        id: "after-reading",
+        type: "select",
+        name: "after_reading",
+        label: "記事を開いたとき",
+        value: "after_0_3s",
+        options: [
+          { value: "never", label: "何もしない" },
+          { value: "after_0_3s", label: "0.3秒後に既読" },
+          { value: "after_1s", label: "1秒後に既読" },
+        ],
+        onChange: fn(),
+      },
+    ],
+  },
+  {
+    id: "reading-scroll",
+    heading: "スクロール",
+    controls: [
+      {
+        id: "scroll-to-top-on-change",
+        type: "switch",
+        label: "フィード切り替え時にトップへスクロール",
+        checked: true,
+        onChange: fn(),
+      },
+    ],
+  },
+];
+
+const categoryAlignmentAppearanceSections: ComponentProps<typeof AppearanceSettingsView>["sections"] = [
+  {
+    id: "appearance-theme",
+    heading: "テーマ",
+    controls: [
+      {
+        id: "theme",
+        type: "select",
+        name: "theme",
+        label: "テーマ",
+        value: "system",
+        options: [
+          { value: "light", label: "ライト" },
+          { value: "dark", label: "ダーク" },
+          { value: "system", label: "自動" },
+        ],
+        onChange: fn(),
+      },
+      {
+        id: "opaque-sidebars",
+        type: "switch",
+        label: "サイドバーを不透明にする",
+        checked: false,
+        onChange: fn(),
+      },
+    ],
+  },
+  {
+    id: "appearance-text",
+    heading: "テキスト",
+    controls: [
+      {
+        id: "font-style",
+        type: "select",
+        name: "font_style",
+        label: "フォントスタイル",
+        value: "sans_serif",
+        options: [
+          { value: "sans_serif", label: "ゴシック体" },
+          { value: "monospace", label: "等幅" },
+        ],
+        onChange: fn(),
+      },
+      {
+        id: "font-size",
+        type: "select",
+        name: "font_size",
+        label: "フォントサイズ",
+        value: "size_m",
+        options: [
+          { value: "size_s", label: "S" },
+          { value: "size_m", label: "M" },
+          { value: "size_l", label: "L" },
+        ],
+        onChange: fn(),
+      },
+    ],
+  },
+  {
+    id: "appearance-sidebar",
+    heading: "サイドバー",
+    controls: [
+      {
+        id: "sidebar-density",
+        type: "select",
+        name: "sidebar_density",
+        label: "サイドバー密度",
+        value: "normal",
+        options: [
+          { value: "compact", label: "狭く" },
+          { value: "normal", label: "標準" },
+          { value: "spacious", label: "広く" },
+        ],
+        onChange: fn(),
+      },
+    ],
+  },
+];
+
+const categoryAlignmentMuteProps: Omit<ComponentProps<typeof MuteSettingsView>, "title"> = {
+  addHeading: "キーワードを追加",
+  intro: "一致する記事を一覧・タグ・検索結果から非表示にします。",
+  keywordLabel: "キーワード",
+  keywordHint: "3文字以上",
+  keywordHelp: "保存したキーワードに一致する記事は、記事一覧・タグ一覧・検索結果からすぐ除外されます。",
+  keywordInfoAriaLabel: "キーワードのルールを表示",
+  keywordValue: "セール告知",
+  keywordPlaceholder: "セール告知",
+  scopeAriaLabel: "適用対象",
+  scopeValue: "title",
+  scopeOptions: [
+    { value: "title", label: "タイトル" },
+    { value: "body", label: "本文" },
+    { value: "title_and_body", label: "タイトルと本文" },
+  ],
+  addLabel: "追加",
+  onKeywordChange: fn(),
+  onScopeChange: fn(),
+  onAdd: fn(),
+  addDisabled: false,
+  savedHeading: "保存済みキーワード",
+  emptyState: "まだミュートキーワードはありません。",
+  rules: [
+    { id: "alignment-mute-1", keyword: "セール告知", scope: "title" },
+    { id: "alignment-mute-2", keyword: "PR記事", scope: "title_and_body" },
+  ],
+  savedScopeAriaLabel: (keyword) => `${keyword} の適用対象`,
+  onRuleScopeChange: fn(),
+  deleteLabel: "削除",
+  onRequestDelete: fn(),
+  autoMarkReadHeading: "ミュート時の動作",
+  autoMarkReadLabel: "ミュート時に自動既読",
+  autoMarkReadChecked: true,
+  autoMarkReadDisabled: false,
+  autoMarkReadHint: "オンにすると、既存の一致記事もすぐ既読になります。オフに戻しても未読には戻りません。",
+  autoMarkReadSummary: "既存の一致記事も既読になり、オフにしても未読には戻りません。",
+  autoMarkReadInfoAriaLabel: "自動既読の詳細を表示",
+  onAutoMarkReadChange: fn(),
+  confirmOpen: false,
+  confirmMessage: "ミュートキーワードを削除しますか？",
+  confirmActionLabel: "削除",
+  cancelLabel: "キャンセル",
+  onConfirmDelete: fn(),
+  onCancelDelete: fn(),
+};
+
+const categoryAlignmentActionServices: ComponentProps<typeof ActionsSettingsView>["services"] = [
+  {
+    id: "copy-link",
+    label: "リンクをコピー",
+    toggleAriaLabel: "リンクをコピーをツールバーに表示",
+    icon: <Copy className="size-5" />,
+    checked: true,
+    onCheckedChange: fn(),
+  },
+  {
+    id: "external-browser",
+    label: "外部ブラウザで開く",
+    toggleAriaLabel: "外部ブラウザで開くをツールバーに表示",
+    icon: <ExternalLink className="size-5" />,
+    checked: false,
+    onCheckedChange: fn(),
+  },
+];
+
+const categoryAlignmentHistoryEntries: ComponentProps<typeof HistoryAndLogsSettingsView>["entries"] = [
+  {
+    key: "alignment-history-1",
+    recordedAt: "2026-12-24T09:12:00+09:00",
+    recordedAtLabel: "12/24 09:12",
+    severity: "error",
+    message: "FreshRSSサーバーへの接続がタイムアウトしました。",
+    accountName: "FreshRSS",
+    feedTitle: "Example Feed",
+  },
+  {
+    key: "alignment-history-2",
+    recordedAt: "2026-12-24T08:40:00+09:00",
+    recordedAtLabel: "12/24 08:40",
+    severity: "warning",
+    message: "フィードの取得に失敗したため、前回の内容を表示しています。",
+    accountName: "ローカル",
+    feedTitle: null,
+  },
+];
+
+function CategoryAlignmentHistoryView() {
+  const { t } = useTranslation("settings");
+  return (
+    <HistoryAndLogsSettingsView
+      title={t("history_and_logs.heading")}
+      failuresHeading={t("history_and_logs.failures_heading")}
+      description={t("history_and_logs.description")}
+      status="ready"
+      entries={categoryAlignmentHistoryEntries}
+      loadingLabel={t("history_and_logs.loading")}
+      emptyLabel={t("history_and_logs.empty")}
+      errorLabel={t("history_and_logs.error")}
+      reloadLabel={t("history_and_logs.reload")}
+      reloading={false}
+      clearLabel={t("history_and_logs.clear")}
+      clearingLabel={t("history_and_logs.clearing")}
+      clearing={false}
+      clearSuccessCount={0}
+      onClear={fn()}
+      warningLabel={t("history_and_logs.severity_warning")}
+      errorSeverityLabel={t("history_and_logs.severity_error")}
+      accountLabel={t("history_and_logs.account")}
+      feedLabel={t("history_and_logs.feed")}
+      onReload={fn()}
+      logDirectorySection={<LogDirectorySection />}
+    />
+  );
+}
+
+const categoryAlignmentAccounts = createSampleAccounts().map((account, index) =>
+  index === 0
+    ? {
+        ...account,
+        id: "acc-local",
+        kind: "Local",
+        name: "ローカル",
+        server_url: null,
+        username: null,
+      }
+    : {
+        ...account,
+        id: categoryAlignmentAccountId,
+        kind: "FreshRss",
+        name: "FreshRSS",
+        username: "alice",
+        server_url: "https://reader.example.test/api/greader.php",
+      },
+);
+
+const categoryAlignmentMcpAccess = {
+  status: "enabled",
+  read_granted: true,
+  organization_status: "enabled",
+  organization_granted: true,
+  legacy_inbox_only: false,
+  command: "/Applications/Ultra RSS Reader.app/Contents/MacOS/urr-mcp",
+} as const;
+
 const categoryAlignmentAccountDetailProps: ComponentProps<typeof AccountDetailView> = {
   title: "個人用FreshRSS長い表示名の検証アカウント",
   subtitle: "FreshRSS接続設定",
@@ -634,8 +945,8 @@ function isCategoryAlignmentCategory(id: SettingsNavItemId): id is CategoryAlign
 }
 
 function setupCategoryAlignmentIpc() {
-  const restore = installStoryRuntimeTauriInternals();
-  mockIPC((command, payload) => {
+  setupTauriMocks((command, payload) => {
+    if (command === "list_accounts") return categoryAlignmentAccounts;
     if (command === "list_feeds") return categoryAlignmentFeeds;
     if (command === "list_feed_tags") return [categoryAlignmentLabelTag];
     if (command === "add_feed_tag_links" || command === "remove_feed_tag_links") {
@@ -650,9 +961,11 @@ function setupCategoryAlignmentIpc() {
         report: { conflicts: [], local_conflicts: [], unmatched: 0 },
       };
     }
+    if (command === "get_local_mcp_access") return categoryAlignmentMcpAccess;
+    if (command === "has_raindrop_token") return false;
     return undefined;
   });
-  return restore;
+  return teardownTauriMocks;
 }
 
 function CategoryAlignmentContent({
@@ -792,6 +1105,31 @@ function CategoryAlignmentContent({
           onResetAll={fn()}
         />
       );
+    case "reading":
+      return <ReadingSettingsView title="閲覧" sections={categoryAlignmentReadingSections} />;
+    case "appearance":
+      return <AppearanceSettingsView title="外観" sections={categoryAlignmentAppearanceSections} />;
+    case "mute":
+      return <MuteSettingsView title="ミュート" {...categoryAlignmentMuteProps} />;
+    case "actions":
+      return (
+        <ActionsSettingsView
+          title="アクションと共有"
+          heading="サービス"
+          toggleLabel="ツールバーに表示"
+          services={categoryAlignmentActionServices}
+        />
+      );
+    case "sync":
+      return <SyncSettings />;
+    case "history_and_logs":
+      return <CategoryAlignmentHistoryView />;
+    case "mcp":
+      return <McpSettings />;
+    case "debug":
+      return <DebugSettings />;
+    case "info":
+      return <InfoSettings />;
   }
 }
 
@@ -842,7 +1180,24 @@ function CategoryAlignmentPreview() {
         }
         content={
           view === "account-detail" ? (
-            <AccountDetailView {...categoryAlignmentAccountDetailProps} />
+            <AccountDetailView
+              {...categoryAlignmentAccountDetailProps}
+              footer={
+                <AccountActionBar
+                  hasUnsavedChanges={false}
+                  running={false}
+                  message="未保存の変更があります"
+                  discardLabel="破棄"
+                  saveAndTestLabel="保存して接続確認"
+                  testConnectionLabel="接続確認"
+                  testingLabel="確認中…"
+                  connectionVerified={false}
+                  connectionVerifiedLabel="接続確認済み"
+                  onDiscard={fn()}
+                  onTestConnection={fn()}
+                />
+              }
+            />
           ) : view === "add-account" ? (
             <AddAccountForm debugState={{ submitMessage: "Storybookでは実際のアカウントは追加しません。" }} />
           ) : (

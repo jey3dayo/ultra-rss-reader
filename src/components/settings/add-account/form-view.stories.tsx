@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { loadSettingsNamespace } from "@/components/storybook/settings-namespace-loader";
+import { installStoryRuntimeTauriInternals } from "@/components/storybook/story-tauri-runtime";
 import { AddAccountFormView } from "./form-view";
 
 async function openCloudflareAccessHelp(canvasElement: HTMLElement) {
@@ -15,6 +17,17 @@ const meta = {
   component: AddAccountFormView,
   tags: ["autodocs"],
   loaders: [loadSettingsNamespace],
+  beforeEach: () => {
+    const restore = installStoryRuntimeTauriInternals();
+    mockIPC((command) => {
+      if (command === "get_credential_storage") return { storage: "os_keychain", configurable: true };
+      return undefined;
+    });
+    return () => {
+      clearMocks();
+      restore();
+    };
+  },
   args: {
     title: "Add account",
     accountHeading: "Account",
@@ -140,7 +153,7 @@ export const FreshRSSAccountNarrow: Story = {
   ...FreshRSSAccount,
   decorators: [
     (Story) => (
-      <div className="w-[360px] bg-background p-4">
+      <div className="w-full max-w-[360px] bg-background p-4">
         <Story />
       </div>
     ),
