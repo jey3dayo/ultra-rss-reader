@@ -126,7 +126,8 @@ Similarity: 95.01%, Score: 42.5 points (lines 20~30, avg: 25.0)
     expect(summary).toContain("allowlisted false positives present: 2");
     expect(summary).toMatch(/allowlisted false positives absent: \d+/);
     expect(summary).not.toContain("TODO baseline");
-    expect(summary).toContain("absent article-auto-mark-vs-browser-webview-sync");
+    expect(summary).toContain("absent browser-bounds-lifecycle-vs-sidebar-account-selection");
+    expect(summary).not.toContain("article-auto-mark-vs-browser-webview-sync");
   });
 
   it("parses and summarizes similarity-css output", () => {

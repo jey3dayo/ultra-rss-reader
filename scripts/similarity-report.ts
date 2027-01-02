@@ -85,40 +85,6 @@ type SimilarityFalsePositive = {
 
 export const similarityFalsePositiveBaseline = [
   {
-    id: "article-auto-mark-vs-browser-webview-sync",
-    classification: "hook-lifecycle-baseline",
-    paths: [
-      "src/components/reader/hooks/article/use-article-auto-mark.ts",
-      "src/components/reader/hooks/browser/use-browser-webview-sync.ts",
-    ],
-    symbols: ["useArticleAutoMark", "useBrowserWebviewSync"],
-    decision:
-      "Do not share auto-read timer/mutation rollback with embedded browser native create/resize/focus lifecycle.",
-    reviewUnit: "Review future work inside article auto-marking or browser WebView sync separately.",
-  },
-  {
-    id: "article-auto-mark-vs-browser-overlay-focus-return",
-    classification: "hook-lifecycle-baseline",
-    paths: [
-      "src/components/reader/hooks/article/use-article-auto-mark.ts",
-      "src/components/reader/hooks/browser/use-browser-overlay-focus-return.ts",
-    ],
-    symbols: ["useArticleAutoMark", "useBrowserOverlayFocusReturn"],
-    decision: "Do not share auto-read timer/mutation lifecycle with DOM focus-return scheduling.",
-    reviewUnit: "Review future work inside article auto-marking or overlay focus-return separately.",
-  },
-  {
-    id: "article-auto-mark-vs-browser-overlay-close",
-    classification: "hook-lifecycle-baseline",
-    paths: [
-      "src/components/reader/hooks/article/use-article-auto-mark.ts",
-      "src/components/reader/hooks/article/use-article-browser-overlay-close.ts",
-    ],
-    symbols: ["useArticleAutoMark", "useArticleBrowserOverlayClose"],
-    decision: "Do not share auto-read timer/mutation lifecycle with browser overlay close in-flight guards.",
-    reviewUnit: "Review future work inside article auto-marking or browser overlay close guards separately.",
-  },
-  {
     id: "account-cache-patcher-vs-browser-bounds-lifecycle",
     classification: "cache-helper-vs-hook-lifecycle",
     paths: [
