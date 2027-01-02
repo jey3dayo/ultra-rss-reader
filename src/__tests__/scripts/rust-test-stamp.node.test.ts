@@ -8,7 +8,6 @@ import {
   collectRustTestInputFiles,
   hashRustTestInputs,
   hasUncommittedRustTestInputChanges,
-  isRustTestInputFile,
   isRustTestStampCurrent,
   isRustTestStampFresh,
   parseRustTestStamp,

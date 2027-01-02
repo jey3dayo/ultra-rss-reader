@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   type BrowserOverlayEvent,
-  type BrowserOverlayPhase,
   type BrowserOverlayState,
   INITIAL_BROWSER_OVERLAY_STATE,
   type OverlaySyncSnapshot,
