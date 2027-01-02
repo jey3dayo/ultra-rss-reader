@@ -12,6 +12,7 @@ Follow [Getting Started](#getting-started) after installing the prerequisites. U
 - [mise](https://mise.jdx.dev/) — task runner and tool version manager
 - Node.js and pnpm — mise reads the Node.js version from [mise.toml](mise.toml) and the pnpm version from `packageManager` in [package.json](package.json).
 - Rust stable toolchain
+- [dotenvx](https://dotenvx.com/) CLI — only for `mise run test:live`; it is a project-implicit tool that mise does not declare. Decrypting `.env` also requires the `.env.keys` file (see [Security](#security)).
 - [Platform-specific Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ## Getting Started
@@ -86,17 +87,17 @@ mise run lint         # tsc --noEmit + Biome + Clippy (-D warnings) + markdownli
 mise run test         # Vitest + cargo nextest
 mise run test:ci      # quiet unit-first CI test gate
 mise run test:unit:dom # jsdom Vitest for DOM/rendering changes
-mise run test:e2e     # Playwright browser-mode E2E tests
+mise run test:e2e     # Playwright browser-mode E2E tests (also collects e2e/storybook/, which needs the Storybook server; app flow only: `mise exec -- pnpm exec playwright test e2e/app.spec.ts`)
 mise run test:storybook:e2e # Storybook Playwright smoke tests
 mise run build:storybook    # Storybook static build check
 mise run test:storybook:a11y # axe against the prebuilt static Storybook
 mise run test:all     # Rust + Vitest + Playwright (including Storybook smoke)
-mise run test:live    # FreshRSS integration tests (requires .env credentials)
+mise run test:live    # FreshRSS integration tests (requires .env credentials, the dotenvx CLI, and .env.keys)
 mise run quality:knip # Knip unused-export gate
 mise run quality:react-doctor:diff # React Doctor diff gate (frontend changes)
 mise run quality:react-doctor:full # React Doctor full scan (manual)
-mise run deps:outdated # outdated dependency report
-mise run deps:update  # dependency updates
+mise run deps:outdated # outdated dependency report (minor/patch within the same major only; changes nothing). For majors use deps:outdated:latest; for GitHub Actions use deps:outdated:actions
+mise run deps:update  # npm/pnpm dependency updates only (GitHub Actions excluded); then runs the full `mise run ci` gate and `git status --short`
 mise run report:jev   # jev-lint LLM review of the diff against origin/main (needs TYPESAFE_API_KEY; advisory, not a gate)
 mise run app:install  # Build, locally re-sign, and install the current checkout; not published release verification
 pnpm storybook                       # Launch Storybook for component development
@@ -118,7 +119,7 @@ Always run `mise run check` before committing. Run `mise run check:wsl` when for
 - `mise run test:storybook:a11y` runs Chromium axe WCAG A/AA checks (2.0, 2.1, and 2.2) on every story in `storybook-static/index.json`. Run `pnpm exec playwright install chromium` once, then `mise run build:storybook` before the audit. The static server refuses reuse; story render failures and accessibility baseline drift fail the gate. This checks each story's initial rendered state; keyboard interaction and states opened by user actions still need focused tests.
   Known design-dependent contrast issues and internal/reference-canvas issues are recorded by story and rule with Japanese reasons in `e2e/storybook/accessibility-baseline.ts`; all axe rules remain enabled. New violations and stale baseline entries both fail the gate, so remove entries when their violations are fixed or their stories are deleted.
 - `mise run build:storybook` is the static Storybook build gate. Run it with `mise run test:storybook:e2e` before relying on a Storybook fixture in a review or release note.
-- `mise run test:live` is opt-in and requires real FreshRSS credentials from `.env`.
+- `mise run test:live` is opt-in and requires real FreshRSS credentials from `.env`, the dotenvx CLI (a project-implicit tool not declared in mise.toml), and `.env.keys` to decrypt `.env`.
 - Features that depend on OS services such as updater installation and native keyring behavior still need platform-specific manual verification. Follow [docs/release-manual-verification.md](docs/release-manual-verification.md) before tagging a release or sharing a packaged build.
 - Published release install verification must use the artifact from GitHub Releases and record its digest, codesign result, and Gatekeeper result. macOS releases currently assume no Apple Developer Program / Developer ID; the app is ad-hoc signed, so `codesign --verify --deep --strict` is required evidence and Gatekeeper notarization acceptance is recorded as skipped or rejected by policy unless Apple notarization credentials are configured. `mise run app:install` rebuilds from the current checkout and may locally re-sign the app, so it is not a substitute for published artifact verification.
 
@@ -128,10 +129,10 @@ Always run `mise run check` before committing. Run `mise run check:wsl` when for
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | TypeScript / Rust / node unit regressions | `mise run check`                                                                                                    | `mise run ci` before PR handoff or broad changes                        |
 | DOM / React rendering regressions         | `mise run ci`                                                                                                       | Focused `mise run test:unit:dom` during local iteration                 |
-| Browser-mode UI flow                      | Not part of default CI                                                                                              | `mise run test:e2e`; optional manual pass in `mise run app:dev:browser` |
+| Browser-mode UI flow                      | Not part of default CI; a bare run also collects `e2e/storybook/`, which needs the Storybook server                 | `mise run test:e2e`; optional manual pass in `mise run app:dev:browser` |
 | Storybook accessibility                   | Ubuntu Chromium on UI/Storybook or full plans                                                                       | `mise run build:storybook` + `mise run test:storybook:a11y`             |
 | Storybook reference canvases              | Smoke tests remain local                                                                                            | `mise run build:storybook` + `mise run test:storybook:e2e`              |
-| FreshRSS real-server integration          | Not part of default CI                                                                                              | `mise run test:live` with real credentials                              |
+| FreshRSS real-server integration          | Not part of default CI                                                                                              | `mise run test:live` with real credentials (dotenvx, `.env.keys`)       |
 | Native keyring integration                | Unit / integration tests around app logic, plus `mise run test:keychain-session` on macOS CI for credential changes | Manual verification on each target OS                                   |
 | Updater download / install                | Config and command-level checks only                                                                                | Manual verification on packaged builds per target OS                    |
 | Code quality baseline reports             | Not part of default CI                                                                                              | `mise run report:knip` / `mise run report:similarity`                   |
