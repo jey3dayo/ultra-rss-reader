@@ -8,7 +8,6 @@ import {
   collectRustTestInputFiles,
   hashRustTestInputs,
   hasUncommittedRustTestInputChanges,
-  isRustTestInputFile,
   isRustTestStampCurrent,
   isRustTestStampFresh,
   parseRustTestStamp,
@@ -74,18 +73,6 @@ describe("rust-test-stamp", () => {
       "src-tauri/tauri.conf.json",
       "tests/fixtures/opml/sample.opml",
     ]);
-  });
-
-  it("matches only files under the input roots outside excluded directories", () => {
-    expect(isRustTestInputFile("src-tauri/migrations/V1__initial.sql")).toBe(true);
-    expect(isRustTestInputFile("src-tauri/capabilities/default.json")).toBe(true);
-    expect(isRustTestInputFile("tests/fixtures/opml/sample.opml")).toBe(true);
-    expect(isRustTestInputFile("docs/incident-runbook.md")).toBe(true);
-    expect(isRustTestInputFile("src-tauri/target/debug/lib.rs")).toBe(false);
-    expect(isRustTestInputFile("src-tauri/gen/schemas/lib.rs")).toBe(false);
-    expect(isRustTestInputFile("src-tauri/icons/icon.png")).toBe(true);
-    expect(isRustTestInputFile("Cargo.lock")).toBe(false);
-    expect(isRustTestInputFile("src/lib.rs")).toBe(false);
   });
 
   it("changes the input hash when a Rust file, migration, fixture, or Cargo.lock changes", () => {

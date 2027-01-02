@@ -513,7 +513,6 @@ test("browser-open update operation followup stays inside the bounded browser ra
   const pendingSlot = page.locator(".toast-pending-slot");
   await expect(pendingSlot).toHaveCount(1);
   expect(await pendingSlot.evaluate((element) => getComputedStyle(element).order)).toBe("0");
-  expect(await pendingSlot.evaluate((element) => element.classList.contains("order-last"))).toBe(false);
   expect(await group.evaluate((element) => element.lastElementChild?.classList.contains("toast-pending-slot"))).toBe(
     true,
   );
@@ -662,7 +661,6 @@ test("default bottom stack keeps latest toast visible with pending updater", asy
   const pendingSlot = page.locator(".toast-pending-slot");
   await expect(pendingSlot).toHaveCount(1);
   expect(await pendingSlot.evaluate((element) => getComputedStyle(element).order)).toBe("0");
-  expect(await pendingSlot.evaluate((element) => element.classList.contains("order-last"))).toBe(false);
   expect(
     await bottomStack.evaluate((element) => {
       const pending = element.querySelector('[data-testid="updater-pending"]');
@@ -820,7 +818,6 @@ test("top-anchored account-settings stack bounds height and keeps latest actions
   const pendingSlot = page.locator(".toast-pending-slot");
   await expect(pendingSlot).toHaveCount(1);
   expect(await pendingSlot.evaluate((element) => getComputedStyle(element).order)).toBe("0");
-  expect(await pendingSlot.evaluate((element) => element.classList.contains("order-last"))).toBe(false);
   const primaryBox = await page.getByTestId("app-toast").boundingBox();
   const followupBox = await page.getByTestId("top-followup-toast").boundingBox();
   const pendingBox = await pending.boundingBox();

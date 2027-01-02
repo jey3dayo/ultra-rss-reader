@@ -8,7 +8,7 @@ export type OverlaySyncSnapshot = {
  * Overlay lifecycle for the current article. `open` keeps `reopenSuppressed`
  * so an explicit close still blocks auto-reopen if the browser closes externally.
  */
-export type BrowserOverlayPhase =
+type BrowserOverlayPhase =
   | { kind: "closed" }
   | { kind: "open"; articleId: string; reopenSuppressed: boolean }
   | { kind: "suppressed"; articleId: string };

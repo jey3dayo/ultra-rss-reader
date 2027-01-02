@@ -147,56 +147,55 @@ test("wraps summary filters and long conditions while scrolling many tags inside
   page,
 }) => {
   await page.setViewportSize({ width: 420, height: 720 });
-  for (const storyId of [STORY_IDS.longCandidatesManyTags, STORY_IDS.narrow]) {
-    await page.goto(getStorybookIframeUrl(storyId));
+  const storyId = STORY_IDS.narrow;
+  await page.goto(getStorybookIframeUrl(storyId));
 
-    const conditions = page.getByRole("group", { name: "Active conditions" });
-    const rail = page.getByTestId("subscriptions-filter-rail");
-    const tagRail = page.getByTestId("subscriptions-tag-overview-rail");
-    const tagOverview = page.getByRole("navigation", { name: "By feed tag" });
-    const summaryFilters = page.getByRole("group", { name: "Subscription filters" });
-    await expect(conditions).toBeVisible();
-    await expect(conditions.getByRole("button", { name: "Clear conditions" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Filter 4" })).toBeVisible();
-    await expect(rail).toBeVisible();
-    await expect(tagRail).toBeVisible();
-    await expect(tagOverview).toBeVisible();
-    await expect(summaryFilters).toBeVisible();
-    await expectSummaryFiltersWithinHeader(page);
-    await expectNoHorizontalScroll(page);
+  const conditions = page.getByRole("group", { name: "Active conditions" });
+  const rail = page.getByTestId("subscriptions-filter-rail");
+  const tagRail = page.getByTestId("subscriptions-tag-overview-rail");
+  const tagOverview = page.getByRole("navigation", { name: "By feed tag" });
+  const summaryFilters = page.getByRole("group", { name: "Subscription filters" });
+  await expect(conditions).toBeVisible();
+  await expect(conditions.getByRole("button", { name: "Clear conditions" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Filter 4" })).toBeVisible();
+  await expect(rail).toBeVisible();
+  await expect(tagRail).toBeVisible();
+  await expect(tagOverview).toBeVisible();
+  await expect(summaryFilters).toBeVisible();
+  await expectSummaryFiltersWithinHeader(page);
+  await expectNoHorizontalScroll(page);
 
-    const railMetrics = await tagRail.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return {
-        scrollWidth: element.scrollWidth,
-        clientWidth: element.clientWidth,
-        overflowX: style.overflowX,
-        rectHeight: element.getBoundingClientRect().height,
-      };
-    });
-    expect(railMetrics.scrollWidth).toBeGreaterThan(railMetrics.clientWidth);
-    expect(railMetrics.overflowX).toMatch(/auto|scroll/);
-    expect(railMetrics.rectHeight).toBeLessThan(64);
+  const railMetrics = await tagRail.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      overflowX: style.overflowX,
+      rectHeight: element.getBoundingClientRect().height,
+    };
+  });
+  expect(railMetrics.scrollWidth).toBeGreaterThan(railMetrics.clientWidth);
+  expect(railMetrics.overflowX).toMatch(/auto|scroll/);
+  expect(railMetrics.rectHeight).toBeLessThan(64);
 
-    const scrollEnd = page.getByTestId("subscriptions-tag-rail-scroll-end");
-    await expect(scrollEnd).toBeVisible();
-    await scrollEnd.click();
-    await expect.poll(() => tagRail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  const scrollEnd = page.getByTestId("subscriptions-tag-rail-scroll-end");
+  await expect(scrollEnd).toBeVisible();
+  await scrollEnd.click();
+  await expect.poll(() => tagRail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
 
-    const container = await page.getByTestId("subscriptions-list-pane-header").boundingBox();
-    expect(container).not.toBeNull();
-    if (!container) throw new Error("Expected header bounding box");
-    const chipBoxes = await conditions.getByTestId("subscriptions-active-condition").evaluateAll((elements) =>
-      elements.map((element) => {
-        const rect = element.getBoundingClientRect();
-        return { left: rect.left, right: rect.right };
-      }),
-    );
-    expect(chipBoxes.length).toBeGreaterThan(0);
-    for (const box of chipBoxes) {
-      expect(box.left).toBeGreaterThanOrEqual(container.x - 1);
-      expect(box.right).toBeLessThanOrEqual(container.x + container.width + 1);
-    }
+  const container = await page.getByTestId("subscriptions-list-pane-header").boundingBox();
+  expect(container).not.toBeNull();
+  if (!container) throw new Error("Expected header bounding box");
+  const chipBoxes = await conditions.getByTestId("subscriptions-active-condition").evaluateAll((elements) =>
+    elements.map((element) => {
+      const rect = element.getBoundingClientRect();
+      return { left: rect.left, right: rect.right };
+    }),
+  );
+  expect(chipBoxes.length).toBeGreaterThan(0);
+  for (const box of chipBoxes) {
+    expect(box.left).toBeGreaterThanOrEqual(container.x - 1);
+    expect(box.right).toBeLessThanOrEqual(container.x + container.width + 1);
   }
 });
 

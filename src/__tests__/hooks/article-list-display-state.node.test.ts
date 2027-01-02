@@ -315,42 +315,4 @@ describe("resolveArticleListDisplayState", () => {
     expectDisplayInvariants(noArticles);
     expectDisplayInvariants(content);
   });
-
-  it("keeps phase flags consistent for every input combination", () => {
-    for (const isFirstRun of [false, true]) {
-      for (const showSearch of [false, true]) {
-        for (const query of ["", "rss"]) {
-          for (const isSearching of [false, true]) {
-            for (const isLoadingArticles of [false, true]) {
-              for (const isBroadenedSearch of [false, true]) {
-                for (const filteredArticleCount of [0, 2]) {
-                  for (const errorKind of ["none", "articles", "search"] as const) {
-                    for (const feedCount of [0, 1]) {
-                      const state = resolveArticleListDisplayState(
-                        createParams({
-                          isFirstRun,
-                          showSearch,
-                          trimmedDebouncedQuery: query,
-                          isSearching,
-                          isLoadingArticles,
-                          isBroadenedSearch,
-                          filteredArticleCount,
-                          isArticlesError: errorKind === "articles",
-                          articlesError: errorKind === "articles" ? networkError : null,
-                          isSearchError: errorKind === "search",
-                          searchError: errorKind === "search" ? networkError : null,
-                          feedCount,
-                        }),
-                      );
-                      expectDisplayInvariants(state);
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  });
 });

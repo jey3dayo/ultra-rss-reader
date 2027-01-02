@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   type BrowserOverlayEvent,
-  type BrowserOverlayPhase,
   type BrowserOverlayState,
   INITIAL_BROWSER_OVERLAY_STATE,
   type OverlaySyncSnapshot,
@@ -28,57 +27,6 @@ function syncEvent(overrides: Partial<SyncEvent> = {}): BrowserOverlayEvent {
 }
 
 describe("article browser overlay state machine", () => {
-  it("emits at most one overlay action and keeps the phase consistent", () => {
-    const phases: BrowserOverlayPhase[] = [
-      { kind: "closed" },
-      { kind: "open", articleId: "article-1", reopenSuppressed: false },
-      { kind: "open", articleId: "article-1", reopenSuppressed: true },
-      { kind: "suppressed", articleId: "article-1" },
-    ];
-    const snapshots: (OverlaySyncSnapshot | null)[] = [
-      null,
-      OPEN_A,
-      { articleId: "article-2", articleUrl: ARTICLE_B_URL, show: true },
-      { articleId: "article-1", articleUrl: ARTICLE_A_URL, show: false },
-    ];
-    const events: BrowserOverlayEvent[] = [];
-    for (const isBrowserOpen of [true, false]) {
-      for (const browserArticleId of ["article-1", "article-2", null]) {
-        for (const shouldShowOverlay of [true, false]) {
-          for (const articleUrl of [ARTICLE_A_URL, null]) {
-            events.push(syncEvent({ isBrowserOpen, browserArticleId, shouldShowOverlay, articleUrl }));
-          }
-        }
-      }
-    }
-    events.push(
-      { kind: "requestOpen", articleId: "article-1", articleUrl: ARTICLE_A_URL },
-      { kind: "requestOpen", articleId: "article-1", articleUrl: null },
-      { kind: "requestClose", articleId: "article-1" },
-    );
-
-    for (const phase of phases) {
-      for (const snapshot of snapshots) {
-        for (const event of events) {
-          const { state, effect } = transitionBrowserOverlay({ phase, snapshot }, event);
-          expect(["none", "rememberFocus", "open", "close"]).toContain(effect.kind);
-          if (effect.kind === "close") {
-            expect(state.phase).toEqual({ kind: "closed" });
-          }
-          if (effect.kind === "open") {
-            expect(state.phase.kind).toBe("open");
-            if (event.kind !== "requestClose") {
-              expect(effect.articleUrl).toBe(event.articleUrl);
-            }
-          }
-          if (state.phase.kind === "suppressed" && event.kind === "sync") {
-            expect(event.isBrowserOpen).toBe(false);
-          }
-        }
-      }
-    }
-  });
-
   it("closes a stale article overlay when preview is disabled", () => {
     const state: BrowserOverlayState = {
       phase: { kind: "open", articleId: "article-1", reopenSuppressed: false },

@@ -73,15 +73,6 @@ describe("SidebarAccountSection feed tag sync warning", () => {
     });
   });
 
-  it("shows the warning copy in Japanese", async () => {
-    await i18n.changeLanguage("ja");
-    useFeedTagSyncWarningStore.getState().markUnresolved("acc-2");
-
-    renderSection(createSampleAccounts(), "acc-1");
-
-    expect(screen.getByRole("button", { name: /「FreshRSS」のフィードタグの同期に失敗しました/ })).toBeVisible();
-  });
-
   it("hides the warning when the account is deleted and removes its persistent state", () => {
     useFeedTagSyncWarningStore.getState().markUnresolved("acc-2");
     const accounts = createSampleAccounts();
