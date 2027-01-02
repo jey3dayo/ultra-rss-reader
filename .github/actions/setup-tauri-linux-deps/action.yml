@@ -1,8 +1,10 @@
 name: Install Tauri Linux system dependencies
 description: >-
-  Install $TAURI_SYSTEM_DEPS with apt, caching the downloaded .deb files so a
-  warm run does not depend on the Ubuntu mirror. The cache key is the exact
-  .deb set apt resolves, so it rolls over only when Ubuntu ships new builds.
+  Install the Tauri Linux system dependencies with apt, caching the downloaded
+  .deb files so a warm run does not depend on the Ubuntu mirror. The package
+  list defaults in scripts/ci/install-tauri-deps.sh and can be overridden with
+  $TAURI_SYSTEM_DEPS. The cache key is the exact .deb set apt resolves, so it
+  rolls over only when Ubuntu ships new builds.
 runs:
   using: composite
   steps:

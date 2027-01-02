@@ -147,6 +147,33 @@ describe.skipIf(process.platform === "win32")("scripts/ci/install-tauri-deps.sh"
     );
   });
 
+  it("installs the shared default dependency list when TAURI_SYSTEM_DEPS is unset", () => {
+    const { archiveDir, run, logLines } = setup();
+    const result = run("install", {
+      TAURI_SYSTEM_DEPS: "",
+      TAURI_APT_ARCHIVE_DIR: archiveDir,
+      STUB_DEBS: "a_1_amd64.deb",
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    const installLine = logLines().find((line) => line.startsWith("apt-get install"));
+    for (const pkg of [
+      "libwebkit2gtk-4.1-dev",
+      "libgtk-3-dev",
+      "build-essential",
+      "curl",
+      "wget",
+      "file",
+      "libxdo-dev",
+      "libssl-dev",
+      "libayatana-appindicator3-dev",
+      "librsvg2-dev",
+      "patchelf",
+    ]) {
+      expect(installLine).toContain(pkg);
+    }
+  });
+
   it("retries the install once from the fallback mirror when apt times out", () => {
     const { archiveDir, run, logLines } = setup();
     const result = run("install", {

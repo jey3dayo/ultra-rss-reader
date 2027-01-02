@@ -3,7 +3,7 @@
 # so a Linux packaging break surfaces here instead of mid-release. It
 # reproduces, from the `release` job in release.yml:
 #   - checkout + mise-action + pnpm/setup + rust-toolchain + rust-cache setup
-#   - the "Install Linux build dependencies" apt package list
+#   - the shared Tauri Linux dependency setup action (.github/actions/setup-tauri-linux-deps)
 #   - `pnpm install --frozen-lockfile`
 #   - the tauri-action build args used for the Linux matrix entry:
 #     `--config src-tauri/tauri.release.conf.json --bundles deb,appimage
@@ -48,20 +48,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Install Linux build dependencies
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes \
-            libwebkit2gtk-4.1-dev \
-            build-essential \
-            curl \
-            wget \
-            file \
-            libxdo-dev \
-            libssl-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            patchelf
+        uses: $/.github/actions/setup-tauri-linux-deps
+        timeout-minutes: 15
 
       - uses: tauri-apps/tauri-action@v1.0.1
         with:

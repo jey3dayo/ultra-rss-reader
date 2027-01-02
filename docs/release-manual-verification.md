@@ -355,9 +355,10 @@ defaults to `false` because Linux is not in the current user rollout.
 When the optional job is enabled, verify:
 
 - The `ubuntu-24.04` runner installs the Tauri 2 Debian/Ubuntu prerequisites
-  from the [Tauri prerequisites guide](https://v2.tauri.app/start/prerequisites/):
-  `libwebkit2gtk-4.1-dev`, `build-essential`, `curl`, `wget`, `file`,
-  `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, and
+  from the [Tauri prerequisites guide](https://v2.tauri.app/start/prerequisites/)
+  through the shared `.github/actions/setup-tauri-linux-deps` action:
+  `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `build-essential`, `curl`, `wget`,
+  `file`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, and
   `librsvg2-dev` (plus `patchelf` for AppImage bundling).
 - The release contains one `.deb` and one `.AppImage` artifact, and does not
   contain an `.rpm` artifact. Verify the Linux family with the read-only draft

@@ -270,20 +270,8 @@ jobs:
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes \
-            libwebkit2gtk-4.1-dev \
-            build-essential \
-            curl \
-            wget \
-            file \
-            libxdo-dev \
-            libssl-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            patchelf
+        uses: $/.github/actions/setup-tauri-linux-deps
+        timeout-minutes: 15
 
       - name: Validate release configuration
         shell: bash

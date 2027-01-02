@@ -22,6 +22,7 @@ workflows:
     '.github/workflows/labeler.yml':
         - 'actions/labeler@v7.0.0'
     '.github/workflows/linux-build-check.yml':
+        - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31'
@@ -43,6 +44,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.8.0'
     '.github/workflows/release.yml':
+        - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31'
         - 'jdx/mise-action@v5.8.0'
