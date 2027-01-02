@@ -6,6 +6,7 @@ import {
   TauriUpdaterConfigSchema,
 } from "@/schemas/app-config";
 import { parseJsonWithSchema } from "@/schemas/parse";
+import releaseSourceActionSource from "../../../.github/actions/validate-release-source/action.yml?raw";
 import releaseWorkflowSource from "../../../.github/workflows/release.yml?raw";
 import releaseContaminationCheckerSource from "../../../scripts/check-release-build-contamination.ts?raw";
 import tauriConfigSource from "../../../src-tauri/tauri.conf.json?raw";
@@ -96,8 +97,9 @@ test("release workflow keeps provenance and dev-only contamination gates before 
   const workflow = releaseWorkflowSource;
 
   expect(workflow).toContain("Validate release source");
+  expect(workflow).toContain("uses: $/.github/actions/validate-release-source");
   expect(workflow).toContain("Validate release build contamination contract");
-  expect(workflow).toContain("node ./scripts/release/validate-source.ts");
+  expect(releaseSourceActionSource).toContain("node ./scripts/release/validate-source.ts");
   expect(releaseContaminationCheckerSource).toContain(
     "release capability must not include debug-only MCP bridge permissions",
   );

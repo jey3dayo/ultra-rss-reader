@@ -1,0 +1,14 @@
+name: Validate release configuration
+description: Validate that the release tag, package versions, Tauri configs, and workflow agree.
+inputs:
+  release_tag:
+    description: Release tag from the workflow_dispatch input or the pushed tag ref.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Validate release configuration
+      shell: bash
+      env:
+        RELEASE_TAG: ${{ inputs.release_tag }}
+      run: node ./scripts/release/validate-release-config.ts
