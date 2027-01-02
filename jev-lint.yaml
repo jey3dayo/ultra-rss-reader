@@ -2,7 +2,6 @@
 files: [src, src-tauri/src, src-tauri/tests, tests, e2e, scripts, package.json]
 exclude:
   - tests/fixtures
-  - src-tauri/gen
   - src/components/ui
   - "**/*.stories.tsx"
 cache: tmp/jev-lint/baseline.json

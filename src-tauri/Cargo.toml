@@ -119,7 +119,7 @@ windows = { version = "0.62.2", features = [
 
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = "2.4.2"
-# Restores only the main window size and maximized state. Position and
+# Restores only the main window size. Position and
 # fullscreen restore stay disabled so a saved geometry can never place the
 # window on a disconnected monitor or at negative coordinates; the window
 # always uses Tauri's visible-display center. Saved sizes are physical pixels,

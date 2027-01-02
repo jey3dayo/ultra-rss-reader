@@ -33,4 +33,4 @@ run = "node ./scripts/similarity-report.ts"
 
 ["report:jev"]
 description = "jev-lint LLM review of the diff against origin/main (needs TYPESAFE_API_KEY); advisory, human triage required"
-run = "pnpm dlx jev-lint@0.7.0 review --base origin/main"
+run = "pnpm run report:jev"

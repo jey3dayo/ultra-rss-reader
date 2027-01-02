@@ -5,7 +5,7 @@ pre-commit:
   parallel: true
   jobs:
     - name: biome
-      glob: "*.{ts,tsx,js,jsx,json,css}"
+      glob: "*.{ts,tsx,js,jsx,mjs,json,jsonc,css}"
       run: pnpm exec biome check --write --formatter-enabled=true --linter-enabled=true --no-errors-on-unmatched {staged_files}
       stage_fixed: true
     - name: markdown
