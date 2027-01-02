@@ -509,7 +509,6 @@ jobs:
           path: |
             src-tauri/target/debug/bundle/
             src-tauri/target/debug/*.exe
-            src-tauri/target/debug/ultra-rss-reader
           if-no-files-found: ignore
           retention-days: 21
 
@@ -536,7 +535,6 @@ jobs:
 
 
       - name: Install cargo-audit
-        # cargo-audit 0.22.2 pinned
         uses: taiki-e/install-action@v2.91.12
         with:
           tool: cargo-audit@0.22.2
