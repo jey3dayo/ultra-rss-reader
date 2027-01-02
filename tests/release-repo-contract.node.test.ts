@@ -1131,6 +1131,34 @@ describe("release repository contract", { timeout: 30_000 }, () => {
     expect(dependencyScript).toContain('"$apt_etc/apt-mirrors.txt"');
   });
 
+  it("shares one Tauri Linux dependency action and package list across CI, release, and Linux build check", () => {
+    const linuxBuildCheckWorkflow = readText(".github/workflows/linux-build-check.yml");
+    const dependencyScript = readText("scripts/ci/install-tauri-deps.sh");
+    for (const workflow of [ciWorkflow, releaseWorkflow, linuxBuildCheckWorkflow]) {
+      expect(workflow).toContain("uses: $/.github/actions/setup-tauri-linux-deps");
+      expect(workflow).not.toContain("apt-get install");
+      expect(workflow).not.toContain("TAURI_SYSTEM_DEPS");
+    }
+    expect(releaseWorkflow).toContain(
+      "if: runner.os == 'Linux'\n        uses: $/.github/actions/setup-tauri-linux-deps",
+    );
+    for (const pkg of [
+      "libwebkit2gtk-4.1-dev",
+      "libgtk-3-dev",
+      "build-essential",
+      "curl",
+      "wget",
+      "file",
+      "libxdo-dev",
+      "libssl-dev",
+      "libayatana-appindicator3-dev",
+      "librsvg2-dev",
+      "patchelf",
+    ]) {
+      expect(dependencyScript).toContain(pkg);
+    }
+  });
+
   it("cancels superseded CI runs only for pull requests", () => {
     const githubExpressionOpen = "${{";
     // A shared group would still replace a pending main run with the next one.

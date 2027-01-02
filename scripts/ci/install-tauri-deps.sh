@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install the Tauri Linux system dependencies listed in $TAURI_SYSTEM_DEPS.
+# Install the Tauri Linux system dependencies. $TAURI_SYSTEM_DEPS overrides the
+# default list; the default is the single source for CI and release builds.
 #
 # Usage: install-tauri-deps.sh [plan|install]
 #   plan     Refresh the apt lists and write the exact .deb set this install
@@ -15,7 +16,24 @@
 set -euo pipefail
 mode="${1:-all}"
 apt_options=(-o Acquire::Retries=3 -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
-read -r -a tauri_deps <<< "$TAURI_SYSTEM_DEPS"
+default_tauri_deps=(
+  libwebkit2gtk-4.1-dev
+  libgtk-3-dev
+  build-essential
+  curl
+  wget
+  file
+  libxdo-dev
+  libssl-dev
+  libayatana-appindicator3-dev
+  librsvg2-dev
+  patchelf
+)
+if [ -n "${TAURI_SYSTEM_DEPS:-}" ]; then
+  read -r -a tauri_deps <<< "$TAURI_SYSTEM_DEPS"
+else
+  tauri_deps=("${default_tauri_deps[@]}")
+fi
 # TAURI_APT_ETC only exists so tests can point the mirror rewrites at fixtures.
 apt_etc="${TAURI_APT_ETC:-/etc/apt}"
 apt_sources=("$apt_etc/sources.list" "$apt_etc/sources.list.d/ubuntu.sources" "$apt_etc/apt-mirrors.txt")
