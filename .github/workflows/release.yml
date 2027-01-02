@@ -85,14 +85,10 @@ jobs:
       - uses: jdx/mise-action@v5.8.0
 
       - name: Validate release source
-        shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
-          WORKFLOW_REF: ${{ github.ref }}
-          WORKFLOW_REF_NAME: ${{ github.ref_name }}
-          REUSE_EXISTING_ASSETS: ${{ github.event_name == 'workflow_dispatch' && inputs.reuse_existing_assets || false }}
-        run: node ./scripts/release/validate-source.ts
+        uses: $/.github/actions/validate-release-source
+        with:
+          release_tag: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          reuse_existing_assets: ${{ github.event_name == 'workflow_dispatch' && inputs.reuse_existing_assets || false }}
 
       - name: Reject duplicate or published release builds
         id: build-slot
@@ -111,54 +107,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Validate release configuration
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
-        run: node ./scripts/release/validate-release-config.ts
+        uses: $/.github/actions/validate-release-config
+        with:
+          release_tag: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
 
       - name: Validate release signing preflight
         id: signing-preflight
-        shell: bash
-        env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
-          REUSE_EXISTING_ASSETS: ${{ github.event_name == 'workflow_dispatch' && inputs.reuse_existing_assets || false }}
-          TAURI_SIGNING_PRIVATE_KEY_SET: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD_SET: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
-        run: |
-          set -euo pipefail
-
-          if [[ "$DRY_RUN" == "true" ]]; then
-            echo "should_publish=false" >> "$GITHUB_OUTPUT"
-            echo "should_build=false" >> "$GITHUB_OUTPUT"
-            notice="release dry run validated source, versions, cache, and signing preflight; artifact build and draft release upload are skipped"
-            echo "::notice::$notice"
-            exit 0
-          fi
-
-          if [[ "$REUSE_EXISTING_ASSETS" == "true" ]]; then
-            echo "should_publish=true" >> "$GITHUB_OUTPUT"
-            echo "should_build=false" >> "$GITHUB_OUTPUT"
-            notice="release recovery will validate existing draft assets without rebuilding or uploading artifacts"
-            echo "::notice::$notice"
-            exit 0
-          fi
-
-          missing=()
-          if [[ "$TAURI_SIGNING_PRIVATE_KEY_SET" != "true" ]]; then
-            missing+=("TAURI_SIGNING_PRIVATE_KEY")
-          fi
-          if [[ "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD_SET" != "true" ]]; then
-            missing+=("TAURI_SIGNING_PRIVATE_KEY_PASSWORD")
-          fi
-          if (( ${#missing[@]} > 0 )); then
-            error="release signing secrets are required before artifact build or draft release upload"
-            printf '::error::%s: %s\n' "$error" "$(IFS=,; echo "${missing[*]}")"
-            echo "::error::rerun workflow_dispatch with dry_run=true to validate release preflight without publishing artifacts"
-            exit 1
-          fi
-
-          echo "should_publish=true" >> "$GITHUB_OUTPUT"
-          echo "should_build=true" >> "$GITHUB_OUTPUT"
+        uses: $/.github/actions/validate-release-signing-preflight
+        with:
+          dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          reuse_existing_assets: ${{ github.event_name == 'workflow_dispatch' && inputs.reuse_existing_assets || false }}
+          signing_private_key_set: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          signing_private_key_password_set: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
 
       # Linux packaging is opt-in because it is not in the current user rollout.
       # Last successful verification: 2026-08-17 @ 7bbfa70e, via the linux-build-check workflow
@@ -244,14 +204,10 @@ jobs:
       - uses: jdx/mise-action@v5.8.0
 
       - name: Validate release source
-        shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
-          WORKFLOW_REF: ${{ github.ref }}
-          WORKFLOW_REF_NAME: ${{ github.ref_name }}
-          REUSE_EXISTING_ASSETS: ${{ github.event_name == 'workflow_dispatch' && inputs.reuse_existing_assets || false }}
-        run: node ./scripts/release/validate-source.ts
+        uses: $/.github/actions/validate-release-source
+        with:
+          release_tag: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          reuse_existing_assets: ${{ github.event_name == 'workflow_dispatch' && inputs.reuse_existing_assets || false }}
 
       - uses: $/.github/actions/setup-pnpm
 
@@ -274,54 +230,18 @@ jobs:
         timeout-minutes: 15
 
       - name: Validate release configuration
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
-        run: node ./scripts/release/validate-release-config.ts
+        uses: $/.github/actions/validate-release-config
+        with:
+          release_tag: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
 
       - name: Validate release signing preflight
         id: signing-preflight
-        shell: bash
-        env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
-          REUSE_EXISTING_ASSETS: ${{ github.event_name == 'workflow_dispatch' && inputs.reuse_existing_assets || false }}
-          TAURI_SIGNING_PRIVATE_KEY_SET: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD_SET: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
-        run: |
-          set -euo pipefail
-
-          if [[ "$DRY_RUN" == "true" ]]; then
-            echo "should_publish=false" >> "$GITHUB_OUTPUT"
-            echo "should_build=false" >> "$GITHUB_OUTPUT"
-            notice="release dry run validated source, versions, cache, and signing preflight; artifact build and draft release upload are skipped"
-            echo "::notice::$notice"
-            exit 0
-          fi
-
-          if [[ "$REUSE_EXISTING_ASSETS" == "true" ]]; then
-            echo "should_publish=true" >> "$GITHUB_OUTPUT"
-            echo "should_build=false" >> "$GITHUB_OUTPUT"
-            notice="release recovery will validate existing draft assets without rebuilding or uploading artifacts"
-            echo "::notice::$notice"
-            exit 0
-          fi
-
-          missing=()
-          if [[ "$TAURI_SIGNING_PRIVATE_KEY_SET" != "true" ]]; then
-            missing+=("TAURI_SIGNING_PRIVATE_KEY")
-          fi
-          if [[ "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD_SET" != "true" ]]; then
-            missing+=("TAURI_SIGNING_PRIVATE_KEY_PASSWORD")
-          fi
-          if (( ${#missing[@]} > 0 )); then
-            error="release signing secrets are required before artifact build or draft release upload"
-            printf '::error::%s: %s\n' "$error" "$(IFS=,; echo "${missing[*]}")"
-            echo "::error::rerun workflow_dispatch with dry_run=true to validate release preflight without publishing artifacts"
-            exit 1
-          fi
-
-          echo "should_publish=true" >> "$GITHUB_OUTPUT"
-          echo "should_build=true" >> "$GITHUB_OUTPUT"
+        uses: $/.github/actions/validate-release-signing-preflight
+        with:
+          dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          reuse_existing_assets: ${{ github.event_name == 'workflow_dispatch' && inputs.reuse_existing_assets || false }}
+          signing_private_key_set: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          signing_private_key_password_set: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
 
       - name: Validate release build contamination contract
         if: steps.signing-preflight.outputs.should_build == 'true'

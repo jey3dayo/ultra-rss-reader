@@ -684,7 +684,10 @@ describe("repository static contracts", () => {
     expect(releaseWorkflow).toContain(["ref: $", "{{ github.ref }}"].join(""));
     expect(releaseWorkflow).not.toContain("format('refs/tags/{0}', inputs.release_tag)");
     expect(releaseWorkflow).toContain("name: Validate release source");
-    expect(releaseWorkflow).toContain("node ./scripts/release/validate-source.ts");
+    expect(releaseWorkflow).toContain("uses: $/.github/actions/validate-release-source");
+    expect(readRepoFile(".github/actions/validate-release-source/action.yml")).toContain(
+      "node ./scripts/release/validate-source.ts",
+    );
     const releaseTag = "v0.66.0-rc.2+build.4";
     const validInputs = {
       EVENT_NAME: "push",

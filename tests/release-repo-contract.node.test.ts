@@ -786,7 +786,9 @@ describe("release repository contract", { timeout: 30_000 }, () => {
     expect(cargoLock).toContain(`name = "ultra-rss-reader"\nversion = "${packageJson.version}"`);
     expect(releaseWorkflow).not.toContain("node <<'NODE'");
     expect(releaseWorkflow).toContain("Validate release configuration");
-    expect(releaseWorkflow).toContain("node ./scripts/release/validate-release-config.ts");
+    expect(readText(".github/actions/validate-release-config/action.yml")).toContain(
+      "run: node ./scripts/release/validate-release-config.ts",
+    );
     expect(
       validateReleaseConfigSources({ releaseTag: `v${packageJson.version}`, sources: releaseConfigSources }),
     ).toEqual([]);
@@ -863,7 +865,9 @@ describe("release repository contract", { timeout: 30_000 }, () => {
     expect(releaseWorkflow).toContain("Validate release source");
     expect(releaseWorkflow).toContain(["ref: $", "{{ github.ref }}"].join(""));
     expect(releaseWorkflow).not.toContain("format('refs/tags/{0}', inputs.release_tag)");
-    expect(releaseWorkflow).toContain("node ./scripts/release/validate-source.ts");
+    expect(readText(".github/actions/validate-release-source/action.yml")).toContain(
+      "run: node ./scripts/release/validate-source.ts",
+    );
     expect(releaseSourceCli).toContain('from "./workflows/validate-source.ts"');
     expect(releaseSourceCli).toContain("runReleaseSourceValidationWorkflow(process.env)");
     expect(releaseSourceWorkflow).toContain('from "../lib/release-source-policy.ts"');
@@ -879,6 +883,62 @@ describe("release repository contract", { timeout: 30_000 }, () => {
     expect(releaseWorkflow.indexOf("Validate release build contamination contract")).toBeLessThan(
       releaseWorkflow.indexOf("tauri-apps/tauri-action"),
     );
+  });
+
+  it("runs each release validation step from one shared composite action in preflight and release", () => {
+    const preflightJob = releaseWorkflow.slice(
+      releaseWorkflow.indexOf("\n  preflight:"),
+      releaseWorkflow.indexOf("\n  quality:"),
+    );
+    const releaseJob = releaseWorkflow.slice(releaseWorkflow.indexOf("\n  release:"));
+    const sharedActions = [
+      "$/.github/actions/validate-release-source",
+      "$/.github/actions/validate-release-config",
+      "$/.github/actions/validate-release-signing-preflight",
+    ];
+
+    for (const job of [preflightJob, releaseJob]) {
+      for (const actionRef of sharedActions) {
+        expect(job.split(`uses: ${actionRef}\n`).length - 1, actionRef).toBe(1);
+      }
+      expect(job).toContain(
+        "release_tag: $" + "{{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}",
+      );
+      expect(job).toContain(
+        "reuse_existing_assets: $" +
+          "{{ github.event_name == 'workflow_dispatch' && inputs.reuse_existing_assets || false }}",
+      );
+    }
+    for (const inline of [
+      "node ./scripts/release/validate-source.ts",
+      "node ./scripts/release/validate-release-config.ts",
+      'missing+=("TAURI_SIGNING_PRIVATE_KEY")',
+    ]) {
+      expect(releaseWorkflow).not.toContain(inline);
+    }
+    expect(releaseJob.indexOf("uses: $/.github/actions/validate-release-source")).toBeLessThan(
+      releaseJob.indexOf("uses: $/.github/actions/setup-pnpm"),
+    );
+    expect(preflightJob.indexOf("uses: $/.github/actions/validate-release-source")).toBeLessThan(
+      preflightJob.indexOf("uses: $/.github/actions/setup-pnpm"),
+    );
+
+    const releaseSourceAction = readText(".github/actions/validate-release-source/action.yml");
+    expect(releaseSourceAction).toContain("EVENT_NAME: $" + "{{ github.event_name }}");
+    expect(releaseSourceAction).toContain("RELEASE_TAG: $" + "{{ inputs.release_tag }}");
+    expect(releaseSourceAction).toContain("WORKFLOW_REF: $" + "{{ github.ref }}");
+    expect(releaseSourceAction).toContain("WORKFLOW_REF_NAME: $" + "{{ github.ref_name }}");
+    expect(releaseSourceAction).toContain("REUSE_EXISTING_ASSETS: $" + "{{ inputs.reuse_existing_assets }}");
+
+    const releaseConfigAction = readText(".github/actions/validate-release-config/action.yml");
+    expect(releaseConfigAction).toContain("RELEASE_TAG: $" + "{{ inputs.release_tag }}");
+    expect(releaseConfigAction).toContain("run: node ./scripts/release/validate-release-config.ts");
+
+    const releaseSigningPreflightAction = readText(".github/actions/validate-release-signing-preflight/action.yml");
+    expect(releaseSigningPreflightAction).toContain(
+      "value: $" + "{{ steps.signing-preflight.outputs.should_publish }}",
+    );
+    expect(releaseSigningPreflightAction).toContain("value: $" + "{{ steps.signing-preflight.outputs.should_build }}");
   });
 
   it("keeps a local release preflight available before pushing release tags", () => {
@@ -923,8 +983,9 @@ describe("release repository contract", { timeout: 30_000 }, () => {
       expect(miseIndex).toBeLessThan(setupIndex);
       expect(setupIndex).toBeLessThan(installIndex);
     }
-    const sourceValidationIndex = releaseWorkflow.indexOf("run: node ./scripts/release/validate-source.ts");
+    const sourceValidationIndex = releaseWorkflow.indexOf("uses: $/.github/actions/validate-release-source");
     const firstSetupIndex = releaseWorkflow.indexOf("uses: $/.github/actions/setup-pnpm");
+    expect(sourceValidationIndex).toBeGreaterThanOrEqual(0);
     expect(sourceValidationIndex).toBeLessThan(firstSetupIndex);
     expect(setupAction).toContain("uses: pnpm/setup@");
     expect(setupAction).toContain("cache: true");
@@ -1020,7 +1081,7 @@ describe("release repository contract", { timeout: 30_000 }, () => {
   });
 
   it("checks the build slot under the tag lock and revalidates every build attempt", () => {
-    expect(releaseWorkflow).toContain("run: node ./scripts/release/validate-source.ts");
+    expect(releaseWorkflow).toContain("uses: $/.github/actions/validate-release-source");
     expect(releaseWorkflow).toContain("node ./scripts/release/guard-release-build.ts");
     expect(releaseWorkflow).toContain(`validated_run_attempt: \${{ steps.build-slot.outputs.validated_run_attempt }}`);
     const releaseJob = releaseWorkflow.slice(releaseWorkflow.indexOf("\n  release:"));
@@ -1041,11 +1102,20 @@ describe("release repository contract", { timeout: 30_000 }, () => {
     expect(releaseWorkflow).not.toContain("actions/upload-artifact");
     assertReleaseTokenUseScope(releaseWorkflow);
     expect(extractTauriActionBlock(releaseWorkflow)).toContain("GITHUB_TOKEN: $" + "{{ secrets.GITHUB_TOKEN }}");
-    expect(extractReleaseStepBlock(releaseWorkflow, "Validate release signing preflight")).toContain(
-      "TAURI_SIGNING_PRIVATE_KEY_SET: $" + "{{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}",
+    const signingPreflightInvocation = extractReleaseStepBlock(releaseWorkflow, "Validate release signing preflight");
+    expect(signingPreflightInvocation).toContain("uses: $/.github/actions/validate-release-signing-preflight");
+    expect(signingPreflightInvocation).toContain(
+      "signing_private_key_set: $" + "{{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}",
     );
-    expect(extractReleaseStepBlock(releaseWorkflow, "Validate release signing preflight")).toContain(
-      "TAURI_SIGNING_PRIVATE_KEY_PASSWORD_SET: $" + "{{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}",
+    expect(signingPreflightInvocation).toContain(
+      "signing_private_key_password_set: $" + "{{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}",
+    );
+    const signingPreflightAction = readText(".github/actions/validate-release-signing-preflight/action.yml");
+    expect(signingPreflightAction).toContain(
+      "TAURI_SIGNING_PRIVATE_KEY_SET: $" + "{{ inputs.signing_private_key_set }}",
+    );
+    expect(signingPreflightAction).toContain(
+      "TAURI_SIGNING_PRIVATE_KEY_PASSWORD_SET: $" + "{{ inputs.signing_private_key_password_set }}",
     );
     expect(extractTauriActionBlock(releaseWorkflow)).toContain(
       "if: steps.signing-preflight.outputs.should_build == 'true'",
@@ -1523,7 +1593,7 @@ describe("release repository contract", { timeout: 30_000 }, () => {
 
   it("keeps release artifact provenance evidence tied to tag, workflow, checksum, and SBOM records", () => {
     expect(releaseWorkflow).toContain("Validate release source");
-    expect(releaseWorkflow).toContain("node ./scripts/release/validate-source.ts");
+    expect(releaseWorkflow).toContain("uses: $/.github/actions/validate-release-source");
     expect(releaseWorkflow).toContain("Generate updater asset checksums");
     expect(releaseWorkflow).toContain("Upload updater asset checksums");
     expect(releaseWorkflow).toContain("Generate release dependency provenance");
@@ -1545,23 +1615,29 @@ describe("release repository contract", { timeout: 30_000 }, () => {
 
   it("stops release artifact publication when signing secrets are missing and keeps dry-run preflight explicit", () => {
     const signingPreflightStep = extractReleaseStepBlock(releaseWorkflow, "Validate release signing preflight");
+    const signingPreflightAction = readText(".github/actions/validate-release-signing-preflight/action.yml");
 
     expect(releaseWorkflow).toContain("dry_run:");
     expect(signingPreflightStep).toContain(
-      "DRY_RUN: $" + "{{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}",
+      "dry_run: $" + "{{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}",
     );
-    expect(signingPreflightStep).toContain('echo "should_publish=false" >> "$GITHUB_OUTPUT"');
-    expect(signingPreflightStep).toContain('echo "should_build=false" >> "$GITHUB_OUTPUT"');
-    expect(signingPreflightStep).toContain("release dry run validated source, versions, cache, and signing preflight");
-    expect(signingPreflightStep).toContain("release recovery will validate existing draft assets without rebuilding");
-    expect(signingPreflightStep).toContain('missing+=("TAURI_SIGNING_PRIVATE_KEY")');
-    expect(signingPreflightStep).toContain('missing+=("TAURI_SIGNING_PRIVATE_KEY_PASSWORD")');
-    expect(signingPreflightStep).toContain(
+    expect(signingPreflightStep).toContain("uses: $/.github/actions/validate-release-signing-preflight");
+    expect(signingPreflightAction).toContain("DRY_RUN: $" + "{{ inputs.dry_run }}");
+    expect(signingPreflightAction).toContain("REUSE_EXISTING_ASSETS: $" + "{{ inputs.reuse_existing_assets }}");
+    expect(signingPreflightAction).toContain('echo "should_publish=false" >> "$GITHUB_OUTPUT"');
+    expect(signingPreflightAction).toContain('echo "should_build=false" >> "$GITHUB_OUTPUT"');
+    expect(signingPreflightAction).toContain(
+      "release dry run validated source, versions, cache, and signing preflight",
+    );
+    expect(signingPreflightAction).toContain("release recovery will validate existing draft assets without rebuilding");
+    expect(signingPreflightAction).toContain('missing+=("TAURI_SIGNING_PRIVATE_KEY")');
+    expect(signingPreflightAction).toContain('missing+=("TAURI_SIGNING_PRIVATE_KEY_PASSWORD")');
+    expect(signingPreflightAction).toContain(
       "release signing secrets are required before artifact build or draft release upload",
     );
-    expect(signingPreflightStep).toContain("rerun workflow_dispatch with dry_run=true");
-    expect(signingPreflightStep).toContain('echo "should_publish=true" >> "$GITHUB_OUTPUT"');
-    expect(signingPreflightStep).toContain('echo "should_build=true" >> "$GITHUB_OUTPUT"');
+    expect(signingPreflightAction).toContain("rerun workflow_dispatch with dry_run=true");
+    expect(signingPreflightAction).toContain('echo "should_publish=true" >> "$GITHUB_OUTPUT"');
+    expect(signingPreflightAction).toContain('echo "should_build=true" >> "$GITHUB_OUTPUT"');
     const qualityJobBlock = releaseWorkflow.slice(
       releaseWorkflow.indexOf("\n  quality:"),
       releaseWorkflow.indexOf("\n  release:"),

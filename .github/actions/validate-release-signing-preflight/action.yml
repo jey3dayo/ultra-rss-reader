@@ -1,0 +1,68 @@
+name: Validate release signing preflight
+description: Decide whether a release run publishes and builds, failing when signing secrets are missing.
+inputs:
+  dry_run:
+    description: Whether this run is a workflow_dispatch dry run.
+    required: true
+  reuse_existing_assets:
+    description: Whether this run only validates an existing draft release without rebuilding.
+    required: true
+  signing_private_key_set:
+    description: Whether the TAURI_SIGNING_PRIVATE_KEY secret is configured.
+    required: true
+  signing_private_key_password_set:
+    description: Whether the TAURI_SIGNING_PRIVATE_KEY_PASSWORD secret is configured.
+    required: true
+outputs:
+  should_publish:
+    description: Whether the release job may publish or validate draft release assets.
+    value: ${{ steps.signing-preflight.outputs.should_publish }}
+  should_build:
+    description: Whether the release job may build artifacts.
+    value: ${{ steps.signing-preflight.outputs.should_build }}
+runs:
+  using: composite
+  steps:
+    - name: Validate release signing preflight
+      id: signing-preflight
+      shell: bash
+      env:
+        DRY_RUN: ${{ inputs.dry_run }}
+        REUSE_EXISTING_ASSETS: ${{ inputs.reuse_existing_assets }}
+        TAURI_SIGNING_PRIVATE_KEY_SET: ${{ inputs.signing_private_key_set }}
+        TAURI_SIGNING_PRIVATE_KEY_PASSWORD_SET: ${{ inputs.signing_private_key_password_set }}
+      run: |
+        set -euo pipefail
+
+        if [[ "$DRY_RUN" == "true" ]]; then
+          echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          echo "should_build=false" >> "$GITHUB_OUTPUT"
+          notice="release dry run validated source, versions, cache, and signing preflight; artifact build and draft release upload are skipped"
+          echo "::notice::$notice"
+          exit 0
+        fi
+
+        if [[ "$REUSE_EXISTING_ASSETS" == "true" ]]; then
+          echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          echo "should_build=false" >> "$GITHUB_OUTPUT"
+          notice="release recovery will validate existing draft assets without rebuilding or uploading artifacts"
+          echo "::notice::$notice"
+          exit 0
+        fi
+
+        missing=()
+        if [[ "$TAURI_SIGNING_PRIVATE_KEY_SET" != "true" ]]; then
+          missing+=("TAURI_SIGNING_PRIVATE_KEY")
+        fi
+        if [[ "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD_SET" != "true" ]]; then
+          missing+=("TAURI_SIGNING_PRIVATE_KEY_PASSWORD")
+        fi
+        if (( ${#missing[@]} > 0 )); then
+          error="release signing secrets are required before artifact build or draft release upload"
+          printf '::error::%s: %s\n' "$error" "$(IFS=,; echo "${missing[*]}")"
+          echo "::error::rerun workflow_dispatch with dry_run=true to validate release preflight without publishing artifacts"
+          exit 1
+        fi
+
+        echo "should_publish=true" >> "$GITHUB_OUTPUT"
+        echo "should_build=true" >> "$GITHUB_OUTPUT"
